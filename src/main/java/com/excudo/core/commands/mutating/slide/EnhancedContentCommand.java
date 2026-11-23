@@ -45,14 +45,20 @@ public class EnhancedContentCommand implements Command, com.excudo.core.commands
         .description("Width in EMUs").required(false).build();
     static final Parameter<Double> HEIGHT = Parameter.ofDouble("height")
         .description("Height in EMUs").required(false).build();
+    static final Parameter<String> COLOR = Parameter.ofString("color",
+            com.excudo.core.commands.ShapeCommandFactory::normalizeColor)
+        .description("Icon colour: hex (FFFFFF) or theme colour (accent1). Defaults to the theme's "
+            + "text colour (tx1) so icons show on dark themes. Multi-colour logos keep their colours.")
+        .required(false).build();
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Enhance slide content with smart features")
         .llmEnabled(true)
         .llmDescription("Add icon to a slide by keyword.")
         .parameter(SLIDE).parameter(KEYWORD).parameter(STYLE)
-        .parameter(X).parameter(Y).parameter(WIDTH).parameter(HEIGHT)
+        .parameter(X).parameter(Y).parameter(WIDTH).parameter(HEIGHT).parameter(COLOR)
         .example("enhanced-content 1")
+        .example("enhanced-content --slide 2 --keyword lock --color accent1")
         .build();
 
     public static final String NAME = CommandClassRegistry.nameOf(EnhancedContentCommand.class);
@@ -63,6 +69,7 @@ public class EnhancedContentCommand implements Command, com.excudo.core.commands
         p.opt(Y).ifPresent(v -> geometry.put("y", v));
         p.opt(WIDTH).ifPresent(v -> geometry.put("width", v));
         p.opt(HEIGHT).ifPresent(v -> geometry.put("height", v));
+        geometry.put("colorSpec", p.opt(COLOR).orElse("tx1"));
         return new EnhancedContentCommand(p.get(SLIDE),
             p.opt(KEYWORD).orElse(""), p.opt(STYLE).orElse(null),
             geometry, ctx.orchestrator());
@@ -117,8 +124,21 @@ public class EnhancedContentCommand implements Command, com.excudo.core.commands
         try {
             logger.debug("Starting enhanced content injection for slide " + slideNumber + ", keyword: " + iconKeyword);
             // Call the orchestrator's enhanced content injection method
+            Map<String, Object> options = new HashMap<>(geometry);
+            Object spec = options.remove("colorSpec");
+            if (spec != null) {
+                String hex = orchestrator.getContext()
+                    .map(c -> com.excudo.core.introspection.TextRunInspector.resolveColor(
+                        c.getDocument(), orchestrator.getClrMap(), String.valueOf(spec)))
+                    .orElse(null);
+                if (hex == null) {
+                    throw new CommandExecutionException(getDescription(), "execute",
+                        "Couldn't resolve icon colour '" + spec + "' against this deck's theme");
+                }
+                options.put("color", hex.substring(1));
+            }
             ExecutionResult<List<Integer>> result = orchestrator.injectEnhancedContent(
-                slideNumber, iconKeyword, templateStyle, geometry);
+                slideNumber, iconKeyword, templateStyle, options);
             
             logger.debug("injectEnhancedContent returned - success: " + result.isSuccess() + ", message: " + result.getMessage());
             

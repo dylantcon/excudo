@@ -192,6 +192,19 @@ public final class TextRunInspector {
         return null;
     }
 
+    /**
+     * A colour as #RRGGBB: six hex digits as given, or a theme colour name
+     * (tx1, bg1, accent2, dk1...) through the colour map to the deck's theme.
+     * Null if it can't be resolved.
+     */
+    public static String resolveColor(com.excudo.core.model.PPTXDocument doc, Map<String, String> clrMap, String spec) {
+        if (spec == null || spec.isBlank()) return null;
+        String v = spec.trim().startsWith("#") ? spec.trim().substring(1) : spec.trim();
+        if (v.matches("[0-9A-Fa-f]{6}")) return "#" + v.toUpperCase(Locale.ROOT);
+        String hex = scheme(ThemeManager.forDocument(doc), clrMap == null ? Map.of() : clrMap, v, null);
+        return hex == null ? null : "#" + hex;
+    }
+
     /** Resolve the colour child (srgbClr / schemeClr / sysClr / prstClr) of a fill-like element. */
     static String colorOf(Element holder, ThemeManager theme, Map<String, String> clrMap) {
         for (Node n = holder.getFirstChild(); n != null; n = n.getNextSibling()) {

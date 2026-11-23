@@ -306,6 +306,15 @@ public class ShapeOrchestrationManager {
                     context.getRelationshipManager()
                 );
             enhancer.setPPTXDocument(pptxDoc);
+            if (geometry != null && geometry.get("color") != null) {
+                enhancer.setIconColor(String.valueOf(geometry.get("color")));
+            }
+            if (geometry != null && geometry.get("x") != null && geometry.get("y") != null) {
+                long w = geometry.get("width") != null ? ((Number) geometry.get("width")).longValue() : 914_400L;
+                long h = geometry.get("height") != null ? ((Number) geometry.get("height")).longValue() : 914_400L;
+                enhancer.setExplicitPosition(new com.excudo.core.model.ShapeGeometry(
+                    ((Number) geometry.get("x")).longValue(), ((Number) geometry.get("y")).longValue(), w, h));
+            }
 
             // Extract placement preference if provided in geometry map
             com.excudo.core.geometry.IntelligentLayoutEngine.PlacementPreference placementPref =

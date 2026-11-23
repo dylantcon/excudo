@@ -102,6 +102,15 @@ public class SmartContentEnhancer {
         this.pptxDocument = pptxDocument;
     }
 
+    /** Colour (RRGGBB) for single-colour icons; null keeps the icon's own colours. */
+    private String iconColorHex;
+    /** Where the caller asked for the icon; null lets the layout engine choose. */
+    private ShapeGeometry explicitPosition;
+
+    public void setIconColor(String hex) { this.iconColorHex = hex; }
+
+    public void setExplicitPosition(ShapeGeometry position) { this.explicitPosition = position; }
+
     /**
      * Expose the icon repository for direct search/upload operations (e.g. console icon commands).
      */
@@ -142,11 +151,10 @@ public class SmartContentEnhancer {
                 return ExecutionResult.failure("icon-injection", "Failed to download icon: " + downloadResult.getErrorMessage());
             }
 
-            // Determine optimal position for the icon with dynamic sizing
-            ShapeGeometry optimalPosition = findOptimalPositionWithSizing(
-                DEFAULT_ICON_SIZE, DEFAULT_ICON_SIZE,
-                placement
-            );
+            // The caller's position if given (it used to be ignored), else
+            // the layout engine's choice, with dynamic sizing
+            ShapeGeometry optimalPosition = explicitPosition != null ? explicitPosition
+                : findOptimalPositionWithSizing(DEFAULT_ICON_SIZE, DEFAULT_ICON_SIZE, placement);
             
             if (optimalPosition == null) {
                 return ExecutionResult.failure("icon-injection", "No suitable position found for icon even with size adjustment");
@@ -803,7 +811,11 @@ public class SmartContentEnhancer {
             String finalSourcePath = iconAsset.getPath();
             if (".svg".equalsIgnoreCase(extension)) {
                 logger.info("Converting SVG to PNG for PowerPoint compatibility: " + sourceFileName);
-                String pngPath = convertSvgToPng(iconAsset.getPath(), targetWidthEmu, targetHeightEmu);
+                String svgPath = iconAsset.getPath();
+                if (iconColorHex != null) {
+                    svgPath = IconColorizer.recoloredCopy(Path.of(svgPath), iconColorHex).toString();
+                }
+                String pngPath = convertSvgToPng(svgPath, targetWidthEmu, targetHeightEmu);
                 if (pngPath != null) {
                     finalSourcePath = pngPath;
                     extension = ".png";
