@@ -49,7 +49,7 @@ public class LLMToolDefinitions {
             + "the agent knows to call render_slide for visual context.",
             "{\"type\":\"object\",\"properties\":{"
             + "\"slideNumber\":{\"type\":\"integer\",\"description\":\"Single-slide form.\"},"
-            + "\"slideNumbers\":{\"description\":\"Batch form: integer array, range string \\\"1-10\\\", comma-separated \\\"1,3,5-9\\\", or \\\"all\\\".\"}"
+            + "\"slideNumbers\":{\"anyOf\":[{\"type\":\"array\",\"items\":{\"type\":\"integer\"}},{\"type\":\"string\"}],\"description\":\"Batch form: integer array, range string \\\"1-10\\\", comma-separated \\\"1,3,5-9\\\", or \\\"all\\\".\"}"
             + "},\"required\":[]}"
         ));
 
@@ -147,7 +147,7 @@ public class LLMToolDefinitions {
             + "shape as get_slide_shapes.",
             "{\"type\":\"object\",\"properties\":{"
             + "\"slideNumber\":{\"type\":\"integer\",\"description\":\"Single-slide form.\"},"
-            + "\"slideNumbers\":{\"description\":\"Batch form: integer array, range string \\\"1-10\\\", comma-separated \\\"1,3,5-9\\\", or \\\"all\\\".\"}"
+            + "\"slideNumbers\":{\"anyOf\":[{\"type\":\"array\",\"items\":{\"type\":\"integer\"}},{\"type\":\"string\"}],\"description\":\"Batch form: integer array, range string \\\"1-10\\\", comma-separated \\\"1,3,5-9\\\", or \\\"all\\\".\"}"
             + "},\"required\":[]}"
         ));
 

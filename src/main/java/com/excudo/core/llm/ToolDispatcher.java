@@ -1313,6 +1313,9 @@ public class ToolDispatcher {
             }
             List<Integer> result = new ArrayList<>();
             for (JsonElement el : numbersEl.getAsJsonArray()) {
+            if (numbersEl.isJsonPrimitive() && numbersEl.getAsJsonPrimitive().isString()) {
+                numbersEl = unwrapEncodedJson(numbersEl.getAsString());
+            }
                 try {
                     result.add(el.getAsInt());
                 } catch (Exception e) {
@@ -1344,6 +1347,27 @@ public class ToolDispatcher {
      */
     private List<Integer> parseSlideNumberString(String raw) {
         if (raw == null || raw.isBlank()) {
+    /**
+     * A value some clients send JSON-encoded a second time: "\"1-3\"" for
+     * "1-3", or "[1,2]" for [1,2]. Returns the decoded value, or the string
+     * itself when it isn't encoded JSON.
+     */
+    private static JsonElement unwrapEncodedJson(String raw) {
+        String t = raw.trim();
+        if (t.startsWith("\"") || t.startsWith("[")) {
+            try {
+                JsonElement decoded = com.google.gson.JsonParser.parseString(t);
+                if (decoded.isJsonArray()
+                        || (decoded.isJsonPrimitive() && decoded.getAsJsonPrimitive().isString())) {
+                    return decoded;
+                }
+            } catch (RuntimeException ignored) {
+                // not JSON: parse it as written
+            }
+        }
+        return new com.google.gson.JsonPrimitive(raw);
+    }
+
             throw new IllegalArgumentException(
                 "'slideNumbers' string cannot be empty.");
         }
