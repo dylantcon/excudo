@@ -30,9 +30,9 @@ public class ResizeShapeCommand implements Command {
     static final Parameter<Integer> SPID = Parameter.ofInt("spid")
         .spid().description("Shape ID").llmName("targetSpid").required().build();
     static final Parameter<Long> WIDTH = Parameter.ofUnit("width")
-        .description("New width (points, EMU, or inches)").required().build();
+        .description("New width (EMU, or with a unit: 100pt, 1.5in; a bare number under 10000 is points)").required().build();
     static final Parameter<Long> HEIGHT = Parameter.ofUnit("height")
-        .description("New height (points, EMU, or inches)").required().build();
+        .description("New height (EMU, or with a unit: 100pt, 1.5in; a bare number under 10000 is points)").required().build();
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Resize a shape")

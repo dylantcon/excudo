@@ -64,14 +64,14 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
         .def("")
         .build();
 
-    static final Parameter<Double> X = Parameter.ofDouble("x")
-        .description("X position in EMU").required().build();
-    static final Parameter<Double> Y = Parameter.ofDouble("y")
-        .description("Y position in EMU").required().build();
-    static final Parameter<Double> WIDTH = Parameter.ofDouble("width")
-        .description("Width in EMU").required().build();
-    static final Parameter<Double> HEIGHT = Parameter.ofDouble("height")
-        .description("Height in EMU").required().build();
+    static final Parameter<Long> X = Parameter.ofUnit("x")
+        .description("X position: EMU (914400 = 1in), or with a unit: 72pt, 1in, 914400emu; a bare number under 10000 is points").required().build();
+    static final Parameter<Long> Y = Parameter.ofUnit("y")
+        .description("Y position: EMU (914400 = 1in), or with a unit: 72pt, 1in, 914400emu; a bare number under 10000 is points").required().build();
+    static final Parameter<Long> WIDTH = Parameter.ofUnit("width")
+        .description("Width: EMU (914400 = 1in), or with a unit: 72pt, 1in, 914400emu; a bare number under 10000 is points").required().build();
+    static final Parameter<Long> HEIGHT = Parameter.ofUnit("height")
+        .description("Height: EMU (914400 = 1in), or with a unit: 72pt, 1in, 914400emu; a bare number under 10000 is points").required().build();
 
     static final Parameter<String> FILL_COLOR = Parameter.ofString("fill-color", ShapeCommandFactory::normalizeColor)
         .description("Fill color: hex (FF0000) or scheme name (accent1)")
@@ -189,8 +189,7 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
 
         String text = p.get(TEXT);
         ShapeGeometry geometry = new ShapeGeometry(
-            p.get(X).longValue(), p.get(Y).longValue(),
-            p.get(WIDTH).longValue(), p.get(HEIGHT).longValue());
+            p.get(X), p.get(Y), p.get(WIDTH), p.get(HEIGHT));
 
         String fillColor = p.opt(FILL_COLOR).orElse(null);
         String lineColor = p.opt(LINE_COLOR).orElse(null);

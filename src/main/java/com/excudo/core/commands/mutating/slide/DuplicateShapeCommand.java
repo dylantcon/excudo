@@ -38,10 +38,10 @@ public class DuplicateShapeCommand implements Command, com.excudo.core.commands.
     static final Parameter<Integer> SPID = Parameter.ofInt("spid")
         .spid().description("Shape ID to duplicate").llmName("targetSpid").required().build();
     static final Parameter<Long> OFFSET_X = Parameter.ofUnit("offset-x")
-        .description("Horizontal offset for the clone (points, EMU, or inches). Defaults to 0.5in.")
+        .description("Horizontal offset for the clone (EMU, or with a unit: 100pt, 1.5in; a bare number under 10000 is points). Defaults to 0.5in.")
         .required(false).build();
     static final Parameter<Long> OFFSET_Y = Parameter.ofUnit("offset-y")
-        .description("Vertical offset for the clone (points, EMU, or inches). Defaults to 0.5in.")
+        .description("Vertical offset for the clone (EMU, or with a unit: 100pt, 1.5in; a bare number under 10000 is points). Defaults to 0.5in.")
         .required(false).build();
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()

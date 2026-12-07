@@ -30,9 +30,9 @@ public class MoveShapeCommand implements Command {
     static final Parameter<Integer> SPID = Parameter.ofInt("spid")
         .spid().description("Shape ID").llmName("targetSpid").required().build();
     static final Parameter<Long> X = Parameter.ofUnit("x")
-        .description("New X position (points, EMU, or inches: 100pt, 1270000emu, 1.5in)").required().build();
+        .description("New X position (EMU, or with a unit: 100pt, 1.5in, 1270000emu; a bare number under 10000 is points)").required().build();
     static final Parameter<Long> Y = Parameter.ofUnit("y")
-        .description("New Y position (points, EMU, or inches: 100pt, 1270000emu, 1.5in)").required().build();
+        .description("New Y position (EMU, or with a unit: 100pt, 1.5in, 1270000emu; a bare number under 10000 is points)").required().build();
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Move a shape to a new position")

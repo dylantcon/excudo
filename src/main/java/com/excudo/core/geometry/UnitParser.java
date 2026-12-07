@@ -4,7 +4,8 @@ package com.excudo.core.geometry;
  * Parses coordinate strings with unit suffixes to EMUs (English Metric Units).
  *
  * Supported formats:
- *   "100pt" or "100"  -> 100 * 12700 = 1270000 EMU (points, default)
+ *   "100pt" or "100"  -> 100 * 12700 = 1270000 EMU (points)
+ *   "1270000"         -> 1270000 EMU (a bare number of 10000 or more is EMU)
  *   "1270000emu"      -> 1270000 EMU (raw EMU passthrough)
  *   "1.5in"           -> 1.5 * 914400 = 1371600 EMU (inches)
  */
@@ -12,6 +13,9 @@ public class UnitParser {
 
     public static final long EMU_PER_POINT = 12700;
     public static final long EMU_PER_INCH = 914400;
+
+    /** Bare numbers at least this large are EMU; smaller ones are points. */
+    public static final double BARE_EMU_THRESHOLD = 10_000;
 
     /**
      * Parse a coordinate string to EMUs.
@@ -41,9 +45,16 @@ public class UnitParser {
             return Math.round(points * EMU_PER_POINT);
         }
 
-        // Bare number defaults to points
-        double points = parseDouble(trimmed, value);
-        return Math.round(points * EMU_PER_POINT);
+        // A bare number is points when it's small and EMU when it's large.
+        // Commands disagreed (add-shape read EMU, move-shape and resize-shape
+        // points), and the agent reads EMU from every inspection tool, so a
+        // width of 10515600 became 133,548,120,000 EMU. No value is
+        // plausible in both: 10,000pt is 139 inches, 10,000 EMU under 1pt.
+        double number = parseDouble(trimmed, value);
+        if (Math.abs(number) >= BARE_EMU_THRESHOLD) {
+            return Math.round(number);
+        }
+        return Math.round(number * EMU_PER_POINT);
     }
 
     private static long parseLong(String numeric, String original) {
