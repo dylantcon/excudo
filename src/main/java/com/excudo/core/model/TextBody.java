@@ -136,7 +136,14 @@ public final class TextBody {
                 continue;
             }
 
-            builder.addParagraph(createPlainParagraph(line.trim(), isPlaceholder, !hasBullets));
+            if (isPlaceholder && hasBullets) {
+                // A plain line among list items is a heading or a note, not a
+                // bullet: switch off the bullet the placeholder would give it.
+                // Without list items every line keeps the placeholder's bullets.
+                builder.addParagraph(createUnbulletedParagraph(line.trim()));
+            } else {
+                builder.addParagraph(createPlainParagraph(line.trim(), isPlaceholder, !hasBullets));
+            }
         }
 
         return builder.build();
@@ -152,6 +159,15 @@ public final class TextBody {
         if (!isPlaceholder && centerAlign) {
             paraBuilder.alignment("ctr");
         }
+        return paraBuilder.build();
+    }
+
+    private static TextParagraph createUnbulletedParagraph(String text) {
+        TextParagraph.Builder paraBuilder = TextParagraph.builder()
+                .bulletType(BulletType.NONE)
+                .marginLeft(0)
+                .indent(0);
+        addInlineFormattedRuns(paraBuilder, text, true);
         return paraBuilder.build();
     }
 

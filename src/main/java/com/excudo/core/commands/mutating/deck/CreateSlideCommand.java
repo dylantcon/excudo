@@ -48,7 +48,9 @@ public class CreateSlideCommand implements Command {
     static final Parameter<String> CONTENT = Parameter.ofString("content")
         .description("JSON array of strings, one per content placeholder. e.g. "
             + "[\"- Bullet 1\\n- Bullet 2\"] for 1-content layouts, "
-            + "[\"Left col\",\"Right col\"] for 2-content layouts. Supports markdown.")
+            + "[\"Left col\",\"Right col\"] for 2-content layouts, [\"Subtitle\"] for the title layout. "
+            + "Supports markdown: in text with '- ' bullets, a line without one (a column heading) "
+            + "gets no bullet.")
         .required(false).build();
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
@@ -426,8 +428,6 @@ public class CreateSlideCommand implements Command {
         }
     }
 
-    /**
-     * Parse a simple JSON array of strings: ["item1", "item2", ...]
     /** Placeholders that hold the slide's title or deck furniture, not its content. */
     private static final java.util.Set<String> NOT_CONTENT =
         java.util.Set.of("title", "ctrTitle", "dt", "ftr", "sldNum", "hdr");
@@ -449,6 +449,8 @@ public class CreateSlideCommand implements Command {
         return name.contains("subtitle") || !name.contains("title");
     }
 
+    /**
+     * Parse a simple JSON array of strings: ["item1", "item2", ...]
      */
     private java.util.List<String> parseSimpleJsonArray(String json) {
         java.util.List<String> items = new java.util.ArrayList<>();

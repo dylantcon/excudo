@@ -360,6 +360,8 @@ public final class TextBodyExtractor {
         // bullets from master/layout lstStyle
         if (buChar == null && buAutoNum == null && buBlip == null && buNone == null) {
             builder.bulletType(com.excudo.core.model.BulletType.INHERITED);
+        } else if (buNone != null) {
+            builder.bulletType(com.excudo.core.model.BulletType.NONE);
         }
 
         // tabLst: read each a:tab child into the paragraph's TabStop list.

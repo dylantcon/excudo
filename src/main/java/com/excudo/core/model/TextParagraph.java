@@ -14,6 +14,7 @@ public final class TextParagraph {
     private final String alignment;
     private final int level;
     private final BulletType bulletType;
+    private final boolean bulletSuppressed;
     private final String bulletChar;
     private final String bulletFont;
     private final String bulletFontPanose;
@@ -51,6 +52,7 @@ public final class TextParagraph {
         this.alignment = builder.alignment;
         this.level = builder.level;
         this.bulletType = builder.bulletType;
+        this.bulletSuppressed = builder.bulletSuppressed;
         this.bulletChar = builder.bulletChar;
         this.bulletFont = builder.bulletFont;
         this.bulletFontPanose = builder.bulletFontPanose;
@@ -80,6 +82,12 @@ public final class TextParagraph {
     public String getAlignment() { return alignment; }
     public int getLevel() { return level; }
     public BulletType getBulletType() { return bulletType; }
+    /**
+     * True when "no bullet" was asked for (a:buNone), as opposed to NONE by
+     * default. Only an explicit none is written, since it switches off a
+     * bullet the paragraph would otherwise inherit from its placeholder.
+     */
+    public boolean isBulletSuppressed() { return bulletSuppressed && bulletType == BulletType.NONE; }
     public String getBulletChar() { return bulletChar; }
 
     @Override
@@ -154,6 +162,7 @@ public final class TextParagraph {
         private String alignment;
         private int level = 0;
         private BulletType bulletType = BulletType.NONE;
+        private boolean bulletSuppressed;
         private String bulletChar;
         private String bulletFont;
         private String bulletFontPanose;
@@ -180,7 +189,11 @@ public final class TextParagraph {
         public Builder addText(String text) { this.runs.add(TextRun.builder(text).build()); return this; }
         public Builder alignment(String align) { this.alignment = align; return this; }
         public Builder level(int lvl) { this.level = lvl; return this; }
-        public Builder bulletType(BulletType type) { this.bulletType = type; return this; }
+        public Builder bulletType(BulletType type) {
+            this.bulletType = type;
+            this.bulletSuppressed = type == BulletType.NONE;
+            return this;
+        }
         public Builder bulletChar(String ch) { this.bulletChar = ch; return this; }
         public Builder bulletFont(String font) { this.bulletFont = font; return this; }
         public Builder bulletFontPanose(String panose) { this.bulletFontPanose = panose; return this; }

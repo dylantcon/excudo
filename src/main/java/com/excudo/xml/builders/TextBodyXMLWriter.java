@@ -95,6 +95,7 @@ public final class TextBodyXMLWriter {
                 || para.getBulletType() == BulletType.CHARACTER
                 || para.getBulletType() == BulletType.AUTONUMBER
                 || para.getBulletType() == BulletType.PICTURE
+                || para.isBulletSuppressed()
                 || para.getLineSpacing() != null
                 || para.getSpaceBefore() != null
                 || para.getSpaceAfter() != null
@@ -222,6 +223,10 @@ public final class TextBodyXMLWriter {
                 para.getBulletImageRelId());
             buBlip.appendChild(blip);
             pPr.appendChild(buBlip);
+        }
+
+        if (para.isBulletSuppressed()) {
+            pPr.appendChild(doc.createElementNS(NS, "a:buNone"));
         }
 
         // tabLst sits after bullet properties, before defRPr per

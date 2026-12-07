@@ -163,8 +163,15 @@ public class ParagraphMetadataParser {
         String indentation = "  ".repeat(indentLevel); // 2 spaces per level
         String formattedContent;
         
-        // Determine if this is a bullet point
-        if (indentLevel > 0) {
+        // Determine if this is a bullet point. An explicit a:buNone (a column
+        // heading in a list) is plain text whatever the placeholder says.
+        boolean bulletOff = pPrNodes.getLength() > 0
+            && ((org.w3c.dom.Element) pPrNodes.item(0)).getElementsByTagName("a:buNone").getLength() > 0;
+        if (bulletOff) {
+          paragraphContents.add(indentation + textContent);
+          isBulletPoint.add(false);
+          bulletMarkers.add("");
+        } else if (indentLevel > 0) {
           // Indented items are always bullets
           formattedContent = indentation + textContent;
           paragraphContents.add(formattedContent);
