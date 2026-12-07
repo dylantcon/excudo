@@ -90,6 +90,17 @@ public final class TextBody {
      * numbered lists, and inline formatting (**bold**, *italic*, ***both***).
      */
     public static TextBody fromPlainText(String text, boolean isPlaceholder) {
+        return fromPlainText(text, isPlaceholder, false);
+    }
+
+    /**
+     * As {@link #fromPlainText(String, boolean)}; with {@code plainLinesUnbulleted}
+     * every line without a list marker gets no bullet even when the text has
+     * no list items. For a subtitle, whose layout may not switch off the
+     * bullet it inherits from the master's body style (decks saved before
+     * the bundled themes did).
+     */
+    public static TextBody fromPlainText(String text, boolean isPlaceholder, boolean plainLinesUnbulleted) {
         Builder builder = builder().placeholder(isPlaceholder);
 
         if (!isPlaceholder) {
@@ -136,7 +147,7 @@ public final class TextBody {
                 continue;
             }
 
-            if (isPlaceholder && hasBullets) {
+            if (isPlaceholder && (hasBullets || plainLinesUnbulleted)) {
                 // A plain line among list items is a heading or a note, not a
                 // bullet: switch off the bullet the placeholder would give it.
                 // Without list items every line keeps the placeholder's bullets.

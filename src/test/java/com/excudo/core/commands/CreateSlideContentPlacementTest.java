@@ -45,6 +45,21 @@ public class CreateSlideContentPlacementTest {
     }
 
     @Test
+    public void aSubtitleHasNoBulletInADeckSavedBeforeTheLayoutSaidSo() {
+        // Decks saved before the fix have a subtitle that inherits the body's bullets
+        Element sub = layoutPlaceholder("ppt/slideLayouts/slideLayout1.xml", "subTitle");
+        Element lstStyle = (Element) sub.getElementsByTagNameNS("*", "lstStyle").item(0);
+        while (lstStyle.getFirstChild() != null) lstStyle.removeChild(lstStyle.getFirstChild());
+
+        create("slideLayout1", "Deck title", "[\"First line\\nSecond line\"]");
+        NodeList paras = placeholder("subTitle").getElementsByTagNameNS("*", "p");
+        assertEquals(2, paras.getLength());
+        for (int i = 0; i < paras.getLength(); i++) {
+            assertEquals("line " + i + " has no bullet", 1, buNone((Element) paras.item(i)));
+        }
+    }
+
+    @Test
     public void aPlainLineAmongBulletsHasNoBullet() {
         create("slideLayout4", "Two", "[\"**Left heading**\\n- a\\n- b\",\"Right\"]");
         NodeList paras = placeholderWithIdx("1").getElementsByTagNameNS("*", "p");

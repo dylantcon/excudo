@@ -125,6 +125,9 @@ public class ShapeWriter {
         if (textElement != null) {
           textElement.setTextContent(cleanText);
           dropRestOfOldText(textElement);
+          if (isSubtitle(shape)) {
+            switchOffBullet((Element) textElement.getParentNode().getParentNode());
+          }
         } else {
           // No <a:t> element (e.g. empty placeholder with only endParaRPr).
           // Remove existing txBody before appending new one to avoid duplicates.
@@ -1571,7 +1574,8 @@ public class ShapeWriter {
 
   private void addTextToShape(Element shape, String text) {
     boolean isPlaceholder = isPlaceholderShape(shape);
-    Element txBody = TextBodyXMLWriter.write(document, TextBody.fromPlainText(text, isPlaceholder));
+    Element txBody = TextBodyXMLWriter.write(document,
+        TextBody.fromPlainText(text, isPlaceholder, isSubtitle(shape)));
     shape.appendChild(txBody);
   }
 
@@ -1582,6 +1586,43 @@ public class ShapeWriter {
       return false;
     }
   }
+  /** Give a paragraph a:buNone, replacing any bullet it names, at margin 0. */
+  private void switchOffBullet(Element paragraph) {
+    String a = "http://schemas.openxmlformats.org/drawingml/2006/main";
+    Element pPr = null;
+    for (org.w3c.dom.Node n = paragraph.getFirstChild(); n != null; n = n.getNextSibling()) {
+      if (n instanceof Element e && "pPr".equals(e.getLocalName())) { pPr = e; break; }
+    }
+    if (pPr == null) {
+      pPr = document.createElementNS(a, "a:pPr");
+      paragraph.insertBefore(pPr, paragraph.getFirstChild());
+    }
+    Element before = null;
+    for (org.w3c.dom.Node n = pPr.getFirstChild(); n != null; ) {
+      org.w3c.dom.Node next = n.getNextSibling();
+      if (n instanceof Element e) {
+        String local = e.getLocalName();
+        if (java.util.Set.of("buNone", "buAutoNum", "buChar", "buBlip").contains(local)) {
+          pPr.removeChild(e);
+        } else if (before == null && java.util.Set.of("tabLst", "defRPr", "extLst").contains(local)) {
+          before = e;
+        }
+      }
+      n = next;
+    }
+    pPr.insertBefore(document.createElementNS(a, "a:buNone"), before);
+    pPr.setAttribute("marL", "0");
+    pPr.setAttribute("indent", "0");
+  }
+
+  private boolean isSubtitle(Element shape) {
+    try {
+      return xpath.evaluate(".//p:ph[@type='subTitle']", shape, XPathConstants.NODE) != null;
+    } catch (Exception e) {
+      return false;
+    }
+  }
+
 
   private static int parseIntOrZero(String s) {
     if (s == null || s.isEmpty()) return 0;
