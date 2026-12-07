@@ -385,9 +385,7 @@ public class CreateSlideCommand implements Command {
             // Collect all non-title placeholders sorted by SPID
             java.util.List<SlideShape> contentPlaceholders = new java.util.ArrayList<>();
             for (SlideShape shape : slideData.getShapeRegistry().getAllShapes()) {
-                String name = shape.getName() != null ? shape.getName().toLowerCase() : "";
-                boolean isTitle = name.contains("title") || name.contains("subtitle");
-                if (shape.getType() == SlideShape.ShapeType.PLACEHOLDER && !isTitle) {
+                if (shape.getType() == SlideShape.ShapeType.PLACEHOLDER && takesContent(shape)) {
                     contentPlaceholders.add(shape);
                 }
             }
@@ -430,6 +428,27 @@ public class CreateSlideCommand implements Command {
 
     /**
      * Parse a simple JSON array of strings: ["item1", "item2", ...]
+    /** Placeholders that hold the slide's title or deck furniture, not its content. */
+    private static final java.util.Set<String> NOT_CONTENT =
+        java.util.Set.of("title", "ctrTitle", "dt", "ftr", "sldNum", "hdr");
+
+    /**
+     * Whether content goes in this placeholder: the body ones, including a
+     * title slide's subtitle. Decided by the placeholder's type; the name
+     * ("Subtitle 3") used to rule the subtitle out because it says "title".
+     */
+    static boolean takesContent(SlideShape shape) {
+        org.w3c.dom.Element el = shape.getXmlElement();
+        if (el != null) {
+            org.w3c.dom.NodeList ph = el.getElementsByTagNameNS("*", "ph");
+            if (ph.getLength() > 0) {
+                return !NOT_CONTENT.contains(((org.w3c.dom.Element) ph.item(0)).getAttribute("type"));
+            }
+        }
+        String name = shape.getName() != null ? shape.getName().toLowerCase() : "";
+        return name.contains("subtitle") || !name.contains("title");
+    }
+
      */
     private java.util.List<String> parseSimpleJsonArray(String json) {
         java.util.List<String> items = new java.util.ArrayList<>();

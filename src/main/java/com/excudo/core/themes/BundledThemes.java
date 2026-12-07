@@ -316,7 +316,8 @@ public final class BundledThemes {
         layouts.add(new LayoutDefinition("slideLayout1", "Title Slide", LayoutType.TITLE_SLIDE,
                 List.of(
                         new PlaceholderDefinition("ctrTitle", null, 1524000L, 1122363L, 9144000L, 2387600L),
-                        new PlaceholderDefinition("subTitle", null, 1524000L, 3602038L, 9144000L, 1655762L)
+                        new PlaceholderDefinition("subTitle", null, 1524000L, 3602038L, 9144000L, 1655762L,
+                                new TextLevelStyle[] { TextLevelStyle.builder(0).fontSizePt(24).colorRef("tx1").noBullet().build() })
                 ), true));
 
         // 2. Title + Content

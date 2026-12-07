@@ -55,7 +55,7 @@
     { "level": 8, "fontSizePt": 18, "colorRef": "tx1", "marginLeft": 1828800 }
   ],
   "layouts": [
-    { "layoutId": "slideLayout1", "matchingName": "Title Slide", "layoutType": "TITLE_SLIDE", "preserve": true, "placeholders": [{ "type": "ctrTitle", "x": 1524000, "y": 1122363, "cx": 9144000, "cy": 2387600 }, { "type": "subTitle", "x": 1524000, "y": 3602038, "cx": 9144000, "cy": 1655762 }] },
+    { "layoutId": "slideLayout1", "matchingName": "Title Slide", "layoutType": "TITLE_SLIDE", "preserve": true, "placeholders": [{ "type": "ctrTitle", "x": 1524000, "y": 1122363, "cx": 9144000, "cy": 2387600 }, { "type": "subTitle", "x": 1524000, "y": 3602038, "cx": 9144000, "cy": 1655762, "lstStyle": [{ "level": 0, "fontSizePt": 24, "colorRef": "tx2" }] }] },
     { "layoutId": "slideLayout2", "matchingName": "Title, Content", "layoutType": "TITLE_CONTENT", "preserve": true, "placeholders": [{ "type": "title", "x": 838200, "y": 365125, "cx": 10515600, "cy": 1325563 }, { "type": "obj", "idx": 1, "x": 838200, "y": 1825625, "cx": 10515600, "cy": 4351338 }] },
     { "layoutId": "slideLayout3", "matchingName": "Section Header", "layoutType": "SECTION_HEADER", "preserve": true, "placeholders": [{ "type": "title", "x": 831850, "y": 1709738, "cx": 10515600, "cy": 2852737 }, { "type": "obj", "idx": 1, "x": 831850, "y": 4589463, "cx": 10515600, "cy": 1500187 }] },
     { "layoutId": "slideLayout4", "matchingName": "Two Content", "layoutType": "TWO_CONTENT", "preserve": true, "placeholders": [{ "type": "title", "x": 838200, "y": 365125, "cx": 10515600, "cy": 1325563 }, { "type": "obj", "idx": 1, "x": 838200, "y": 1825625, "cx": 4838700, "cy": 4351338 }, { "type": "obj", "idx": 2, "x": 6515100, "y": 1825625, "cx": 4838700, "cy": 4351338 }] },
