@@ -61,6 +61,18 @@ public class ToolDispatcher {
         "create_slide_from_layout", "inject_icon"
     );
 
+    /** Tools that read the open deck, and so have nothing to say before there is one. */
+    private static final Set<String> NEEDS_DECK = Set.of(
+        "get_slide_shapes", "get_shape_detail", "get_available_layouts", "get_slide_animations",
+        "validate_layout", "suggest_layout", "get_shape_style", "get_transition",
+        "get_layout_baseline", "get_group_bounds", "synthesize_slide_script"
+    );
+
+    private static final String NO_DECK =
+        "No presentation loaded. Create one first: execute_commands with "
+        + "[{\"type\":\"new\",\"themeId\":\"<id>\"}] (get_presentation_overview lists the themes), "
+        + "or load a .pptx.";
+
     public ToolDispatcher(PPTXOrchestrator orchestrator, CommandFactory commandFactory,
                           CommandInvoker commandInvoker) {
         this.orchestrator = orchestrator;
@@ -121,6 +133,11 @@ public class ToolDispatcher {
                 ? toolInput.substring(0, Math.min(toolInput.length(), 300))
                 : "(none)";
             logger.info("TOOL_CALL {} | input: {}", toolName, inputSnippet);
+
+            if (NEEDS_DECK.contains(toolName) && getContextService() == null) {
+                logger.info("TOOL_RESULT {} | no presentation", toolName);
+                return NO_DECK;
+            }
 
             String inputError = validateToolInput(toolName, toolInput);
             if (inputError != null) {
