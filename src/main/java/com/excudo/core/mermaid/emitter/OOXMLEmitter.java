@@ -63,7 +63,9 @@ public class OOXMLEmitter {
             PositionedNode src = findNode(diagram, edge.fromId());
             PositionedNode tgt = findNode(diagram, edge.toId());
 
-            int[] indices = getConnectionIndices(diagram.direction());
+            int[] indices = isBackEdge(src, tgt, diagram.direction())
+                ? backEdgeIndices(diagram.direction())
+                : getConnectionIndices(diagram.direction());
             int srcIdx = indices[0];
             int tgtIdx = indices[1];
 
@@ -86,24 +88,19 @@ public class OOXMLEmitter {
                 edge.label()
             ));
 
-            // Emit edge label as a text-box shape near connector midpoint.
-            // For vertical flows, offset labels right of center to avoid overlapping
-            // nodes that sit directly on the connector path.
+            // Emit edge label as a text box on the connector, in the gap
+            // just past the source. Gaps between layers never hold a node;
+            // the connector's midpoint did when the edge skipped a layer.
             if (edge.label() != null && !edge.label().isBlank()) {
                 long[] srcPt = connectionPoint(src, srcIdx);
                 long[] tgtPt = connectionPoint(tgt, tgtIdx);
                 boolean isVertical = (diagram.direction() == Direction.TB || diagram.direction() == Direction.BT);
-                long labelOffsetX = isVertical ? src.width() / 2 + 91440 : 0;  // shift right of node + small gap
-                long labelOffsetY = isVertical ? 0 : src.height() / 2 + 91440;
-                long midX = (srcPt[0] + tgtPt[0]) / 2 - LABEL_WIDTH / 2 + labelOffsetX;
-                long midY = (srcPt[1] + tgtPt[1]) / 2 - LABEL_HEIGHT / 2 + labelOffsetY;
-
+                long[] box = labelBox(diagram, src, srcPt, tgtPt, isVertical, edge.label());
                 labelShapes.add(new ShapeSpec(
                     "label_" + edge.fromId() + "_" + edge.toId(),
                     "rect",
                     edge.label(),
-                    midX, midY,
-                    LABEL_WIDTH, LABEL_HEIGHT,
+                    box[0], box[1], box[2], box[3],
                     null, null
                 ));
             }
@@ -166,6 +163,28 @@ public class OOXMLEmitter {
      * Connection point indices per OOXML standard:
      *   idx=0: top, idx=1: left, idx=2: bottom, idx=3: right
      */
+    /** An edge to an earlier layer, against the flow (a loop back). */
+    private static boolean isBackEdge(PositionedNode src, PositionedNode tgt, Direction direction) {
+        return switch (direction) {
+            case TB -> tgt.y() < src.y();
+            case BT -> tgt.y() > src.y();
+            case LR -> tgt.x() < src.x();
+            case RL -> tgt.x() > src.x();
+        };
+    }
+
+    /**
+     * A loop back leaves and enters on the side, not through the flow
+     * ends: from the bottom of a lower node to the top of a higher one, the
+     * line crossed both nodes' text.
+     */
+    private static int[] backEdgeIndices(Direction direction) {
+        return switch (direction) {
+            case TB, BT -> new int[]{3, 3};  // right side -> right side
+            case LR, RL -> new int[]{2, 2};  // bottom -> bottom
+        };
+    }
+
     private static int[] getConnectionIndices(Direction direction) {
         return switch (direction) {
             case TB -> new int[]{2, 0};  // source bottom -> target top
@@ -209,6 +228,48 @@ public class OOXMLEmitter {
         boolean flipV = srcPt[1] > tgtPt[1];
 
         return new ConnectorGeometry(minX, minY, w, h, flipH, flipV);
+    }
+
+    /**
+     * Where an edge's label goes: centred on the connector in the gap between
+     * the source and the next layer toward the target, as wide (or, flowing
+     * down, as tall) as that gap allows. {x, y, width, height}.
+     */
+    static long[] labelBox(PositionedDiagram diagram, PositionedNode src, long[] srcPt, long[] tgtPt,
+                           boolean vertical, String text) {
+        int f = vertical ? 1 : 0; // the flow axis
+        boolean forward = tgtPt[f] >= srcPt[f];
+        long srcEdge = forward ? flowEnd(src, vertical) : flowStart(src, vertical);
+        // The nearest layer edge past the source, toward the target
+        long gapEnd = tgtPt[f];
+        for (PositionedNode n : diagram.nodes()) {
+            long near = forward ? flowStart(n, vertical) : flowEnd(n, vertical);
+            if (forward ? near > srcEdge && near < gapEnd : near < srcEdge && near > gapEnd) gapEnd = near;
+        }
+        long gapLo = Math.min(srcEdge, gapEnd), gapHi = Math.max(srcEdge, gapEnd);
+        long centreFlow = (gapLo + gapHi) / 2;
+        double t = tgtPt[f] == srcPt[f] ? 0.5 : (double) (centreFlow - srcPt[f]) / (tgtPt[f] - srcPt[f]);
+        long centreCross = Math.round(srcPt[1 - f] + t * (tgtPt[1 - f] - srcPt[1 - f]));
+        long inset = 45720;
+        long flowSize = Math.max(LABEL_HEIGHT, gapHi - gapLo - 2 * inset);
+        if (vertical) {
+            // As wide as the text (about 12pt), so the box hides no more
+            // of the lines around it than it must
+            long textW = Math.round(text.length() * 0.58 * 12 * 12700) + 4 * inset;
+            long w = Math.max(457200, Math.min(textW, Math.max(LABEL_WIDTH, src.width())));
+            long h = Math.min(flowSize, LABEL_HEIGHT);
+            return new long[] {centreCross - w / 2, centreFlow - h / 2, w, h};
+        }
+        long w = flowSize;
+        return new long[] {centreFlow - w / 2, centreCross - LABEL_HEIGHT / 2, w, LABEL_HEIGHT};
+    }
+
+    private static long flowStart(PositionedNode n, boolean vertical) {
+        return vertical ? n.y() : n.x();
+    }
+
+    private static long flowEnd(PositionedNode n, boolean vertical) {
+        return vertical ? n.y() + n.height() : n.x() + n.width();
     }
 
     /**

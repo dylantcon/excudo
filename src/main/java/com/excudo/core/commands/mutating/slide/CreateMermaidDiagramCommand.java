@@ -27,6 +27,7 @@ import com.excudo.core.model.ShapeLine;
 import com.excudo.core.model.ShapeStyle;
 import com.excudo.core.model.SlideShape;
 import com.excudo.core.model.TextBody;
+import com.excudo.core.model.TextColor;
 import com.excudo.core.model.TextParagraph;
 import com.excudo.core.model.TextRun;
 import com.excudo.core.model.ThemeStyleRef;
@@ -66,6 +67,8 @@ public class CreateMermaidDiagramCommand implements Command {
     private final long x;
     private final long y;
     private final long w;
+    /** No width was given: span the slide between its side margins. */
+    private final boolean defaultWidth;
     private final long h;
     private final boolean usingDefaults;
     private final PPTXOrchestrator orchestrator;
@@ -98,6 +101,28 @@ public class CreateMermaidDiagramCommand implements Command {
         return GROUP_TAG_PREFIX + b64;
     }
 
+    /**
+     * The slide's width less a margin each side: the default diagram width.
+     * The fixed default was a 4:3 slide's, which left a widescreen diagram
+     * in the left two-thirds.
+     */
+    private long contentWidth() {
+        try {
+            org.w3c.dom.Document pres = orchestrator.getContext()
+                .map(c -> c.getDocument().getXmlPart("ppt/presentation.xml")).orElse(null);
+            if (pres != null) {
+                org.w3c.dom.NodeList sz = pres.getElementsByTagNameNS("*", "sldSz");
+                if (sz.getLength() > 0) {
+                    long cx = Long.parseLong(((org.w3c.dom.Element) sz.item(0)).getAttribute("cx"));
+                    if (cx > 2 * DEFAULT_X) return cx - 2 * DEFAULT_X;
+                }
+            }
+        } catch (RuntimeException e) {
+            logger.warn("Couldn't read the slide size; using the default diagram width: {}", e.getMessage());
+        }
+        return DEFAULT_W;
+    }
+
     /** Recover the mermaid source from a tag-shaped name, or null if
      *  the name doesn't carry the prefix or the payload is malformed. */
     public static String sourceFromTag(String name) {
@@ -127,6 +152,7 @@ public class CreateMermaidDiagramCommand implements Command {
         this.x = xOrNull != null ? xOrNull : DEFAULT_X;
         this.y = yOrNull != null ? yOrNull : DEFAULT_Y;
         this.w = wOrNull != null ? wOrNull : DEFAULT_W;
+        this.defaultWidth = wOrNull == null;
         this.h = hOrNull != null ? hOrNull : DEFAULT_H;
         this.orchestrator = orchestrator;
     }
@@ -142,7 +168,7 @@ public class CreateMermaidDiagramCommand implements Command {
                 logger.info("Using default content area position (x={}, y={}, w={}, h={})", x, y, w, h);
             }
 
-            LayoutConfig config = new LayoutConfig(x, y, w, h);
+            LayoutConfig config = new LayoutConfig(x, y, defaultWidth ? contentWidth() : w, h);
             DiagramType diagramType = DiagramDetector.detect(mermaidText);
             DiagramOutput output;
             String directionInfo;
@@ -159,11 +185,13 @@ public class CreateMermaidDiagramCommand implements Command {
                 directionInfo = graph.direction().code();
             }
 
-            // Theme-aware coordinated fill + text colors. Light nodes on
-            // dark masters, dark nodes on light masters.
-            boolean isDark = orchestrator.isDarkTheme();
-            String nodeFillScheme = isDark ? "lt1" : "dk1";
-            String nodeTextScheme = isDark ? "dk1" : "lt1";
+            // Nodes take the theme's colours: the raised surface (bg2) with
+            // an accent outline and the text colour. Through the colour map
+            // that's a dark panel on a dark theme and a pale one on a light
+            // theme; they used to be a flat light grey (lt1) everywhere dark.
+            String nodeFillScheme = "bg2";
+            String nodeTextScheme = "tx1";
+            ShapeLine nodeOutline = ShapeLine.solid(19050, TextColor.scheme("accent1"));
 
             // Step 1: nodes (subgraphs first so they render behind nodes).
             Map<String, Integer> spidMap = new HashMap<>();
@@ -182,7 +210,7 @@ public class CreateMermaidDiagramCommand implements Command {
                     style = ShapeStyle.withFill(ShapeFill.solid(spec.fillColor()));
                 } else {
                     style = ShapeStyle.of(ShapeFill.scheme(nodeFillScheme),
-                        null, ThemeStyleRef.NONE);
+                        nodeOutline, ThemeStyleRef.NONE);
                 }
 
                 ExecutionResult<Integer> result = orchestrator.addShape(
@@ -199,26 +227,9 @@ public class CreateMermaidDiagramCommand implements Command {
                 if (isSubgraph) {
                     subgraphCount++;
                 } else {
-                    setMermaidNodeText(orchestrator, slideNumber, spid, spec.label(), nodeTextScheme);
+                    setMermaidNodeText(orchestrator, slideNumber, spid, spec.label(), nodeTextScheme,
+                        config.fontSizePt());
                 }
-            }
-
-            // Step 2: edge labels as text boxes.
-            int labelCount = 0;
-            for (ShapeSpec labelSpec : output.labelShapes()) {
-                ShapeGeometry labelGeom = new ShapeGeometry(
-                    labelSpec.x(), labelSpec.y(),
-                    labelSpec.width(), labelSpec.height());
-                ExecutionResult<Integer> result = orchestrator.addShape(
-                    slideNumber, SlideShape.ShapeType.RECTANGLE, labelGeom,
-                    labelSpec.label(),
-                    "mermaid_" + labelSpec.nodeId(), ShapeStyle.textBox());
-                if (result == null || result.getData().isEmpty()) {
-                    throw new CommandExecutionException(getDescription(), "execute",
-                        "Failed to create edge label " + labelSpec.nodeId());
-                }
-                allocatedSpids.add(result.getData().get());
-                labelCount++;
             }
 
             // Step 3: connectors. Build the diagram-spids list as we go
@@ -260,9 +271,38 @@ public class CreateMermaidDiagramCommand implements Command {
                 connectorCount++;
             }
 
+            // Step 4: edge labels, after the connectors so a line passes under
+            // the text rather than over it (each label has the slide's
+            // background behind its text). They go in the group with the
+            // rest; left outside it, removing the diagram orphaned them.
+            List<Integer> labelSpids = new ArrayList<>();
+            int labelCount = 0;
+            for (ShapeSpec labelSpec : output.labelShapes()) {
+                ShapeGeometry labelGeom = new ShapeGeometry(
+                    labelSpec.x(), labelSpec.y(),
+                    labelSpec.width(), labelSpec.height());
+                ExecutionResult<Integer> result = orchestrator.addShape(
+                    slideNumber, SlideShape.ShapeType.RECTANGLE, labelGeom,
+                    labelSpec.label(),
+                    "mermaid_" + labelSpec.nodeId(),
+                    ShapeStyle.of(ShapeFill.scheme("bg1"), null, ThemeStyleRef.NONE));
+                if (result == null || result.getData().isEmpty()) {
+                    throw new CommandExecutionException(getDescription(), "execute",
+                        "Failed to create edge label " + labelSpec.nodeId());
+                }
+                int labelSpid = result.getData().get();
+                allocatedSpids.add(labelSpid);
+                labelSpids.add(labelSpid);
+                setMermaidNodeText(orchestrator, slideNumber, labelSpid, labelSpec.label(), "tx2",
+                    Math.max(8, config.fontSizePt() - 2));
+                labelCount++;
+            }
+
+            diagramSpids.addAll(labelSpids);
+
             int nodeShapeCount = spidMap.size() - subgraphCount;
 
-            // Step 4: group all diagram shapes so the LLM can move/resize
+            // Step 5: group all diagram shapes so the LLM can move/resize
             // the diagram as one unit. Partial-success acceptable -- if
             // grouping fails, the children remain individually addressable.
             if (diagramSpids.size() >= 2) {
@@ -394,9 +434,13 @@ public class CreateMermaidDiagramCommand implements Command {
     /** Set a mermaid node's text body with theme-contrasting color and
      *  normAutofit. Markdown formatting (** *) becomes runs. */
     static void setMermaidNodeText(PPTXOrchestrator orchestrator, int slideNumber,
-                                    int spid, String label, String textScheme) {
+                                    int spid, String label, String textScheme, int fontPt) {
         try {
+            // Centred in the node, with narrow side insets so a label fits
+            // the width the layout measured for it
             BodyProperties bodyProps = BodyProperties.builder()
+                .verticalAlignment("ctr")
+                .leftInset(45720).rightInset(45720)
                 .autofit(AutofitType.NORMAL)
                 .build();
             TextBody.Builder bodyBuilder = TextBody.builder().bodyProperties(bodyProps);
@@ -405,7 +449,7 @@ public class CreateMermaidDiagramCommand implements Command {
             String[] lines = text.split("\\\\n|\n");
             for (String line : lines) {
                 TextParagraph.Builder paraBuilder = TextParagraph.builder().alignment("ctr");
-                parseMarkdownRuns(line, textScheme, paraBuilder);
+                parseMarkdownRuns(line, textScheme, fontPt * 100, paraBuilder);
                 bodyBuilder.addParagraph(paraBuilder.build());
             }
             orchestrator.setTextBody(slideNumber, spid, bodyBuilder.build());
@@ -416,7 +460,7 @@ public class CreateMermaidDiagramCommand implements Command {
 
     /** Parse inline markdown ({@code ***both***}, {@code **bold**},
      *  {@code *italic*}) into TextRun objects. */
-    static void parseMarkdownRuns(String text, String textScheme, TextParagraph.Builder paraBuilder) {
+    static void parseMarkdownRuns(String text, String textScheme, int size, TextParagraph.Builder paraBuilder) {
         java.util.regex.Matcher m = java.util.regex.Pattern
             .compile("\\*\\*\\*(.+?)\\*\\*\\*|\\*\\*(.+?)\\*\\*|\\*(.+?)\\*")
             .matcher(text);
@@ -425,26 +469,26 @@ public class CreateMermaidDiagramCommand implements Command {
         while (m.find()) {
             if (m.start() > lastEnd) {
                 paraBuilder.addRun(TextRun.builder(text.substring(lastEnd, m.start()))
-                    .schemeColor(textScheme).build());
+                    .schemeColor(textScheme).fontSize(size).build());
             }
             if (m.group(1) != null) {
                 paraBuilder.addRun(TextRun.builder(m.group(1))
-                    .bold(true).italic(true).schemeColor(textScheme).build());
+                    .bold(true).italic(true).schemeColor(textScheme).fontSize(size).build());
             } else if (m.group(2) != null) {
                 paraBuilder.addRun(TextRun.builder(m.group(2))
-                    .bold(true).schemeColor(textScheme).build());
+                    .bold(true).schemeColor(textScheme).fontSize(size).build());
             } else if (m.group(3) != null) {
                 paraBuilder.addRun(TextRun.builder(m.group(3))
-                    .italic(true).schemeColor(textScheme).build());
+                    .italic(true).schemeColor(textScheme).fontSize(size).build());
             }
             lastEnd = m.end();
         }
         if (lastEnd < text.length()) {
             paraBuilder.addRun(TextRun.builder(text.substring(lastEnd))
-                .schemeColor(textScheme).build());
+                .schemeColor(textScheme).fontSize(size).build());
         }
         if (lastEnd == 0 && text.isEmpty()) {
-            paraBuilder.addRun(TextRun.builder("").schemeColor(textScheme).build());
+            paraBuilder.addRun(TextRun.builder("").schemeColor(textScheme).fontSize(size).build());
         }
     }
 }

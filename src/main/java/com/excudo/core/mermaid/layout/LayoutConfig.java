@@ -14,6 +14,8 @@ public class LayoutConfig {
     private long horizontalGap;
     private long verticalGap;
     private long margin;
+    /** Font size for node text, in points; the layout picks it to fit. */
+    private int fontSizePt = 14;
 
     /** Default node size: ~1.5 inches wide, ~0.75 inches tall */
     private static final long DEFAULT_NODE_WIDTH = 1371600;   // 1.5"
@@ -48,6 +50,12 @@ public class LayoutConfig {
     public long horizontalGap() { return horizontalGap; }
     public long verticalGap() { return verticalGap; }
     public long margin() { return margin; }
+    public int fontSizePt() { return fontSizePt; }
+
+    public LayoutConfig fontSizePt(int pt) {
+        this.fontSizePt = pt;
+        return this;
+    }
 
     public LayoutConfig nodeSize(long width, long height) {
         this.nodeWidth = width;

@@ -104,6 +104,19 @@ public class RankAssigner {
             }
         }
 
+        // A source sits just before its nearest successor. Longest-path
+        // layering puts every source in the first layer, so a side input
+        // feeding the last node drew an edge across every layer between,
+        // through the nodes there.
+        for (DiagramNode node : graph.nodes()) {
+            String id = node.id();
+            if (!predecessors.getOrDefault(id, Set.of()).isEmpty()) continue;
+            Set<String> succs = successors.getOrDefault(id, Set.of());
+            if (succs.isEmpty() || succs.contains(id)) continue;
+            int nearest = succs.stream().mapToInt(sid -> rank.getOrDefault(sid, 0)).min().orElse(0);
+            if (nearest - 1 > rank.getOrDefault(id, 0)) rank.put(id, nearest - 1);
+        }
+
         return rank;
     }
 
@@ -119,6 +132,7 @@ public class RankAssigner {
         for (Map.Entry<String, Integer> entry : ranks.entrySet()) {
             layers.get(entry.getValue()).add(entry.getKey());
         }
+        layers.removeIf(List::isEmpty);
         return layers;
     }
 }
