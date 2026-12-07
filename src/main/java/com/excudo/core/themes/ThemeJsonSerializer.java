@@ -153,6 +153,17 @@ public final class ThemeJsonSerializer {
         return b.build();
     }
 
+    /** A placeholder's own text levels (its lstStyle), or null when it has none. */
+    @SuppressWarnings("unchecked")
+    private static TextLevelStyle[] parsePlaceholderStyles(Object lstStyle) {
+        if (!(lstStyle instanceof List<?> levels) || levels.isEmpty()) return null;
+        TextLevelStyle[] styles = new TextLevelStyle[levels.size()];
+        for (int i = 0; i < levels.size(); i++) {
+            styles[i] = parseTextLevel((Map<String, Object>) levels.get(i), i);
+        }
+        return styles;
+    }
+
     private static TextLevelStyle[] defaultStyles() {
         TextLevelStyle[] styles = new TextLevelStyle[9];
         for (int i = 0; i < 9; i++) {
@@ -214,6 +225,9 @@ public final class ThemeJsonSerializer {
                 sb.append(", \"y\": ").append(ph.getY());
                 sb.append(", \"cx\": ").append(ph.getCx());
                 sb.append(", \"cy\": ").append(ph.getCy());
+                if (ph.hasLstStyleOverrides()) {
+                    sb.append(", \"lstStyle\": ").append(serializeStyles(ph.getLstStyleOverrides()));
+                }
                 sb.append(" }");
                 if (j < phs.size() - 1) sb.append(", ");
             }
@@ -260,7 +274,8 @@ public final class ThemeJsonSerializer {
                     long y = getLongOr(phMap, "y", 0);
                     long cx = getLongOr(phMap, "cx", 0);
                     long cy = getLongOr(phMap, "cy", 0);
-                    placeholders.add(new PlaceholderDefinition(type, idx, x, y, cx, cy));
+                    placeholders.add(new PlaceholderDefinition(type, idx, x, y, cx, cy,
+                        parsePlaceholderStyles(phMap.get("lstStyle"))));
                 }
             }
 

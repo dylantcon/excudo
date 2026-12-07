@@ -690,18 +690,23 @@ public class ToolDispatcher {
                 // inches summary for human reads.
                 var geometries = layout.getPlaceholderGeometries();
                 if (geometries != null && !geometries.isEmpty()) {
+                    // The parser keeps a placeholder with an idx under both its
+                    // type and its idx; list it once, by idx.
+                    java.util.Set<String> typesWithIdx = new java.util.HashSet<>();
                     for (var g : geometries) {
+                        if (!isTypeKeyed(g) && g.getPlaceholderType() != null) {
+                            typesWithIdx.add(g.getPlaceholderType());
+                        }
+                    }
+                    for (var g : geometries) {
+                        if (isTypeKeyed(g) && typesWithIdx.contains(g.getPlaceholderType())) continue;
                         sb.append("    ");
-                        // Identify by type when available, else by idx.
-                        String label = g.getPlaceholderType() != null
-                            ? g.getPlaceholderType()
-                            : ("idx=" + g.getPlaceholderIndex());
-                        // Strip the "type:" prefix used internally for type-keyed entries.
-                        if (label.startsWith("type:")) label = label.substring(5);
+                        String type = g.getPlaceholderType() != null ? g.getPlaceholderType() : "obj";
+                        String label = isTypeKeyed(g) ? type : type + " idx=" + g.getPlaceholderIndex();
                         sb.append(label);
                         // Pad to a roughly consistent column width so the
                         // listing is scannable across layouts.
-                        int padTo = 12;
+                        int padTo = 14;
                         for (int i = label.length(); i < padTo; i++) sb.append(' ');
                         sb.append(" @ (").append(g.getX()).append(", ").append(g.getY()).append(") ")
                           .append(g.getWidth()).append("x").append(g.getHeight()).append(" EMU")
@@ -716,6 +721,11 @@ public class ToolDispatcher {
         } catch (Exception e) {
             return "Error: " + e.getMessage();
         }
+    }
+
+    /** An entry the parser keyed by type ("type:title") rather than by idx. */
+    private static boolean isTypeKeyed(com.excudo.core.model.PlaceholderGeometry g) {
+        return g.getPlaceholderIndex() != null && g.getPlaceholderIndex().startsWith("type:");
     }
 
     private com.excudo.core.introspection.SlideIntrospector introspector() {
@@ -1304,6 +1314,9 @@ public class ToolDispatcher {
         JsonElement numbersEl = obj.get("slideNumbers");
         if (numbersEl != null && !numbersEl.isJsonNull()) {
             if (numbersEl.isJsonPrimitive() && numbersEl.getAsJsonPrimitive().isString()) {
+                numbersEl = unwrapEncodedJson(numbersEl.getAsString());
+            }
+            if (numbersEl.isJsonPrimitive() && numbersEl.getAsJsonPrimitive().isString()) {
                 return parseSlideNumberString(numbersEl.getAsString());
             }
             if (!numbersEl.isJsonArray()) {
@@ -1313,9 +1326,6 @@ public class ToolDispatcher {
             }
             List<Integer> result = new ArrayList<>();
             for (JsonElement el : numbersEl.getAsJsonArray()) {
-            if (numbersEl.isJsonPrimitive() && numbersEl.getAsJsonPrimitive().isString()) {
-                numbersEl = unwrapEncodedJson(numbersEl.getAsString());
-            }
                 try {
                     result.add(el.getAsInt());
                 } catch (Exception e) {
@@ -1338,16 +1348,6 @@ public class ToolDispatcher {
     }
 
     /**
-     * Parse a string slide-set: {@code "all"}, a single number, an inclusive
-     * range like {@code "5-9"}, or a comma-separated mix like
-     * {@code "1,3,5-9,12"}. Whitespace tolerated.
-     *
-     * @throws IllegalArgumentException on any malformed segment so the agent
-     *         gets a precise complaint rather than a silent dropped slide.
-     */
-    private List<Integer> parseSlideNumberString(String raw) {
-        if (raw == null || raw.isBlank()) {
-    /**
      * A value some clients send JSON-encoded a second time: "\"1-3\"" for
      * "1-3", or "[1,2]" for [1,2]. Returns the decoded value, or the string
      * itself when it isn't encoded JSON.
@@ -1368,6 +1368,16 @@ public class ToolDispatcher {
         return new com.google.gson.JsonPrimitive(raw);
     }
 
+    /**
+     * Parse a string slide-set: {@code "all"}, a single number, an inclusive
+     * range like {@code "5-9"}, or a comma-separated mix like
+     * {@code "1,3,5-9,12"}. Whitespace tolerated.
+     *
+     * @throws IllegalArgumentException on any malformed segment so the agent
+     *         gets a precise complaint rather than a silent dropped slide.
+     */
+    private List<Integer> parseSlideNumberString(String raw) {
+        if (raw == null || raw.isBlank()) {
             throw new IllegalArgumentException(
                 "'slideNumbers' string cannot be empty.");
         }

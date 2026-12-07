@@ -164,8 +164,17 @@ public final class ThemeXMLGenerator {
         int spidCounter = 2;
         for (PlaceholderDefinition ph : layout.getPlaceholders()) {
             String shapeName = getShapeName(ph.getType(), spidCounter);
-            spTree.appendChild(createLayoutPlaceholderShape(doc, spidCounter, shapeName,
-                    ph.getType(), ph.getIdx(), ph.getX(), ph.getY(), ph.getCx(), ph.getCy()));
+            Element phShape = createLayoutPlaceholderShape(doc, spidCounter, shapeName,
+                    ph.getType(), ph.getIdx(), ph.getX(), ph.getY(), ph.getCx(), ph.getCy());
+            if (ph.hasLstStyleOverrides()) {
+                // A placeholder that differs from the master, like Comparison's
+                // headers: bold and without bullets.
+                Element lstStyle = (Element) phShape.getElementsByTagNameNS(A, "lstStyle").item(0);
+                for (TextLevelStyle level : ph.getLstStyleOverrides()) {
+                    if (level != null) lstStyle.appendChild(createLevelProperties(doc, level, false));
+                }
+            }
+            spTree.appendChild(phShape);
             spidCounter++;
         }
 
@@ -281,6 +290,18 @@ public final class ThemeXMLGenerator {
         // lvl1pPr through lvl9pPr (no defPPr -- PowerPoint removes it)
         for (int i = 0; i < 9; i++) {
             TextLevelStyle level = (levels != null && i < levels.length) ? levels[i] : getDefaultLevel(i);
+            style.appendChild(createLevelProperties(doc, level, i, isTitleStyle));
+        }
+
+        return style;
+    }
+
+    /** One a:lvlNpPr, for the level the style names. */
+    private Element createLevelProperties(Document doc, TextLevelStyle level, boolean isTitleStyle) {
+        return createLevelProperties(doc, level, level.getLevel(), isTitleStyle);
+    }
+
+    private Element createLevelProperties(Document doc, TextLevelStyle level, int i, boolean isTitleStyle) {
             Element lvlPPr = doc.createElementNS(A, "a:lvl" + (i + 1) + "pPr");
             lvlPPr.setAttribute("marL", String.valueOf(level.getMarginLeft()));
             lvlPPr.setAttribute("indent", String.valueOf(level.getIndent()));
@@ -338,10 +359,7 @@ public final class ThemeXMLGenerator {
             defRPr.appendChild(csPr);
 
             lvlPPr.appendChild(defRPr);
-            style.appendChild(lvlPPr);
-        }
-
-        return style;
+            return lvlPPr;
     }
 
     private Element createColorElement(Document doc, TextLevelStyle level) {

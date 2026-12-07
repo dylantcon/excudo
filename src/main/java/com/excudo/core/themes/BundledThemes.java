@@ -292,6 +292,13 @@ public final class BundledThemes {
      * Default 10-layout set. Public fallback for deserializing old JSON without layout data.
      * Geometry is in EMUs (914400 per inch). Slide dimensions: 12192000 x 6858000 EMU.
      */
+    /** Comparison's column headers: bold, without the body's bullets. */
+    private static TextLevelStyle[] comparisonHeader() {
+        return new TextLevelStyle[] {
+            TextLevelStyle.builder(0).fontSizePt(24).bold(true).colorRef("tx1").noBullet().build()
+        };
+    }
+
     public static List<LayoutDefinition> createDefaultLayouts() {
         List<LayoutDefinition> layouts = new ArrayList<>();
 
@@ -338,10 +345,11 @@ public final class BundledThemes {
         layouts.add(new LayoutDefinition("slideLayout5", "Comparison", LayoutType.COMPARISON,
                 List.of(
                         new PlaceholderDefinition("title", null, margin, titleY, contentW, titleH),
-                        new PlaceholderDefinition("body", 1, margin, 2174875L, halfW, 1143000L),
-                        new PlaceholderDefinition("body", 2, margin, 3317875L, halfW, 2858763L),
-                        new PlaceholderDefinition("body", 3, margin + halfW + margin, 2174875L, halfW, 1143000L),
-                        new PlaceholderDefinition("body", 4, margin + halfW + margin, 3317875L, halfW, 2858763L)
+                        new PlaceholderDefinition("body", 1, margin, 2174875L, halfW, 1143000L, comparisonHeader()),
+                        new PlaceholderDefinition("obj", 2, margin, 3317875L, halfW, 2858763L),
+                        new PlaceholderDefinition("body", 3, margin + halfW + margin, 2174875L, halfW, 1143000L,
+                                comparisonHeader()),
+                        new PlaceholderDefinition("obj", 4, margin + halfW + margin, 3317875L, halfW, 2858763L)
                 ), true));
 
         // 6. Title Only
