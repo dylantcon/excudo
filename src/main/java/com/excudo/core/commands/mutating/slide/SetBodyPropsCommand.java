@@ -27,11 +27,11 @@ import com.excudo.core.results.ExecutionResult;
 public class SetBodyPropsCommand implements Command {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
-        .slideNumber().description("Slide number").required().build();
+        .slideNumber().description("Slide number").llmName("slideNumber").required().build();
     static final Parameter<Integer> SPID = Parameter.ofInt("spid")
-        .spid().description("Shape ID").required().build();
-    static final Parameter<String> ANCHOR = Parameter.ofString("anchor")
-        .description("Vertical alignment: t, ctr, b").required(false).build();
+        .spid().description("Shape ID").llmName("targetSpid").required().build();
+    static final Parameter<String> ANCHOR = Parameter.ofString("anchor", SetBodyPropsCommand::normalizeAnchor)
+        .description("Vertical text alignment: top, middle, bottom (or t, ctr, b)").required(false).build();
     static final Parameter<String> VERT = Parameter.ofString("vert")
         .description("Text direction: vert, vert270, wordArtVert").required(false).build();
     static final Parameter<String> AUTOFIT = Parameter.ofString("autofit")
@@ -45,6 +45,9 @@ public class SetBodyPropsCommand implements Command {
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Set body properties on a shape")
+        .llmEnabled(true)
+        .llmDescription("Set a shape's text box properties: vertical alignment (anchor), autofit, wrap, "
+            + "columns, text direction. Only the properties given change.")
         .parameter(SLIDE)
         .parameter(SPID)
         .parameter(ANCHOR)
@@ -59,6 +62,18 @@ public class SetBodyPropsCommand implements Command {
         .build();
 
     public static final String NAME = CommandClassRegistry.nameOf(SetBodyPropsCommand.class);
+
+    /** "top"/"middle"/"bottom" or OOXML's own t/ctr/b; anything else is refused. */
+    public static String normalizeAnchor(String value) {
+        String v = value.trim().toLowerCase();
+        switch (v) {
+            case "t": case "top": return "t";
+            case "ctr": case "middle": case "center": case "centre": return "ctr";
+            case "b": case "bottom": return "b";
+            default:
+                throw new IllegalArgumentException("anchor must be top, middle or bottom (t, ctr, b), got '" + value + "'");
+        }
+    }
 
     public static Command fromParameters(CommandParameters p, CommandContext ctx) {
         BodyProperties.Builder bp = BodyProperties.builder();

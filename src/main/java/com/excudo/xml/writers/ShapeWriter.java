@@ -602,15 +602,8 @@ public class ShapeWriter {
         txBody.insertBefore(bodyPr, txBody.getFirstChild());
       }
 
-      // Clear existing attributes and children of bodyPr
-      while (bodyPr.getAttributes().getLength() > 0) {
-        bodyPr.removeAttribute(bodyPr.getAttributes().item(0).getNodeName());
-      }
-      while (bodyPr.hasChildNodes()) {
-        bodyPr.removeChild(bodyPr.getFirstChild());
-      }
-
-      // Set new attributes from BodyProperties
+      // Only what's given changes. This used to clear bodyPr first, so
+      // setting the anchor alone wiped the insets, wrap and autofit.
       if (bodyProperties.getVerticalAlignment() != null) {
         bodyPr.setAttribute("anchor", bodyProperties.getVerticalAlignment());
       }
@@ -639,23 +632,37 @@ public class ShapeWriter {
         bodyPr.setAttribute("rtlCol", "1");
       }
 
-      // Autofit child elements
+      // Autofit child elements: the new one replaces any other, in the
+      // autofit slot (after prstTxWarp, before scene3d and the rest)
       if (bodyProperties.getAutofit() != null) {
+        org.w3c.dom.Node slot = null;
+        for (org.w3c.dom.Node n = bodyPr.getFirstChild(); n != null; ) {
+          org.w3c.dom.Node next = n.getNextSibling();
+          String local = n.getLocalName();
+          if ("normAutofit".equals(local) || "spAutoFit".equals(local) || "noAutofit".equals(local)) {
+            bodyPr.removeChild(n);
+          } else if (slot == null && n instanceof Element && !"prstTxWarp".equals(local)) {
+            slot = n;
+          }
+          n = next;
+        }
+        Element autofit;
         switch (bodyProperties.getAutofit()) {
           case NORMAL:
             Element normAutofit = document.createElementNS(XMLConstants.DRAWING_NS, "a:normAutofit");
             if (bodyProperties.getFontScale() != null) {
               normAutofit.setAttribute("fontScale", String.valueOf(bodyProperties.getFontScale()));
             }
-            bodyPr.appendChild(normAutofit);
+            autofit = normAutofit;
             break;
           case SHAPE:
-            bodyPr.appendChild(document.createElementNS(XMLConstants.DRAWING_NS, "a:spAutoFit"));
+            autofit = document.createElementNS(XMLConstants.DRAWING_NS, "a:spAutoFit");
             break;
-          case NONE:
-            bodyPr.appendChild(document.createElementNS(XMLConstants.DRAWING_NS, "a:noAutofit"));
+          default:
+            autofit = document.createElementNS(XMLConstants.DRAWING_NS, "a:noAutofit");
             break;
         }
+        bodyPr.insertBefore(autofit, slot);
       }
 
       // Set textbox flag on cNvSpPr if requested
@@ -1579,13 +1586,6 @@ public class ShapeWriter {
     shape.appendChild(txBody);
   }
 
-  private boolean isPlaceholderShape(Element shape) {
-    try {
-      return xpath.evaluate(".//p:ph", shape, XPathConstants.NODE) != null;
-    } catch (Exception e) {
-      return false;
-    }
-  }
   /** Give a paragraph a:buNone, replacing any bullet it names, at margin 0. */
   private void switchOffBullet(Element paragraph) {
     String a = "http://schemas.openxmlformats.org/drawingml/2006/main";
@@ -1623,6 +1623,13 @@ public class ShapeWriter {
     }
   }
 
+  private boolean isPlaceholderShape(Element shape) {
+    try {
+      return xpath.evaluate(".//p:ph", shape, XPathConstants.NODE) != null;
+    } catch (Exception e) {
+      return false;
+    }
+  }
 
   private static int parseIntOrZero(String s) {
     if (s == null || s.isEmpty()) return 0;

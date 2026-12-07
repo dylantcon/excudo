@@ -98,6 +98,11 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
         .required(false)
         .build();
 
+    static final Parameter<String> ANCHOR =
+        Parameter.ofString("anchor", SetBodyPropsCommand::normalizeAnchor)
+            .description("Vertical alignment of the text: top, middle or bottom. "
+                + "Shapes default to middle.").required(false).build();
+
     static final Parameter<String> ALIGN =
         Parameter.ofString("align", ShapeCommandFactory::normalizeAlignment)
             .description("Paragraph horizontal alignment for the shape's text. "
@@ -146,6 +151,7 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
         .parameter(FILL_ALPHA)
         .parameter(LINE_ALPHA)
         .parameter(ALIGN)
+        .parameter(ANCHOR)
         .parameter(FONT_FAMILY)
         .parameter(FONT_SIZE)
         .parameter(FONT_COLOR)
@@ -214,6 +220,7 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
         p.opt(ITALIC).ifPresent(v -> font.put("italic", "true".equalsIgnoreCase(v) || "1".equals(v)));
         p.opt(UNDERLINE).ifPresent(v -> font.put("underline", "true".equalsIgnoreCase(v) || "1".equals(v)));
         if (!font.isEmpty()) command.setFontProperties(font);
+        p.opt(ANCHOR).ifPresent(command::setAnchor);
         return command;
     }
 
@@ -222,6 +229,13 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
 
     public void setFontProperties(java.util.Map<String, Object> fontProperties) {
         this.fontProperties = fontProperties;
+    }
+
+    /** Vertical text alignment (t, ctr, b); null keeps the shape's default. */
+    private String anchor;
+
+    public void setAnchor(String anchor) {
+        this.anchor = anchor;
     }
 
     private final int slideNumber;
@@ -347,6 +361,18 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
                 // setBodyProperties path knows how to set this flag.
                 if (isTextBox) {
                     applyTextBoxMarker();
+                }
+
+                if (anchor != null) {
+                    ExecutionResult<Void> anchored = orchestrator.setBodyProperties(slideNumber, createdSpid,
+                        com.excudo.core.model.BodyProperties.builder().verticalAlignment(anchor).build(), isTextBox);
+                    if (!anchored.isSuccess()) {
+                        orchestrator.removeShape(slideNumber, createdSpid);
+                        createdSpid = null;
+                        executed = false;
+                        throw new CommandExecutionException(getDescription(), "execute",
+                            "Failed to set the text's anchor: " + anchored.getMessage());
+                    }
                 }
 
                 if (fontProperties != null && !fontProperties.isEmpty()) {
