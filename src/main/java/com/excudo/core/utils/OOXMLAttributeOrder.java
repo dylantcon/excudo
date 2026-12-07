@@ -205,6 +205,29 @@ public final class OOXMLAttributeOrder {
     }
 
     /**
+     * Child order of a run's properties (CT_TextCharacterProperties: a:rPr,
+     * a:defRPr, a:endParaRPr). PowerPoint ignores a child out of this order:
+     * a solidFill after a:latin left the text in the default colour, black on
+     * a dark slide, while Excudo's own reader took the fill in any order.
+     */
+    public static final List<String> RUN_PROPERTY_ORDER = List.of(
+        "ln", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill",
+        "effectLst", "effectDag", "highlight", "uLnTx", "uLn", "uFillTx", "uFill",
+        "latin", "ea", "cs", "sym", "hlinkClick", "hlinkMouseOver", "rtl", "extLst");
+
+    /** Insert a child into a run's properties at its schema position. */
+    public static void insertRunProperty(Element runProperties, Element child) {
+        int rank = RUN_PROPERTY_ORDER.indexOf(child.getLocalName());
+        for (Node n = runProperties.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof Element e && RUN_PROPERTY_ORDER.indexOf(e.getLocalName()) > rank) {
+                runProperties.insertBefore(child, e);
+                return;
+            }
+        }
+        runProperties.appendChild(child);
+    }
+
+    /**
      * Namespace declaration ordering for root elements.
      * PowerPoint outputs: xmlns:a, xmlns:r, xmlns:p (alphabetical by prefix).
      */

@@ -1113,13 +1113,18 @@ public class ShapeWriter {
       }
       Element latin = document.createElementNS(XMLConstants.DRAWING_NS, "a:latin");
       latin.setAttribute("typeface", family);
-      rPr.appendChild(latin);
+      com.excudo.core.utils.OOXMLAttributeOrder.insertRunProperty(rPr, latin);
     }
     if (fontProps.containsKey("color")) {
       String color = (String) fontProps.get("color");
-      NodeList existingFill = rPr.getElementsByTagNameNS(XMLConstants.DRAWING_NS, "solidFill");
-      while (existingFill.getLength() > 0) {
-        rPr.removeChild(existingFill.item(0));
+      // The new fill replaces any fill the run had, of whatever kind
+      for (Node n = rPr.getFirstChild(); n != null; ) {
+        Node next = n.getNextSibling();
+        if (n instanceof Element e && java.util.Set.of("noFill", "solidFill", "gradFill", "blipFill",
+            "pattFill", "grpFill").contains(e.getLocalName())) {
+          rPr.removeChild(e);
+        }
+        n = next;
       }
       Element solidFill = document.createElementNS(XMLConstants.DRAWING_NS, "a:solidFill");
       if (isSchemeColor(color)) {
@@ -1131,7 +1136,8 @@ public class ShapeWriter {
         srgbClr.setAttribute("val", color.startsWith("#") ? color.substring(1) : color);
         solidFill.appendChild(srgbClr);
       }
-      rPr.appendChild(solidFill);
+      // In schema order: a fill after a:latin is ignored by PowerPoint
+      com.excudo.core.utils.OOXMLAttributeOrder.insertRunProperty(rPr, solidFill);
     }
   }
 
