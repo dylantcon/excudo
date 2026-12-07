@@ -30,8 +30,11 @@ import java.util.Map;
  * <p>"Behind" is the shape's own fill when it has one; otherwise the topmost
  * filled shape underneath it (z-order is document order) at its centre;
  * otherwise the slide background (slide, then layout, then master). A
- * gradient is checked against each of its stops. Picture fills and image
- * backgrounds can't be checked and are reported as such, never guessed.
+ * gradient is checked against each of its stops. A see-through fill (an
+ * a:alpha under 100%) is blended with what's under it before measuring: an
+ * 18% card on a dark slide is nearly the slide's colour, not the card's.
+ * Picture fills and image backgrounds can't be checked and are reported as
+ * such, never guessed.
  */
 public final class ContrastChecker {
 
@@ -41,10 +44,21 @@ public final class ContrastChecker {
     static final double LARGE_MIN = 3.0;
     static final double NEARLY_INVISIBLE = 2.0;
 
-    /** What a shape's fill amounts to: some colours, none (see-through), or uncheckable. */
-    private record Fill(List<String> colours, boolean transparent, String uncheckable, String source) {
+    /**
+     * What a shape's fill amounts to: some colours, none (see-through), or
+     * uncheckable. {@code alpha} is the fill's opacity, 0..1.
+     */
+    private record Fill(List<String> colours, boolean transparent, String uncheckable, String source, double alpha) {
+        Fill(List<String> colours, boolean transparent, String uncheckable, String source) {
+            this(colours, transparent, uncheckable, source, 1.0);
+        }
         static Fill none() { return new Fill(List.of(), true, null, null); }
+        boolean seeThrough() { return !transparent && uncheckable == null && alpha < 0.999; }
+        Fill withAlpha(double a) { return new Fill(colours, transparent, uncheckable, source, a); }
     }
+
+    /** What's behind some text, and how to name it. */
+    private record Behind(Fill fill, String label) {}
 
     private ContrastChecker() {}
 
@@ -79,28 +93,18 @@ public final class ContrastChecker {
             if (runs.stream().noneMatch(r -> !r.text().isBlank())) continue;
 
             // What's behind this shape's text
-            Fill behind = fillOf(sp, theme, clrMap);
-            String behindLabel = behind.source();
-            if (behind.transparent()) {
-                behind = null;
-                ShapeGeometry g = shape != null ? shape.getGeometry() : null;
-                for (int under = z - 1; under >= 0 && g != null; under--) {
-                    Element other = ordered.get(under);
-                    SlideShape o = byId.get(idOf(other));
-                    if (o == null || o.getGeometry() == null || !containsCentre(o.getGeometry(), g)) continue;
-                    Fill f = "pic".equals(other.getLocalName())
-                        ? new Fill(List.of(), false, "a picture", null) : fillOf(other, theme, clrMap);
-                    if (f.transparent()) continue;
-                    behind = f;
-                    behindLabel = "shape " + idOf(other) + (o.getName() != null ? " \"" + o.getName() + "\"" : "")
-                        + " underneath";
-                    break;
-                }
-                if (behind == null) {
-                    behind = backgroundFill(background);
-                    behindLabel = "slide background";
-                }
+            ShapeGeometry g = shape != null ? shape.getGeometry() : null;
+            Fill own = fillOf(sp, theme, clrMap);
+            Behind resolved;
+            if (own.transparent()) {
+                resolved = below(ordered, z, g, byId, theme, clrMap, background);
+            } else if (own.seeThrough()) {
+                resolved = over(own, own.source(), below(ordered, z, g, byId, theme, clrMap, background));
+            } else {
+                resolved = new Behind(own, own.source());
             }
+            Fill behind = resolved.fill();
+            String behindLabel = resolved.label();
             if (behind.uncheckable() != null) {
                 issues.add(new LayoutIssue(LayoutIssue.Type.CONTRAST_ADVISORY, new int[] {spid},
                     label(spid, shape) + ": contrast not checked -- the text sits on " + behind.uncheckable(),
@@ -149,6 +153,69 @@ public final class ContrastChecker {
 
     // ========== Fills ==========
 
+    /**
+     * What shows through at z: the topmost filled shape under it whose
+     * bounds hold the centre of {@code g}, blended with what's under that
+     * when it's see-through; the slide background when nothing is.
+     */
+    private static Behind below(List<Element> ordered, int z, ShapeGeometry g, Map<Integer, SlideShape> byId,
+                                ThemeManager theme, Map<String, String> clrMap, SlideBackground background) {
+        for (int under = z - 1; under >= 0 && g != null; under--) {
+            Element other = ordered.get(under);
+            SlideShape o = byId.get(idOf(other));
+            if (o == null || o.getGeometry() == null || !containsCentre(o.getGeometry(), g)) continue;
+            Fill f = "pic".equals(other.getLocalName())
+                ? new Fill(List.of(), false, "a picture", null) : fillOf(other, theme, clrMap);
+            if (f.transparent()) continue;
+            String label = "shape " + idOf(other) + (o.getName() != null ? " \"" + o.getName() + "\"" : "")
+                + " underneath";
+            if (f.seeThrough()) {
+                return over(f, label, below(ordered, under, g, byId, theme, clrMap, background));
+            }
+            return new Behind(f, label);
+        }
+        return new Behind(backgroundFill(background), "slide background");
+    }
+
+    /** A see-through fill blended over what's under it, each colour with each. */
+    private static Behind over(Fill top, String topLabel, Behind under) {
+        String label = String.format(Locale.ROOT, "%s at %d%% opacity over %s",
+            topLabel, Math.round(top.alpha() * 100), under.label());
+        if (under.fill().uncheckable() != null) return new Behind(under.fill(), label);
+        List<String> blended = new ArrayList<>();
+        for (String t : top.colours()) {
+            for (String u : under.fill().colours()) blended.add(blend(t, u, top.alpha()));
+        }
+        return new Behind(new Fill(blended, false, null, label), label);
+    }
+
+    /** {@code top} at opacity {@code alpha} over {@code bottom}, as '#RRGGBB'. */
+    static String blend(String top, String bottom, double alpha) {
+        int t = Integer.parseInt(top.substring(1), 16), b = Integer.parseInt(bottom.substring(1), 16);
+        int r = mix(t >> 16 & 0xFF, b >> 16 & 0xFF, alpha);
+        int gr = mix(t >> 8 & 0xFF, b >> 8 & 0xFF, alpha);
+        int bl = mix(t & 0xFF, b & 0xFF, alpha);
+        return String.format(Locale.ROOT, "#%02X%02X%02X", r, gr, bl);
+    }
+
+    private static int mix(int top, int bottom, double alpha) {
+        return (int) Math.round(top * alpha + bottom * (1 - alpha));
+    }
+
+    /** The opacity of a fill: its least opaque colour's a:alpha, 1 when it has none. */
+    private static double alphaOf(Element fill) {
+        double alpha = 1.0;
+        NodeList alphas = fill.getElementsByTagNameNS(A, "alpha");
+        for (int i = 0; i < alphas.getLength(); i++) {
+            try {
+                alpha = Math.min(alpha, Integer.parseInt(((Element) alphas.item(i)).getAttribute("val")) / 100000.0);
+            } catch (NumberFormatException ignored) {
+                // a malformed alpha counts as opaque
+            }
+        }
+        return Math.max(0, alpha);
+    }
+
     private static Fill fillOf(Element shape, ThemeManager theme, Map<String, String> clrMap) {
         Element spPr = child(shape, P, "spPr");
         if (spPr != null) {
@@ -158,7 +225,8 @@ public final class ContrastChecker {
                     case "noFill": return Fill.none();
                     case "solidFill": {
                         String c = TextRunInspector.colorOf(e, theme, clrMap);
-                        return c != null ? new Fill(List.of(c), false, null, "shape fill") : Fill.none();
+                        return c != null ? new Fill(List.of(c), false, null, "shape fill").withAlpha(alphaOf(e))
+                            : Fill.none();
                     }
                     case "gradFill": {
                         List<String> stops = new ArrayList<>();
@@ -168,7 +236,7 @@ public final class ContrastChecker {
                             if (c != null) stops.add(c);
                         }
                         return stops.isEmpty() ? new Fill(List.of(), false, "a gradient fill", null)
-                            : new Fill(stops, false, null, "shape gradient fill");
+                            : new Fill(stops, false, null, "shape gradient fill").withAlpha(alphaOf(e));
                     }
                     case "pattFill": {
                         Element fg = child(e, A, "fgClr");
