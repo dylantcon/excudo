@@ -84,9 +84,8 @@ public class SaveCommand implements Command {
         try {
             PPTXOrchestrator orchestrator = sessionContext.getCurrentOrchestrator();
             if (orchestrator == null) {
-                display.displayError("No active session. Use 'load' or 'session create' first.");
-                executed = true;
-                return;
+                throw new CommandExecutionException(getDescription(), "execute",
+                    "No presentation open. Create one ('new') or load one first.");
             }
             
             // Determine target file
@@ -94,16 +93,14 @@ public class SaveCommand implements Command {
             if (filename != null && !filename.isEmpty()) {
                 targetFile = new File(filename);
                 if (!filename.toLowerCase().endsWith(".pptx")) {
-                    display.displayError("File must be a PowerPoint (.pptx) file: " + filename);
-                    executed = true;
-                    return;
+                    throw new CommandExecutionException(getDescription(), "execute",
+                        "The file must be a PowerPoint file (.pptx): " + filename);
                 }
             } else {
                 targetFile = sessionContext.getCurrentFile();
                 if (targetFile == null) {
-                    display.displayError("No filename specified and no current file. Use 'save <filename>' instead.");
-                    executed = true;
-                    return;
+                    throw new CommandExecutionException(getDescription(), "execute",
+                        "No filename given and the presentation has no file yet. Pass a filename.");
                 }
             }
             
@@ -130,11 +127,17 @@ public class SaveCommand implements Command {
                     invoker.markSavePoint();
                 }
             } else {
-                display.displayError("Failed to save: " + result.getMessage());
+                // Thrown, not just displayed: over MCP the display is the
+                // server's stderr, so a failed save (a file open in
+                // PowerPoint, say) came back to the agent as success
+                throw new CommandExecutionException(getDescription(), "execute",
+                    "Failed to save to " + targetFile.getAbsolutePath() + ": " + result.getMessage());
             }
             
             executed = true;
             
+        } catch (CommandExecutionException e) {
+            throw e;
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute", 
                 "Failed to save presentation: " + e.getMessage(), e);
