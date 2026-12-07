@@ -37,10 +37,100 @@ public class FlowchartParser {
      * Parse mermaid flowchart source into a DiagramGraph.
      */
     public static DiagramGraph parse(String source) {
-        Lexer lexer = new Lexer(FlowchartTokens.rules(), source.strip());
+        Lexer lexer = new Lexer(FlowchartTokens.rules(), quoteLabels(source.strip()));
         List<Token> tokens = lexer.tokenize();
         FlowchartParser parser = new FlowchartParser(tokens);
         return parser.parseFlowchart();
+    }
+
+    /** Shape delimiters, longest first, each with the closers it accepts. */
+    private static final String[][] SHAPES = {
+        {"([", "])"}, {"[(", ")]"}, {"[[", "]]"}, {"((", "))"}, {"{{", "}}"},
+        {"[/", "/]", "\\]"}, {"[\\", "\\]", "/]"},
+        {"[", "]"}, {"(", ")"}, {"{", "}"}, {">", "]"},
+    };
+
+    /**
+     * Quote the text of every node label and edge label that isn't quoted
+     * already: {@code A[dev / test, prod]} becomes {@code A["dev / test, prod"]}
+     * and {@code -->|copies folder|} becomes {@code -->|"copies folder"|}.
+     * Label text is free text in Mermaid, but the lexer is context-free and
+     * refused any character it has no rule for ('/', ',', ':' ...), and an
+     * apostrophe opened a quoted string. Quoted, the text is kept exactly.
+     * A label is a delimiter straight after a node id, closed on the same line.
+     */
+    static String quoteLabels(String source) {
+        StringBuilder out = new StringBuilder(source.length() + 16);
+        int i = 0, n = source.length();
+        while (i < n) {
+            char c = source.charAt(i);
+            if (c == '"') { // copy quoted text as it is
+                int end = source.indexOf('"', i + 1);
+                if (end < 0) end = n - 1;
+                out.append(source, i, end + 1);
+                i = end + 1;
+                continue;
+            }
+            if (c == '%' && source.startsWith("%%", i)) { // a comment: copy to the end of the line
+                int end = lineEnd(source, i);
+                out.append(source, i, end);
+                i = end;
+                continue;
+            }
+            if (c == '|') {
+                int close = source.indexOf('|', i + 1);
+                if (close > 0 && close < lineEnd(source, i)) {
+                    out.append('|').append(quoted(source.substring(i + 1, close))).append('|');
+                    i = close + 1;
+                    continue;
+                }
+            }
+            boolean afterId = i > 0 && (Character.isLetterOrDigit(source.charAt(i - 1)) || source.charAt(i - 1) == '_');
+            if (afterId) {
+                String[] shape = shapeAt(source, i);
+                if (shape != null) {
+                    int start = i + shape[0].length();
+                    int close = -1;
+                    String closer = null;
+                    for (int k = 1; k < shape.length; k++) {
+                        int at = source.indexOf(shape[k], start);
+                        if (at >= 0 && at < lineEnd(source, i) && (close < 0 || at < close)) {
+                            close = at;
+                            closer = shape[k];
+                        }
+                    }
+                    if (close >= 0) {
+                        out.append(shape[0]).append(quoted(source.substring(start, close))).append(closer);
+                        i = close + closer.length();
+                        continue;
+                    }
+                }
+            }
+            out.append(c);
+            i++;
+        }
+        return out.toString();
+    }
+
+    private static String[] shapeAt(String source, int i) {
+        for (String[] shape : SHAPES) {
+            if (source.startsWith(shape[0], i)) return shape;
+        }
+        return null;
+    }
+
+    private static int lineEnd(String source, int i) {
+        int end = source.indexOf('\n', i);
+        return end < 0 ? source.length() : end;
+    }
+
+    /** The text in double quotes, unless it's quoted already; a quote inside becomes #quot;. */
+    private static String quoted(String text) {
+        String t = text.strip();
+        if (t.length() >= 2 && (t.startsWith("\"") && t.endsWith("\"") || t.startsWith("'") && t.endsWith("'"))) {
+            return t;
+        }
+        return "\"" + t.replace("\"", "#quot;") + "\"";
     }
 
     private DiagramGraph parseFlowchart() {
@@ -338,7 +428,7 @@ public class FlowchartParser {
             Token t = advance();
             // Strip quotes from quoted strings
             if (t.type() == TokenType.QUOTED_STRING) {
-                sb.append(t.value(), 1, t.value().length() - 1);
+                sb.append(t.value().substring(1, t.value().length() - 1).replace("#quot;", "\""));
             } else {
                 if (sb.length() > 0) sb.append(" ");
                 sb.append(t.value());
