@@ -122,6 +122,7 @@ public final class CommandClassRegistry {
         registerCommandClass(com.excudo.core.commands.mutating.layout.AddPlaceholderCommand.class);
         registerCommandClass(com.excudo.core.commands.mutating.slide.ArrangeCommand.class);
         registerCommandClass(com.excudo.core.commands.mutating.slide.SetFontCommand.class);
+        registerCommandClass(com.excudo.core.commands.mutating.slide.RecolorIconCommand.class);
         registerCommandClass(com.excudo.core.commands.mutating.slide.SetStyleCommand.class);
         registerCommandClass(com.excudo.core.commands.mutating.slide.CopyStyleCommand.class);
         registerCommandClass(com.excudo.core.commands.mutating.master.EditMasterStyleCommand.class);

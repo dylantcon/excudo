@@ -34,7 +34,17 @@ public class IconColorizerTest {
     @Test
     public void unfilledShapesInheritTheColourFromTheRoot() {
         String out = IconColorizer.recolor("<svg viewBox=\"0 0 24 24\"><path d=\"M1 1\"/></svg>", "58A6FF");
-        assertTrue(out, out.startsWith("<svg viewBox=\"0 0 24 24\" fill=\"#58A6FF\">"));
+        assertTrue(out, out.startsWith("<svg viewBox=\"0 0 24 24\" fill=\"#58A6FF\" data-excudo-color=\"#58A6FF\">"));
+    }
+
+    @Test
+    public void aRecolouredIconCanBeRecolouredAgain() {
+        String blue = IconColorizer.recolor("<svg><path fill=\"currentColor\" d=\"M1 1\"/></svg>", "58A6FF");
+        assertEquals("#58A6FF", IconColorizer.appliedColor(blue));
+        String green = IconColorizer.recolor(blue, "3FB950");
+        assertEquals("#3FB950", IconColorizer.appliedColor(green));
+        assertFalse(green, green.contains("58A6FF"));
+        assertTrue(green, green.contains("<path fill=\"#3FB950\""));
     }
 
     @Test

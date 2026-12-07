@@ -111,6 +111,9 @@ public class SmartContentEnhancer {
 
     public void setExplicitPosition(ShapeGeometry position) { this.explicitPosition = position; }
 
+    /** The SVG the last icon was rasterised from, embedded beside its PNG so it can be recoloured. */
+    private Path lastSvgSource;
+
     /**
      * Expose the icon repository for direct search/upload operations (e.g. console icon commands).
      */
@@ -750,6 +753,7 @@ public class SmartContentEnhancer {
                 return ExecutionResult.failure("image-injection",
                     "Found an icon but couldn't write it into slide " + slideNumber);
             }
+            embedSvg(slideNumber, iconShape.getSpid(), mediaFileName);
                 
             // 5. Register the shape in the slide data
             slideData.getShapeRegistry().addShape(iconShape);
@@ -815,6 +819,7 @@ public class SmartContentEnhancer {
                 if (iconColorHex != null) {
                     svgPath = IconColorizer.recoloredCopy(Path.of(svgPath), iconColorHex).toString();
                 }
+                lastSvgSource = Path.of(svgPath);
                 String pngPath = convertSvgToPng(svgPath, targetWidthEmu, targetHeightEmu);
                 if (pngPath != null) {
                     finalSourcePath = pngPath;
@@ -828,9 +833,16 @@ public class SmartContentEnhancer {
             }
 
             // Create unique media file name
-            String mediaFileName = "smartcontent_icon_slide" + slideNumber + "_" +
-                                  iconAsset.getName().replaceAll("[^a-zA-Z0-9_]", "_") +
-                                  "_" + System.currentTimeMillis() + extension;
+            // Unique within the package: icons placed in the same millisecond
+            // (one batch) shared a name, so the last one's image replaced the others'
+            String stem = "smartcontent_icon_slide" + slideNumber + "_" +
+                          iconAsset.getName().replaceAll("[^a-zA-Z0-9_]", "_") +
+                          "_" + System.currentTimeMillis();
+            String mediaFileName = stem + extension;
+            for (int n = 2; pptxDocument != null && (pptxDocument.hasPart("ppt/media/" + mediaFileName)
+                    || pptxDocument.hasPart("ppt/media/" + mediaFileName.replaceAll("\\.[A-Za-z]+$", ".svg"))); n++) {
+                mediaFileName = stem + "_" + n + extension;
+            }
 
             // Read the final source bytes
             File finalSourceFile = new File(finalSourcePath);
@@ -879,6 +891,37 @@ public class SmartContentEnhancer {
                 "Unexpected error during icon injection: "
                 + e.getClass().getSimpleName() + " - " + e.getMessage()
                 + ". Source: " + iconAsset.getPath(), e);
+        }
+    }
+
+    /**
+     * Store the icon's SVG beside its PNG, as PowerPoint stores an SVG
+     * picture (see {@link SvgBlip}), so recolor-icon can recolour it later.
+     * Best effort: without it the icon still shows, it just can't be recoloured.
+     */
+    private void embedSvg(int slideNumber, int spid, String pngFileName) {
+        if (lastSvgSource == null || pptxDocument == null || sharedRelationshipManager == null) return;
+        try {
+            byte[] svg = Files.readAllBytes(lastSvgSource);
+            String svgFileName = pngFileName.replaceAll("\\.[A-Za-z]+$", "") + ".svg";
+            com.excudo.core.model.MediaElement media =
+                new com.excudo.core.model.MediaElement("ppt/media/" + svgFileName, "image/svg+xml", svg);
+            pptxDocument.putMediaPart(media);
+            com.excudo.core.model.ContentTypesModel ct = pptxDocument.getContentTypes();
+            if (ct != null) {
+                ct.ensureMediaType(media);
+                pptxDocument.markContentTypesDirty();
+            }
+            String rId = sharedRelationshipManager.addMediaRelationship(
+                slideNumber, XMLConstants.RELATIONSHIP_TYPE_IMAGE, "../media/" + svgFileName);
+            Document slide = pptxDocument.getSlideDocument(slideNumber);
+            org.w3c.dom.Element pic = SvgBlip.picture(slide, spid);
+            org.w3c.dom.Element blip = pic == null ? null : SvgBlip.blip(pic);
+            if (blip == null) return;
+            SvgBlip.setSvgRelId(blip, rId);
+            pptxDocument.putSlideDocument(slideNumber, slide);
+        } catch (Exception e) {
+            logger.warn("Couldn't embed the icon's SVG (it can't be recoloured later): " + e.getMessage());
         }
     }
 
