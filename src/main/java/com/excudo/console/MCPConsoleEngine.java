@@ -37,7 +37,10 @@ public class MCPConsoleEngine extends AbstractConsoleEngine {
     // to it. Logger.getLogger() triggers LoggingManager which prints to
     // System.out, which would otherwise corrupt the JSON-RPC stream.
     static {
-        jsonRpcOut = System.out;
+        // UTF-8 whatever the platform: System.out encodes with the console's
+        // code page on Windows, which turned every em dash into a '?'.
+        jsonRpcOut = new PrintStream(new java.io.FileOutputStream(java.io.FileDescriptor.out), true,
+            java.nio.charset.StandardCharsets.UTF_8);
         System.setOut(System.err);
     }
 

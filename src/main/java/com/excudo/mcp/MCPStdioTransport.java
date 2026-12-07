@@ -44,7 +44,7 @@ public class MCPStdioTransport implements MCPTransport {
         running = true;
         logger.info("MCP stdio transport started, reading JSON-RPC from stdin");
 
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(in))) {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8))) {
             String line;
             while (running && (line = reader.readLine()) != null) {
                 line = line.trim();
