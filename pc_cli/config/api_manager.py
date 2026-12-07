@@ -30,7 +30,7 @@ class APIConfigManager:
         print()
         print("This tool helps you configure API keys for:")
         print("  • Anthropic Claude API (Required for LLM features)")
-        print("  • Freepik API (Optional for enhanced icons)")
+        print("Icons come from Iconify, which needs no key.")
         print()
         
         # Anthropic API Key
@@ -50,23 +50,8 @@ class APIConfigManager:
             print("❌ Anthropic API key is required for core functionality.")
             return False
             
-        # Freepik API Key (Optional)
-        print("\n📋 STEP 2: Freepik API Key (Optional)")
-        print("-" * 40)
-        print("Optional: Enables premium icon search and injection.")
-        print("Get your API key from: https://www.freepik.com/api")
-        print("Press Enter to skip if you don't have a Freepik account.")
-        print()
-        
-        freepik_key = self._prompt_api_key(
-            "Enter your Freepik API key (or press Enter to skip)",
-            "FREEPIK_API_KEY",
-            self._validate_freepik_key,
-            optional=True
-        )
-        
         # Model Selection
-        print("\n📋 STEP 3: Model Selection (Optional)")
+        print("\n📋 STEP 2: Model Selection (Optional)")
         print("-" * 35)
         print(f"Default: {DEFAULT_MODEL} (recommended)")
         print("Advanced users can specify a different Claude model.")
@@ -77,7 +62,7 @@ class APIConfigManager:
             model = DEFAULT_MODEL
             
         # Extended Thinking
-        print("\n📋 STEP 4: Extended Thinking (Optional)")
+        print("\n📋 STEP 3: Extended Thinking (Optional)")
         print("-" * 38)
         print("Enable extended thinking for complex animation reasoning.")
         print("Recommended: Yes")
@@ -91,7 +76,6 @@ class APIConfigManager:
             "ANTHROPIC_API_KEY": anthropic_key,
             "ANTHROPIC_MODEL": model,
             "ANTHROPIC_EXTENDED_THINKING": str(extended_thinking).lower(),
-            "FREEPIK_API_KEY": freepik_key if freepik_key else None
         })
         
     def set_anthropic_key(self, api_key: str) -> bool:
@@ -102,19 +86,10 @@ class APIConfigManager:
             
         return self._update_env_var("ANTHROPIC_API_KEY", api_key)
         
-    def set_freepik_key(self, api_key: str) -> bool:
-        """Set Freepik API key directly"""
-        if not self._validate_freepik_key(api_key):
-            print("❌ Invalid Freepik API key format")
-            return False
-            
-        return self._update_env_var("FREEPIK_API_KEY", api_key)
-        
     def validate_configuration(self) -> Dict[str, Any]:
         """Validate current API configuration"""
         results = {
             "anthropic": {"configured": False, "valid": False, "error": None},
-            "freepik": {"configured": False, "valid": False, "error": None},
             "extended_thinking": {"enabled": False}
         }
         
@@ -133,21 +108,6 @@ class APIConfigManager:
                     results["anthropic"]["error"] = str(e)
             else:
                 results["anthropic"]["error"] = "Invalid key format"
-                
-        # Check Freepik
-        freepik_key = self._get_env_var("FREEPIK_API_KEY")
-        if freepik_key:
-            results["freepik"]["configured"] = True
-            if self._validate_freepik_key(freepik_key):
-                try:
-                    valid, error = self._test_freepik_api(freepik_key)
-                    results["freepik"]["valid"] = valid
-                    if error:
-                        results["freepik"]["error"] = error
-                except Exception as e:
-                    results["freepik"]["error"] = str(e)
-            else:
-                results["freepik"]["error"] = "Invalid key format"
                 
         # Check extended thinking
         thinking = self._get_env_var("ANTHROPIC_EXTENDED_THINKING")
@@ -186,10 +146,6 @@ class APIConfigManager:
         # Prefix + plausible length only; exact lengths have changed over time.
         return bool(re.match(r'^sk-ant-[A-Za-z0-9_-]{20,}$', key))
         
-    def _validate_freepik_key(self, key: str) -> bool:
-        """Validate Freepik API key format"""
-        return bool(re.match(r'^[A-Za-z0-9]{32,}$', key))
-        
     def _test_anthropic_api(self, api_key: str) -> tuple[bool, Optional[str]]:
         """Test Anthropic API key with a simple request"""
         try:
@@ -216,27 +172,6 @@ class APIConfigManager:
         except requests.exceptions.RequestException as e:
             return False, f"Network error: {str(e)}"
             
-    def _test_freepik_api(self, api_key: str) -> tuple[bool, Optional[str]]:
-        """Test Freepik API key"""
-        try:
-            response = requests.get(
-                "https://api.freepik.com/v1/icons",
-                headers={"x-freepik-api-key": api_key},
-                params={"query": "test", "limit": 1},
-                timeout=10
-            )
-            
-            if response.status_code == 200:
-                return True, None
-            elif response.status_code == 401:
-                return False, "Invalid API key"
-            elif response.status_code == 429:
-                return True, "Rate limited (key is valid)"
-            else:
-                return False, f"API error: {response.status_code}"
-                
-        except requests.exceptions.RequestException as e:
-            return False, f"Network error: {str(e)}"
             
     def _get_env_var(self, key: str) -> Optional[str]:
         """Get environment variable from .env files or system"""

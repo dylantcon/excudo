@@ -90,31 +90,24 @@ public class IconAttributionSystemTest {
     }
     
     @Test
-    public void testFreepikAttributionData() {
-        // Create mock Freepik icon
-        IconRepository.IconAsset freepikIcon = new IconRepository.IconAsset(
-            "freepik-computer-123", "freepik", "/cache/freepik/computer-123.svg",
-            Set.of("computer", "technology"), 
-            "Icon by Freepik (https://www.freepik.com) - Premium License", 
-            0.95);
-        
-        // Verify attribution data
-        assertEquals("Should be Freepik source", "freepik", freepikIcon.getSource());
-        assertTrue("Attribution should mention Freepik", 
-            freepikIcon.getAttribution().contains("Freepik"));
-        assertTrue("Attribution should mention license", 
-            freepikIcon.getAttribution().toLowerCase().contains("license"));
-        
-        // Test URL generation
-        String expectedUrl = "Freepik Icon ID: freepik-computer-123";
-        String actualUrl = getIconDisplayUrl(freepikIcon);
-        assertEquals("Should generate correct Freepik URL", expectedUrl, actualUrl);
+    public void testIconifyAttributionData() {
+        IconRepository.IconAsset icon = new IconRepository.IconAsset(
+            "iconify-material-symbols:computer", "iconify", "/cache/iconify/material-symbols_computer.svg",
+            Set.of("computer", "technology"),
+            "Icon 'computer' from material-symbols (Iconify) - Open Source",
+            0.95, "material-symbols:computer", "material-symbols", "computer",
+            "https://icon-sets.iconify.design/material-symbols/computer");
+
+        assertEquals("iconify", icon.getSource());
+        assertTrue(icon.getAttribution().contains("Iconify"));
+        assertEquals("links to the icon's page", "https://icon-sets.iconify.design/material-symbols/computer",
+            getIconDisplayUrl(icon));
     }
     
     @Test
     public void testAttributionFormatting() {
         // Test that attribution text is properly formatted for different sources
-        String[] sources = {"devicon", "freepik", "local", "unknown"};
+        String[] sources = {"devicon", "iconify", "local", "unknown"};
         
         for (String source : sources) {
             IconRepository.IconAsset testIcon = new IconRepository.IconAsset(
@@ -167,7 +160,7 @@ public class IconAttributionSystemTest {
         List<IconRepository.IconAsset> testIcons = Arrays.asList(
             new IconRepository.IconAsset("java", "devicon", "/path1", Set.of("java"), "Devicon - MIT", 1.0),
             new IconRepository.IconAsset("custom", "local", "/path2", Set.of("custom"), "Local upload", 1.0),
-            new IconRepository.IconAsset("premium", "freepik", "/path3", Set.of("premium"), "Freepik - Premium", 1.0)
+            new IconRepository.IconAsset("lock", "iconify", "/path3", Set.of("lock"), "Iconify - Open Source", 1.0)
         );
         
         Set<String> attributionTexts = new HashSet<>();
@@ -209,8 +202,8 @@ public class IconAttributionSystemTest {
         switch (iconAsset.getSource()) {
             case "devicon":
                 return "https://devicons.github.io/devicon/icons/" + iconAsset.getName() + "/" + iconAsset.getName() + "-original.svg";
-            case "freepik":
-                return "Freepik Icon ID: " + iconAsset.getName();
+            case "iconify":
+                return iconAsset.getSourceUrl() != null ? iconAsset.getSourceUrl() : iconAsset.getPath();
             case "local":
                 return "Local upload: " + iconAsset.getName();
             default:

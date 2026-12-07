@@ -249,7 +249,6 @@ public class IconCommand implements Command {
                 case "devicon" -> "Devicon (programming logos)";
                 case "local"   -> "Local uploads";
                 case "iconify" -> "Iconify (cached)";
-                case "freepik" -> "Freepik (cached)";
                 default -> source;
             };
             displayAdapter.displayMessage("  " + label + ": " + icons.size());
@@ -272,12 +271,8 @@ public class IconCommand implements Command {
         displayAdapter.displayMessage("  1. Local uploads     -- user-provided icons (icon upload)");
         displayAdapter.displayMessage("  2. Devicon           -- " + repository.getDeviconIconCount()
             + " programming/tech logos (built-in)");
-        displayAdapter.displayMessage("  3. Iconify           -- 200k+ open-source icons (free, no key)");
-        if (repository.isFreepikAPIEnabled() && repository.hasFreepikApiKey()) {
-            displayAdapter.displayMessage("  4. Freepik           -- premium icons (API key configured)");
-        } else {
-            displayAdapter.displayMessage("  4. Freepik           -- premium icons (no API key -- disabled)");
-        }
+        displayAdapter.displayMessage("  3. Iconify           -- Material Symbols, then Material Design Icons "
+            + "(free, no key)" + (repository.isNetworkEnabled() ? "" : " -- offline, disabled"));
     }
 
     private void handleHelp() {

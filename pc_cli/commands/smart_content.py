@@ -121,7 +121,7 @@ def _display_smart_response(response, command):
         total = response.get("total_count", 0)
         devicon = response.get("devicon_count", 0)
         local = response.get("local_count", 0)
-        freepik = response.get("freepik_available", False)
+        iconify = response.get("iconify_available", False)
         
         print(f"  Total: {total} icons")
-        print(f"  Devicon: {devicon}, Local: {local}, Freepik: {'Available' if freepik else 'Not configured'}")
+        print(f"  Devicon: {devicon}, Local: {local}, Iconify: {'Online' if iconify else 'Offline'}")

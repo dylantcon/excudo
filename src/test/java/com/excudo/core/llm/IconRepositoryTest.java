@@ -16,7 +16,7 @@ import java.nio.file.Paths;
 
 /**
  * Test the IconRepository functionality for multi-source icon management.
- * Tests Devicon integration, local uploads, and Freepik API preparation.
+ * Tests Devicon integration, local uploads, and the network and style settings.
  * 
  * @author Excudo Test Suite
  * @version 1.0 - Icon Repository Testing
@@ -53,9 +53,7 @@ public class IconRepositoryTest {
         assertTrue("Should have Devicon icons available", repository.getDeviconIconCount() > 0);
         assertEquals("Should start with no local uploads", 0, repository.getLocalIconCount());
         
-        // Note: API key availability depends on environment configuration
-        // This test passes regardless of API key presence
-        assertTrue("Should be Freepik enabled", repository.isFreepikAPIEnabled());
+        assertTrue("Should search online", repository.isNetworkEnabled());
     }
     
     @Test
@@ -184,21 +182,23 @@ public class IconRepositoryTest {
     }
     
     @Test
-    public void testFreepikAPIConfiguration() {
-        assertTrue("Should be Freepik enabled", repository.isFreepikAPIEnabled());
-        
-        // Test local-only repository
+    public void testNetworkConfiguration() {
+        assertTrue("Should search online", repository.isNetworkEnabled());
         IconRepository localOnlyRepo = IconRepository.localOnly(tempCacheDir);
-        assertFalse("Local-only repo should not be Freepik enabled", localOnlyRepo.isFreepikAPIEnabled());
-        assertFalse("Local-only repo should not have API key", localOnlyRepo.hasFreepikApiKey());
-        
-        // Test setting API key dynamically
-        repository.setFreepikApiKey("test-api-key");
-        assertTrue("Should have API key after setting", repository.hasFreepikApiKey());
-        
-        // Test clearing API key
-        repository.setFreepikApiKey("");
-        assertFalse("Should not have API key after clearing", repository.hasFreepikApiKey());
+        assertFalse("Local-only repo should not search online", localOnlyRepo.isNetworkEnabled());
+    }
+
+    @Test
+    public void iconStylesParse() {
+        assertEquals(IconRepository.IconStyle.FILLED, IconRepository.IconStyle.parse(null));
+        assertEquals(IconRepository.IconStyle.FILLED, IconRepository.IconStyle.parse("solid"));
+        assertEquals(IconRepository.IconStyle.OUTLINE, IconRepository.IconStyle.parse("Outline"));
+        try {
+            IconRepository.IconStyle.parse("sketchy");
+            fail("expected a refusal");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("filled or outline"));
+        }
     }
     
     @Test

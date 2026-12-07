@@ -81,8 +81,7 @@ public class SmartContentEnhancer {
 
         initializeCacheDirectory();
 
-        logger.info("SmartContentEnhancer initialized with cache: " + iconCacheDir +
-            " (Freepik API: " + (iconRepository.hasFreepikApiKey() ? "enabled" : "disabled") + ")");
+        logger.info("SmartContentEnhancer initialized with cache: " + iconCacheDir);
     }
 
     public SmartContentEnhancer(String iconCacheDir, String presentationPath, NotesSlideRegistry notesSlideRegistry) {
@@ -108,6 +107,13 @@ public class SmartContentEnhancer {
     private ShapeGeometry explicitPosition;
 
     public void setIconColor(String hex) { this.iconColorHex = hex; }
+
+    /** Filled or outline; the same for every icon, so a slide's icons match. */
+    private IconRepository.IconStyle iconStyle = IconRepository.IconStyle.FILLED;
+
+    public void setIconStyle(IconRepository.IconStyle style) {
+        this.iconStyle = style != null ? style : IconRepository.IconStyle.FILLED;
+    }
 
     public void setExplicitPosition(ShapeGeometry position) { this.explicitPosition = position; }
 
@@ -141,7 +147,7 @@ public class SmartContentEnhancer {
             layoutEngine.initializeWithSlideData(slideData);
 
             // Find appropriate icon using the repository
-            ExecutionResult<IconRepository.IconSearchResult> searchResult = iconRepository.searchIcons(query, 1);
+            ExecutionResult<IconRepository.IconSearchResult> searchResult = iconRepository.searchIcons(query, 1, iconStyle);
             if (!searchResult.isSuccess() || searchResult.getData().get().getIcons().isEmpty()) {
                 return ExecutionResult.failure("icon-injection", "No suitable icon found for query: " + query);
             }
@@ -611,8 +617,8 @@ public class SmartContentEnhancer {
         switch (iconAsset.getSource()) {
             case "devicon":
                 return "https://devicons.github.io/devicon/icons/" + iconAsset.getName() + "/" + iconAsset.getName() + "-original.svg";
-            case "freepik":
-                return "Freepik Icon ID: " + iconAsset.getName();
+            case "iconify":
+                return iconAsset.getSourceUrl() != null ? iconAsset.getSourceUrl() : iconAsset.getPath();
             case "local":
                 return "Local upload: " + iconAsset.getName();
             default:
@@ -1021,11 +1027,6 @@ public class SmartContentEnhancer {
     }
     
     // ========== CONFIGURATION METHODS ==========
-    
-    public void setFreepikApiKey(String apiKey) {
-        iconRepository.setFreepikApiKey(apiKey);
-        logger.info("Freepik API key configured");
-    }
     
     /**
      * Convert SVG file to PNG format for PowerPoint compatibility.

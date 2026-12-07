@@ -2,7 +2,6 @@ package com.excudo.core.smartcontent;
 
 import com.excudo.core.results.ExecutionResult;
 import com.excudo.core.utils.ComponentLogger;
-import com.excudo.core.utils.EnvLoader;
 import com.excudo.core.utils.Logger;
 import com.google.gson.*;
 import java.util.*;
@@ -17,9 +16,10 @@ import java.util.stream.Collectors;
 
 /**
  * Icon repository that provides icons from multiple sources:
- * 1. Local Devicon repository (programming-specific icons)
- * 2. Freepik API (licensed icon search and download)
- * 3. Local upload directory for custom icons
+ * 1. Local upload directory for custom icons
+ * 2. Devicon (programming tool and language logos)
+ * 3. Iconify (open-source icon sets; free, no key), searched in one icon set
+ *    so a deck's icons share a style: filled or outline
  *
  * Designed for immediate usability in curriculum development workflow.
  */
@@ -90,16 +90,34 @@ public class IconRepository {
     private final String cacheDirectory;
     private final Map<String, IconAsset> deviconIndex;
     private final Map<String, IconAsset> localUploadedIcons;
-    private final boolean enableFreepikAPI;
     private final boolean networkEnabled;
-    private String freepikApiKey;
     private final HttpClient httpClient;
-    
-    // Freepik API constants
-    private static final String FREEPIK_API_BASE = "https://api.freepik.com/v1";
-    private static final String FREEPIK_SEARCH_ENDPOINT = "/icons";
-    private static final String FREEPIK_DOWNLOAD_ENDPOINT = "/icons/{id}/download";
-    private static final String FREEPIK_ICON_DETAIL_ENDPOINT = "/icons/{id}";
+
+    /** How an icon is drawn. Every icon comes from one set, so they match. */
+    public enum IconStyle {
+        /** Solid shapes: Material Symbols' base icons. */
+        FILLED,
+        /** Line drawings: Material Symbols' "-outline" icons, or the base icon where it's already a line drawing. */
+        OUTLINE;
+
+        /** "filled"/"solid" or "outline"/"outlined"/"line"; null for the default (filled). */
+        public static IconStyle parse(String value) {
+            if (value == null || value.isBlank()) return FILLED;
+            switch (value.trim().toLowerCase()) {
+                case "filled": case "fill": case "solid": return FILLED;
+                case "outline": case "outlined": case "line": case "lined": return OUTLINE;
+                default:
+                    throw new IllegalArgumentException("icon style must be filled or outline, got '" + value + "'");
+            }
+        }
+    }
+
+    /**
+     * Icon sets searched, in order: Material Symbols (about 15,000 icons,
+     * each with filled and outline forms), then Material Design Icons for
+     * what it lacks. One set at a time, so icons on a slide match.
+     */
+    private static final List<String> ICON_SETS = List.of("material-symbols", "mdi");
 
     // Iconify API constants (free, no auth, 200k+ icons from 100+ open-source sets)
     private static final String ICONIFY_API_BASE = "https://api.iconify.design";
@@ -302,22 +320,13 @@ public class IconRepository {
         this(cacheDirectory, true);
     }
     
-    public IconRepository(String cacheDirectory, boolean enableFreepikAPI) {
+    /**
+     * @param networkEnabled search Iconify and fetch Devicon logos over the
+     *        network; false keeps to the local cache and uploads (tests, offline)
+     */
+    public IconRepository(String cacheDirectory, boolean networkEnabled) {
         this.cacheDirectory = cacheDirectory;
-        this.enableFreepikAPI = enableFreepikAPI;
-        
-        // Load Freepik API key from environment
-        if (enableFreepikAPI) {
-            this.freepikApiKey = EnvLoader.get("FREEPIK_API_KEY");
-            if (this.freepikApiKey != null && !this.freepikApiKey.trim().isEmpty()) {
-                logger.info("Freepik API key loaded from environment");
-            } else {
-                logger.info("Freepik API key not found in environment - API search disabled");
-            }
-        } else {
-            this.freepikApiKey = null;
-        }
-        this.httpClient = HttpClient.newBuilder()
+        this.httpClient= HttpClient.newBuilder()
             .proxy(java.net.ProxySelector.getDefault()) // Use system default proxy settings
             .build();
         this.deviconIndex = buildDeviconIndex();
@@ -327,7 +336,6 @@ public class IconRepository {
         try {
             Files.createDirectories(Paths.get(cacheDirectory));
             Files.createDirectories(Paths.get(cacheDirectory, "devicon"));
-            Files.createDirectories(Paths.get(cacheDirectory, "freepik"));
             Files.createDirectories(Paths.get(cacheDirectory, "iconify"));
             Files.createDirectories(Paths.get(cacheDirectory, "uploads"));
         } catch (Exception e) {
@@ -336,21 +344,21 @@ public class IconRepository {
         
         // Pre-download all Devicon icons for better search accuracy and performance
         // Skip when created via localOnly() to avoid network I/O in tests/offline mode
-        this.networkEnabled = enableFreepikAPI;
+        this.networkEnabled = networkEnabled;
         if (this.networkEnabled) {
             preDownloadDeviconIcons();
         }
     }
     
     /**
-     * Create an IconRepository with Freepik API key from environment
+     * Create an IconRepository that searches online (Iconify, Devicon)
      */
     public static IconRepository fromEnvironment(String cacheDirectory) {
         return new IconRepository(cacheDirectory, true);
     }
     
     /**
-     * Create an IconRepository without Freepik API (local only)
+     * Create an IconRepository that keeps to the local cache and uploads
      */
     public static IconRepository localOnly(String cacheDirectory) {
         return new IconRepository(cacheDirectory, false);
@@ -473,7 +481,12 @@ public class IconRepository {
     }
     
     public ExecutionResult<IconSearchResult> searchIcons(String query, int maxResults) {
+        return searchIcons(query, maxResults, IconStyle.FILLED);
+    }
+
+    public ExecutionResult<IconSearchResult> searchIcons(String query, int maxResults, IconStyle style) {
         long startTime = System.currentTimeMillis();
+        String asWritten = query;
         
         try {
             // Handle empty queries
@@ -488,7 +501,7 @@ public class IconRepository {
             logger.debug("Lemmatized query: '{}'", query);
 
             // Query all sources with a generous internal limit, then rank the
-            // combined pool. Previous logic short-circuited Freepik when Devicon
+            // combined pool. Previous logic short-circuited the API when Devicon
             // filled the slots, so a tag-only match like "redis" for "database"
             // would shadow a proper conceptual icon from the API.
             int fetchLimit = Math.max(maxResults, 3);
@@ -501,14 +514,9 @@ public class IconRepository {
             // 2. Devicon (tech brand logos -- good for exact tool names)
             results.addAll(searchDevicon(query, fetchLimit));
 
-            // 3. Iconify API (free, no auth -- conceptual icons from open-source sets)
+            // 3. Iconify (free, no key): conceptual icons, in the asked-for style
             if (networkEnabled) {
-                results.addAll(searchIconifyAPI(query, fetchLimit));
-            }
-
-            // 4. Freepik API (premium conceptual icons -- requires paid API key)
-            if (enableFreepikAPI && freepikApiKey != null) {
-                results.addAll(searchFreepikAPI(query, fetchLimit));
+                results.addAll(searchIconify(asWritten.trim(), query, fetchLimit, style));
             }
 
             // Rank combined pool by relevance, then trim
@@ -536,7 +544,7 @@ public class IconRepository {
             if (score > 0.25) {
                 // Devicon is a brand logo library. Tag-only matches (no name match)
                 // are likely a brand logo that happens to relate to the concept,
-                // not a conceptual icon. Penalize tag-only matches so Freepik's
+                // not a conceptual icon. Penalize tag-only matches so Iconify's
                 // purpose-built icons win for generic queries like "database".
                 boolean isNameMatch = asset.getName().toLowerCase().contains(lowerQuery)
                                    || lowerQuery.contains(asset.getName().toLowerCase());
@@ -586,264 +594,119 @@ public class IconRepository {
         return matches.stream().limit(maxResults).collect(Collectors.toList());
     }
     
-    private List<IconAsset> searchFreepikAPI(String query, int maxResults) {
-        if (freepikApiKey == null || freepikApiKey.trim().isEmpty()) {
-            logger.debug("Freepik API key not provided -- skipping API search");
-            return new ArrayList<>();
-        }
-        
-        try {
-            // Freepik Icons API uses 'term' parameter for search
-            String searchUrl = FREEPIK_API_BASE + FREEPIK_SEARCH_ENDPOINT + 
-                "?term=" + java.net.URLEncoder.encode(query, "UTF-8") + 
-                "&per_page=" + Math.min(maxResults, 100) + // API likely has limits
-                "&order=relevance";
-            
-            logger.debug("Freepik API search URL: {}", searchUrl);
-            
-            HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(searchUrl))
-                .header("x-freepik-api-key", freepikApiKey)
-                .header("Accept", "application/json")
-                .header("User-Agent", "Excudo/1.0")
-                .GET()
-                .build();
-            
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            
-            logger.debug("Freepik API response status: {}", response.statusCode());
-            
-            if (response.statusCode() == 200) {
-                return parseFreepikSearchResponse(response.body(), query);
-            } else {
-                logger.warn("Freepik API search failed with status: {} - {}", response.statusCode(), response.body());
-                return new ArrayList<>();
-            }
-
-        } catch (Exception e) {
-            logger.error("Freepik API search error: {}", e.getMessage());
-            return new ArrayList<>();
-        }
-    }
-    
-    private List<IconAsset> parseFreepikSearchResponse(String jsonResponse, String query) {
-        List<IconAsset> results = new ArrayList<>();
-        
-        try {
-            logger.debug("Freepik API response: {}...", jsonResponse.substring(0, Math.min(500, jsonResponse.length())));
-            
-            // Parse using Gson
-            JsonObject root = JsonParser.parseString(jsonResponse).getAsJsonObject();
-            if (root.has("data")) {
-                JsonArray dataArray = root.getAsJsonArray("data");
-                if (dataArray != null) {
-                    for (JsonElement el : dataArray) {
-                        if (!el.isJsonObject()) continue;
-                        IconAsset icon = parseFreepikIcon(el.getAsJsonObject(), query);
-                        if (icon != null) {
-                            results.add(icon);
-                        }
-                    }
-                }
-            }
-            
-            logger.debug("Parsed {} icons from Freepik API response", results.size());
-
-        } catch (Exception e) {
-            logger.error("Failed to parse Freepik API response: {}", e.getMessage());
-        }
-        
-        return results;
-    }
-    
-    private IconAsset parseFreepikIcon(JsonObject iconObj, String query) {
-        try {
-            String id = iconObj.has("id") ? iconObj.get("id").getAsString() : null;
-            String name = iconObj.has("name") ? iconObj.get("name").getAsString() : null;
-
-            if (id == null) {
-                return null;
-            }
-
-            // Extract author information
-            String authorName = "Unknown Artist";
-            String sourceUrl = "https://www.freepik.com";
-
-            if (iconObj.has("author") && iconObj.get("author").isJsonObject()) {
-                JsonObject authorObj = iconObj.getAsJsonObject("author");
-                if (authorObj.has("name")) {
-                    authorName = authorObj.get("name").getAsString();
-                }
-                if (authorObj.has("slug")) {
-                    String authorSlug = authorObj.get("slug").getAsString();
-                    sourceUrl = "https://www.freepik.com/author/" + authorSlug;
-                }
-            }
-
-            // Extract tags if available
-            Set<String> tags = new HashSet<>();
-            if (iconObj.has("tags")) {
-                tags.add(query.toLowerCase());
-                if (name != null) {
-                    tags.add(name.toLowerCase());
-                }
-            }
-
-            // Calculate relevance score based on name match
-            double relevanceScore = calculateFreepikRelevance(query, name, tags);
-
-            // Detect file format from thumbnails
-            String fileExtension = ".svg"; // default fallback
-            if (iconObj.has("thumbnails") && iconObj.get("thumbnails").isJsonArray()) {
-                JsonArray thumbnails = iconObj.getAsJsonArray("thumbnails");
-                if (thumbnails.size() > 0) {
-                    JsonObject firstThumb = thumbnails.get(0).getAsJsonObject();
-                    if (firstThumb.has("url")) {
-                        String thumbnailUrl = firstThumb.get("url").getAsString();
-                        if (thumbnailUrl.toLowerCase().contains(".png")) {
-                            fileExtension = ".png";
-                        } else if (thumbnailUrl.toLowerCase().contains(".svg")) {
-                            fileExtension = ".svg";
-                        } else if (thumbnailUrl.toLowerCase().contains(".jpg") || thumbnailUrl.toLowerCase().contains(".jpeg")) {
-                            fileExtension = ".jpg";
-                        }
-                    }
-                }
-            }
-
-            // Create icon asset with proper file extension
-            String iconPath = Paths.get(cacheDirectory, "freepik", "icon-" + id + fileExtension).toString();
-            String iconDescription = name != null ? name : ("Icon #" + id);
-
-            // Create detailed attribution with actual artist name
-            String attribution = String.format("Icon '%s' by %s (%s) - Freepik Premium License",
-                iconDescription, authorName, sourceUrl);
-
-            return new IconAsset(
-                "freepik-" + id,
-                "freepik",
-                iconPath,
-                tags,
-                attribution,
-                relevanceScore,
-                id,                // resourceId for downloading
-                authorName,        // actual artist name
-                iconDescription,   // icon description
-                sourceUrl          // link to artist profile
-            );
-
-        } catch (Exception e) {
-            logger.debug("Failed to parse individual Freepik icon: {}", e.getMessage());
-            return null;
-        }
-    }
-    
     // ------------------------------------------------------------------
     // Iconify API (free, no auth required)
     // ------------------------------------------------------------------
 
-    private List<IconAsset> searchIconifyAPI(String query, int maxResults) {
+    /**
+     * Search Iconify for icons in one style, one icon set at a time: the
+     * first set with a match wins, so icons don't mix styles. The query is
+     * tried as written and lemmatized ("apps" and "app"). Icons whose name
+     * is the query rank first. Mixing every set Iconify has gave carbon's
+     * "app" icon, which draws the letters APP, and a mix of filled and
+     * outline icons on one slide.
+     */
+    private List<IconAsset> searchIconify(String asWritten, String lemma, int maxResults, IconStyle style) {
+        Set<String> queries = new LinkedHashSet<>();
+        queries.add(asWritten.toLowerCase());
+        queries.add(lemma.toLowerCase());
+        for (String set : ICON_SETS) {
+            Map<String, IconAsset> found = new LinkedHashMap<>();
+            for (String q : queries) {
+                for (String id : iconifyIds(q, set)) {
+                    IconAsset asset = iconifyAsset(id, queries, style);
+                    if (asset != null) found.putIfAbsent(asset.getResourceId(), asset);
+                }
+            }
+            if (!found.isEmpty()) {
+                List<IconAsset> ranked = new ArrayList<>(found.values());
+                ranked.sort((a, b) -> Double.compare(b.getRelevanceScore(), a.getRelevanceScore()));
+                return ranked.subList(0, Math.min(Math.max(maxResults, 1), ranked.size()));
+            }
+        }
+        return new ArrayList<>();
+    }
+
+    /** Icon ids ("prefix:name") Iconify finds for a query in one set, in its order. */
+    private List<String> iconifyIds(String query, String set) {
+        List<String> ids = new ArrayList<>();
         try {
-            String searchUrl = ICONIFY_API_BASE + ICONIFY_SEARCH_ENDPOINT
+            String url = ICONIFY_API_BASE + ICONIFY_SEARCH_ENDPOINT
                 + "?query=" + java.net.URLEncoder.encode(query, "UTF-8")
-                + "&limit=" + Math.min(maxResults, 64);
-
-            logger.debug("Iconify search URL: {}", searchUrl);
-
+                + "&prefixes=" + set + "&limit=64";
             HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(searchUrl))
+                .uri(URI.create(url))
                 .header("Accept", "application/json")
                 .header("User-Agent", "Excudo/1.0")
                 .timeout(java.time.Duration.ofSeconds(10))
                 .GET()
                 .build();
-
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-
-            if (response.statusCode() == 200) {
-                String body = response.body();
-                logger.debug("Iconify raw response (first 200 chars): {}",
-                    body.substring(0, Math.min(200, body.length())));
-                List<IconAsset> results = parseIconifySearchResponse(body, query);
-                logger.debug("Iconify returned {} icons for '{}'", results.size(), query);
-                return results;
-            } else {
-                logger.warn("Iconify API search failed with status: {}", response.statusCode());
-                return new ArrayList<>();
+            if (response.statusCode() != 200) {
+                logger.warn("Iconify search failed with status {} for '{}'", response.statusCode(), query);
+                return ids;
+            }
+            JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
+            if (root.has("icons")) {
+                for (var el : root.getAsJsonArray("icons")) ids.add(el.getAsString());
             }
         } catch (Exception e) {
-            logger.warn("Iconify API search error for '{}': {}", query, e.getMessage());
-            return new ArrayList<>();
+            logger.warn("Iconify search error for '{}': {}", query, e.getMessage());
         }
+        return ids;
     }
 
+    /** Material Symbols' variant suffixes; MDI uses "-outline" too. */
+    private static final List<String> VARIANTS = List.of(
+        "-outline-rounded", "-outline-sharp", "-rounded", "-sharp", "-outline");
+
     /**
-     * Parse Iconify search response.
-     * Format: {"icons":["mdi:database","mdi:database-outline",...],"total":42}
-     * Each icon ID is "prefix:name" -- the SVG URL is /prefix/name.svg
+     * The asset for an Iconify id in the asked-for style, or null when the id
+     * is a variant that style doesn't use. Filled takes the base icons;
+     * outline takes "-outline" icons, and base icons that have no outline
+     * form (they're line drawings already). Scored by how well the base name
+     * matches a query.
      */
-    private List<IconAsset> parseIconifySearchResponse(String jsonResponse, String query) {
-        List<IconAsset> results = new ArrayList<>();
-        try {
-            JsonObject root = JsonParser.parseString(jsonResponse).getAsJsonObject();
-            if (!root.has("icons")) return results;
-
-            JsonArray icons = root.getAsJsonArray("icons");
-            String lowerQuery = query.toLowerCase();
-
-            for (int i = 0; i < icons.size() && results.size() < 10; i++) {
-                String iconId = icons.get(i).getAsString();
-                int colonIdx = iconId.indexOf(':');
-                if (colonIdx <= 0) continue;
-
-                String prefix = iconId.substring(0, colonIdx);
-                String name = iconId.substring(colonIdx + 1);
-
-                // Compute relevance -- Iconify results are already relevance-ranked,
-                // but we score name-match quality for inter-source ranking
-                double score = 0.5;
-                String lowerName = name.toLowerCase().replace('-', ' ');
-                if (lowerName.equals(lowerQuery)) {
-                    score = 0.95;
-                } else if (lowerName.startsWith(lowerQuery)) {
-                    score = 0.85;
-                } else if (lowerName.contains(lowerQuery)) {
-                    score = 0.75;
-                }
-
-                // Preferred icon sets (higher-quality, PowerPoint-style icons) get a boost
-                if (prefix.equals("mdi") || prefix.equals("ph") || prefix.equals("tabler")
-                        || prefix.equals("lucide") || prefix.equals("carbon")) {
-                    score = Math.min(1.0, score + 0.05);
-                }
-
-                String iconPath = Paths.get(cacheDirectory, "iconify",
-                    prefix + "_" + name + ".svg").toString();
-
-                String humanName = name.replace('-', ' ').replace('_', ' ');
-
-                Set<String> tags = new HashSet<>();
-                tags.add(query.toLowerCase());
-                tags.add(humanName);
-                tags.add(prefix);
-
-                results.add(new IconAsset(
-                    "iconify-" + iconId,
-                    "iconify",
-                    iconPath,
-                    tags,
-                    "Icon '" + humanName + "' from " + prefix + " (Iconify) - Open Source",
-                    score,
-                    iconId,       // resourceId = "prefix:name"
-                    prefix,       // authorName = icon set name
-                    humanName,    // description
-                    "https://icon-sets.iconify.design/" + prefix + "/" + name
-                ));
-            }
-        } catch (Exception e) {
-            logger.warn("Failed to parse Iconify response: {}", e.getMessage());
+    private IconAsset iconifyAsset(String id, Set<String> queries, IconStyle style) {
+        int colon = id.indexOf(':');
+        if (colon <= 0) return null;
+        String prefix = id.substring(0, colon);
+        String name = id.substring(colon + 1);
+        String variant = "";
+        for (String v : VARIANTS) {
+            if (name.endsWith(v)) { variant = v; break; }
         }
-        return results;
+        String base = name.substring(0, name.length() - variant.length());
+        if (style == IconStyle.FILLED && !variant.isEmpty()) return null;
+        if (style == IconStyle.OUTLINE && !variant.isEmpty() && !variant.equals("-outline")) return null;
+
+        double score = 0.5;
+        String words = base.replace('-', ' ');
+        for (String q : queries) {
+            if (words.equals(q)) score = Math.max(score, 1.0);
+            else if (words.startsWith(q + " ") || words.endsWith(" " + q)) score = Math.max(score, 0.8);
+            else if (words.contains(q)) score = Math.max(score, 0.65);
+        }
+        // Outline: the "-outline" form beats the base form of the same icon
+        if (style == IconStyle.OUTLINE && variant.equals("-outline")) score += 0.01;
+
+        String iconPath = Paths.get(cacheDirectory, "iconify", prefix + "_" + name + ".svg").toString();
+        String humanName = words.replace('_', ' ');
+        Set<String> tags = new HashSet<>(queries);
+        tags.add(humanName);
+        tags.add(prefix);
+        return new IconAsset(
+            "iconify-" + id,
+            "iconify",
+            iconPath,
+            tags,
+            "Icon '" + humanName + "' from " + prefix + " (Iconify) - Open Source",
+            score,
+            id,
+            prefix,
+            humanName,
+            "https://icon-sets.iconify.design/" + prefix + "/" + name
+        );
     }
 
     /**
@@ -871,37 +734,6 @@ public class IconRepository {
         }
     }
 
-    private double calculateFreepikRelevance(String query, String title, Set<String> tags) {
-        // Freepik results are already relevance-ranked by the API, so a match here
-        // is a purpose-built icon, not a brand logo that happens to share a tag.
-        // Score accordingly: a Freepik icon titled "database" should beat a Redis
-        // logo that merely has "database" as one of eight tags.
-        double score = 0.5;
-
-        if (title != null) {
-            String lowerTitle = title.toLowerCase();
-            String lowerQuery = query.toLowerCase();
-
-            if (lowerTitle.equals(lowerQuery)) {
-                score = 1.0;
-            } else if (lowerTitle.startsWith(lowerQuery)) {
-                score = 0.95;
-            } else if (lowerTitle.contains(lowerQuery)) {
-                score = 0.85;
-            }
-        }
-
-        // Small tag bonus on top of title score
-        for (String tag : tags) {
-            if (tag.toLowerCase().contains(query.toLowerCase())) {
-                score = Math.min(1.0, score + 0.05);
-                break;
-            }
-        }
-
-        return score;
-    }
-    
     private double calculateRelevanceScore(String query, IconAsset asset) {
         double score = 0.0;
         
@@ -967,8 +799,6 @@ public class IconRepository {
                 }
             } else if ("iconify".equals(iconAsset.getSource())) {
                 return downloadIconifyIcon(iconAsset);
-            } else if ("freepik".equals(iconAsset.getSource())) {
-                return downloadFreepikIcon(iconAsset);
             }
 
             return ExecutionResult.failure("icon-download", "Unknown icon source: " + iconAsset.getSource());
@@ -1016,68 +846,6 @@ public class IconRepository {
         }
     }
     
-    private ExecutionResult<IconAsset> downloadFreepikIcon(IconAsset iconAsset) {
-        if (freepikApiKey == null || freepikApiKey.trim().isEmpty()) {
-            return ExecutionResult.failure("icon-download", "Freepik API key not provided");
-        }
-        
-        try {
-            // Use the stored resourceId from the IconAsset
-            String resourceId = iconAsset.getResourceId();
-            if (resourceId == null) {
-                return ExecutionResult.failure("icon-download", "No resource ID available for Freepik icon");
-            }
-            
-            String downloadUrl = FREEPIK_API_BASE + FREEPIK_DOWNLOAD_ENDPOINT.replace("{id}", resourceId);
-            
-            logger.debug("Requesting Freepik download URL for resource ID: {}", resourceId);
-            
-            HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(downloadUrl))
-                .header("x-freepik-api-key", freepikApiKey)
-                .header("Accept", "application/json")
-                .header("User-Agent", "Excudo/1.0")
-                .GET()
-                .build();
-            
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            
-            logger.debug("Freepik download API response status: {}", response.statusCode());
-            
-            if (response.statusCode() == 200) {
-                // Parse response to get actual download URL
-                String responseBody = response.body();
-                JsonObject downloadObj = JsonParser.parseString(responseBody).getAsJsonObject();
-                String actualDownloadUrl = downloadObj.has("url") ? downloadObj.get("url").getAsString() : null;
-
-                if (actualDownloadUrl == null && downloadObj.has("download_url")) {
-                    actualDownloadUrl = downloadObj.get("download_url").getAsString();
-                }
-                if (actualDownloadUrl == null && downloadObj.has("file_url")) {
-                    actualDownloadUrl = downloadObj.get("file_url").getAsString();
-                }
-                
-                if (actualDownloadUrl != null) {
-                    // Download the actual file
-                    return downloadFileFromUrl(actualDownloadUrl, iconAsset);
-                } else {
-                    logger.warn("No download URL found in response: {}", responseBody);
-                    return ExecutionResult.failure("icon-download", 
-                        "No download URL provided by Freepik API");
-                }
-            } else {
-                logger.warn("Freepik download failed with response: {}", response.body());
-                return ExecutionResult.failure("icon-download", 
-                    "Freepik download failed with status: " + response.statusCode() + " - " + response.body());
-            }
-            
-        } catch (Exception e) {
-            logger.error("Freepik download error: {}", e.getMessage());
-            return ExecutionResult.failure("icon-download", 
-                "Failed to download Freepik icon '" + iconAsset.getName() + "': " + e.getMessage(), e);
-        }
-    }
-    
     private ExecutionResult<IconAsset> downloadFileFromUrl(String fileUrl, IconAsset iconAsset) {
         try {
             logger.debug("Downloading file from URL: {}", fileUrl);
@@ -1087,7 +855,6 @@ public class IconRepository {
             // Ensure parent directory exists
             Files.createDirectories(targetPath.getParent());
             
-            // Fix escaped slashes in URL from Freepik API
             String cleanUrl = fileUrl.replace("\\/", "/");
             logger.debug("Clean URL: {}", cleanUrl);
             
@@ -1104,7 +871,7 @@ public class IconRepository {
                     Files.copy(in, targetPath, StandardCopyOption.REPLACE_EXISTING);
                 }
                 
-                logger.info("Downloaded Freepik icon: {} to {}", iconAsset.getName(), targetPath);
+                logger.info("Downloaded icon: {} to {}", iconAsset.getName(), targetPath);
                 return ExecutionResult.success("icon-download", iconAsset);
             } else {
                 logger.warn("Download failed with HTTP status: {}", response.statusCode());
@@ -1180,16 +947,10 @@ public class IconRepository {
     public int getLocalIconCount() {
         return localUploadedIcons.size();
     }
-    
-    public boolean isFreepikAPIEnabled() {
-        return enableFreepikAPI;
+
+    /** Whether online sources (Iconify, Devicon) are searched. */
+    public boolean isNetworkEnabled() {
+        return networkEnabled;
     }
     
-    public void setFreepikApiKey(String apiKey) {
-        this.freepikApiKey = apiKey;
-    }
-    
-    public boolean hasFreepikApiKey() {
-        return freepikApiKey != null && !freepikApiKey.trim().isEmpty();
-    }
 }

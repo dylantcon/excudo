@@ -35,8 +35,14 @@ public class EnhancedContentCommand implements Command, com.excudo.core.commands
     static final Parameter<String> KEYWORD = Parameter.ofString("keyword")
         .description("Keyword for icon/graphic search")
         .llmName("iconKeyword").required(false).build();
-    static final Parameter<String> STYLE = Parameter.ofString("style")
-        .description("Template style to apply").required(false).build();
+    static final Parameter<String> STYLE = Parameter.ofString("style", EnhancedContentCommand::normalizeIconStyle)
+        .description("Icon style: filled (default) or outline. Use one style for a deck's icons.")
+        .required(false).build();
+
+    /** "filled" or "outline", from the forms IconStyle accepts; anything else is refused. */
+    static String normalizeIconStyle(String value) {
+        return com.excudo.core.smartcontent.IconRepository.IconStyle.parse(value).name().toLowerCase();
+    }
     static final Parameter<Double> X = Parameter.ofDouble("x")
         .description("X position in EMUs").required(false).build();
     static final Parameter<Double> Y = Parameter.ofDouble("y")
@@ -59,6 +65,7 @@ public class EnhancedContentCommand implements Command, com.excudo.core.commands
         .parameter(X).parameter(Y).parameter(WIDTH).parameter(HEIGHT).parameter(COLOR)
         .example("enhanced-content 1")
         .example("enhanced-content --slide 2 --keyword lock --color accent1")
+        .example("enhanced-content --slide 2 --keyword cloud --style outline")
         .build();
 
     public static final String NAME = CommandClassRegistry.nameOf(EnhancedContentCommand.class);

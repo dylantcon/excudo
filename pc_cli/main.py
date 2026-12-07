@@ -114,7 +114,7 @@ def configure_smart_parser(subparsers):
     search_parser = llm_subparsers.add_parser("search", help="Search for icons")
     search_parser.add_argument("query", help="Search query for icons")
     search_parser.add_argument("--max", type=int, default=10, help="Maximum number of results (default: 10)")
-    search_parser.add_argument("--source", choices=["devicon", "freepik", "local", "all"], default="all",
+    search_parser.add_argument("--source", choices=["devicon", "iconify", "local", "all"], default="all",
                               help="Icon source to search (default: all)")
     
     # Icon inject
@@ -135,7 +135,7 @@ def configure_smart_parser(subparsers):
     
     # Icon list
     list_parser = llm_subparsers.add_parser("list", help="List available icons")
-    list_parser.add_argument("--source", choices=["devicon", "freepik", "local", "all"], default="all",
+    list_parser.add_argument("--source", choices=["devicon", "iconify", "local", "all"], default="all",
                             help="Icon source to list (default: all)")
     list_parser.add_argument("--cache-dir", default="./icon-cache", help="Icon cache directory")
     return llm_parser, llm_subparsers
@@ -439,18 +439,6 @@ def main():
                 else:
                     print(f"Error - {anthropic['error']}")
                     
-                # Freepik API
-                freepik = results["freepik"]
-                if freepik["configured"]:
-                    status = "✅" if freepik["valid"] else "❌"
-                    print(f"{status} Freepik API: ", end="")
-                    if freepik["valid"]:
-                        print("Valid and working")
-                    else:
-                        print(f"Error - {freepik['error']}")
-                else:
-                    print("⚠️  Freepik API: Not configured (optional)")
-                    
                 # Extended thinking
                 thinking = results["extended_thinking"]
                 status = "✅" if thinking["enabled"] else "ℹ️"
@@ -466,10 +454,6 @@ def main():
                 
             if args.set_anthropic_key:
                 success = api_manager.set_anthropic_key(args.set_anthropic_key)
-                return 0 if success else 1
-                
-            if args.set_freepik_key:
-                success = api_manager.set_freepik_key(args.set_freepik_key)
                 return 0 if success else 1
                 
             if args.enable_extended_thinking:

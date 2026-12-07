@@ -306,6 +306,7 @@ public class ShapeOrchestrationManager {
                     context.getRelationshipManager()
                 );
             enhancer.setPPTXDocument(pptxDoc);
+            enhancer.setIconStyle(com.excudo.core.smartcontent.IconRepository.IconStyle.parse(templateStyle));
             if (geometry != null && geometry.get("color") != null) {
                 enhancer.setIconColor(String.valueOf(geometry.get("color")));
             }

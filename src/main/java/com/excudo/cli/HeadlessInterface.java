@@ -616,7 +616,7 @@ public class HeadlessInterface {
             .put("total_count", allIcons.size())
             .put("devicon_count", repository.getDeviconIconCount())
             .put("local_count", repository.getLocalIconCount())
-            .put("freepik_available", repository.hasFreepikApiKey());
+            .put("iconify_available", repository.isNetworkEnabled());
         
         List<JSONBuilder> iconsList = new ArrayList<>();
         for (IconRepository.IconAsset icon : allIcons) {

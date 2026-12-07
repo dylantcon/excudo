@@ -82,14 +82,15 @@ public class IconAttributionTest {
     }
 
     @Test
-    public void testFreepikIconAttribution() throws Exception {
-        IconRepository.IconAsset freepikIcon = new IconRepository.IconAsset(
-            "freepik-12345", "freepik", "/cache/freepik/icon-12345.svg",
+    public void testIconifyIconAttribution() throws Exception {
+        IconRepository.IconAsset icon = new IconRepository.IconAsset(
+            "iconify-material-symbols:computer", "iconify", "/cache/iconify/material-symbols_computer.svg",
             Set.of("computer", "programming"),
-            "Icon by Freepik (https://www.freepik.com) - Premium License",
-            0.9);
+            "Icon 'computer' from material-symbols (Iconify) - Open Source",
+            0.9, "material-symbols:computer", "material-symbols", "computer",
+            "https://icon-sets.iconify.design/material-symbols/computer");
 
-        assertAttributionRoundTrips(freepikIcon);
+        assertAttributionRoundTrips(icon);
     }
 
     @Test
@@ -173,8 +174,8 @@ public class IconAttributionTest {
         switch (icon.getSource()) {
             case "devicon":
                 return "https://devicons.github.io/devicon/icons/" + icon.getName() + "/" + icon.getName() + "-original.svg";
-            case "freepik":
-                return "Freepik Icon ID: " + icon.getName();
+            case "iconify":
+                return icon.getSourceUrl() != null ? icon.getSourceUrl() : icon.getPath();
             case "local":
                 return "Local upload: " + icon.getName();
             default:
