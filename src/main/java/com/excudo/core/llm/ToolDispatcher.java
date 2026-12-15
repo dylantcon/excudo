@@ -293,7 +293,8 @@ public class ToolDispatcher {
                 + "(array of integers, or the string \"all\").";
         }
 
-        StringBuilder sb = new StringBuilder();
+        StringBuilder sb = new StringBuilder(
+            "Shapes are listed back to front: each is drawn over the ones before it.\n");
         for (int slideNumber : slideNumbers) {
             try {
                 ContextService.SlideContext slideCtx = getContextService().getSlideContext(slideNumber);
@@ -1677,6 +1678,9 @@ public class ToolDispatcher {
                                .append(createdLine(position, actionType, creates.getCreatedSpids()))
                                .append("\n");
                     }
+                    if (command instanceof com.excudo.core.commands.ReportsNotes reports) {
+                        for (String note : reports.getNotes()) details.append("  ").append(note).append("\n");
+                    }
 
                     // Save and render write external state that stateless
                     // MCP callers need to verify. Pin the resulting file's
@@ -1737,6 +1741,7 @@ public class ToolDispatcher {
                     if (trimmed.startsWith("saved ")
                             || trimmed.startsWith("rendered ")
                             || trimmed.startsWith("created ")
+                            || trimmed.startsWith("NOTE:")
                             || trimmed.startsWith("WARNING:")) {
                         ok.append("\n  ").append(trimmed);
                     }

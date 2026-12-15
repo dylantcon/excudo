@@ -33,7 +33,9 @@ public class ReorderShapeCommand implements Command {
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Change z-order of a shape")
         .llmEnabled(true)
-        .llmDescription("Change z-order of a shape.")
+        .llmDescription("Move a shape up or down the stack, as PowerPoint's Arrange does: "
+            + "front or back (top or bottom of the slide), forward or backward (one step). "
+            + "New shapes go on top, so use this to put a backdrop behind text.")
         .parameter(SLIDE)
         .parameter(SPID)
         .parameter(DIRECTION)

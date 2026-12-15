@@ -41,7 +41,8 @@ public class LLMToolDefinitions {
 
         tools.add(new ToolDefinition(
             "get_slide_shapes",
-            "All shapes on one or more slides: SPID, type, name, position, text. "
+            "All shapes on one or more slides: SPID, type, name, position, text, "
+            + "listed back to front (later shapes are drawn over earlier ones). "
             + "Pass slideNumber for a single slide, or slideNumbers for a batch -- "
             + "either as an array ([1,3,7]), a range string (\"1-10\"), a "
             + "comma-separated mix (\"1,3,5-9,12\"), or \"all\" for the whole deck. "

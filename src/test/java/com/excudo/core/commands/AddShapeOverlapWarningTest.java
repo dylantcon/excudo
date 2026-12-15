@@ -53,9 +53,8 @@ public class AddShapeOverlapWarningTest {
         String msg = display.messages.get(0);
         assertTrue("Message must be NOTE-tagged: " + msg, msg.startsWith("NOTE:"));
         assertTrue("Message must report ~50% overlap: " + msg, msg.contains("50%"));
-        assertTrue("Message must point at z-order vocabulary: " + msg, msg.contains("reorder"));
-        assertTrue("Message must include forward/backward hint: " + msg,
-            msg.contains("front") || msg.contains("back/forward/backward"));
+        assertTrue("Message must give the command an agent sends: " + msg,
+            msg.contains("{\"type\":\"reorder-shape\",\"slideNumber\":1,\"targetSpid\":3,\"direction\":\"backward\"}"));
     }
 
     @Test

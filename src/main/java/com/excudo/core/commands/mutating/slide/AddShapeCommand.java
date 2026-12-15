@@ -28,7 +28,8 @@ import com.excudo.core.results.ExecutionResult;
  * The command name is derived from the class name ({@code AddShapeCommand}
  * → {@code add-shape}) by {@link Command#getCommandName()}.
  */
-public class AddShapeCommand implements Command, com.excudo.core.commands.CreatesShapes {
+public class AddShapeCommand implements Command, com.excudo.core.commands.CreatesShapes,
+        com.excudo.core.commands.ReportsNotes {
 
     @Override
     public java.util.List<Integer> getCreatedSpids() {
@@ -248,6 +249,7 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
     private final boolean isTextBox;
     private final PPTXOrchestrator orchestrator;
     private final Object displayAdapter;
+    private final java.util.List<String> notes = new java.util.ArrayList<>();
     private boolean executed = false;
     private Integer createdSpid = null;
 
@@ -604,7 +606,6 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
      * we log and move on rather than failing the add-shape.
      */
     private void emitOverlapWarningsIfAny() {
-        if (!(displayAdapter instanceof CommandDisplay display)) return;
         try {
             var slideDataResult = orchestrator.getSlideData(slideNumber);
             if (!slideDataResult.isSuccess() || slideDataResult.getData().isEmpty()) return;
@@ -641,13 +642,16 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
                 String otherLabel = other.getName() != null && !other.getName().isBlank()
                     ? "\"" + other.getName() + "\""
                     : other.getType().toString();
-                display.displayMessage(String.format(
-                    "NOTE: %s SPID %d overlaps SPID %d %s by %.0f%% of the smaller shape's area "
-                        + "(%.0f EMU\u00b2 intersection). If intentional, use "
-                        + "`reorder %d %d front` (or back/forward/backward) to set explicit "
-                        + "z-order; if not, consider `move` or `resize`.",
+                String note = String.format(
+                    "NOTE: %s SPID %d overlaps SPID %d %s by %.0f%% of the smaller shape's area, "
+                        + "and is drawn on top of it. To put it behind: "
+                        + "{\"type\":\"reorder-shape\",\"slideNumber\":%d,\"targetSpid\":%d,"
+                        + "\"direction\":\"backward\"} (one step; \"back\" sends it behind everything). "
+                        + "If the overlap isn't wanted, move or resize it.",
                     shapeType.name(), createdSpid, other.getSpid(), otherLabel,
-                    ratio * 100.0, interArea, slideNumber, createdSpid));
+                    ratio * 100.0, slideNumber, createdSpid);
+                notes.add(note);
+                if (displayAdapter instanceof CommandDisplay display) display.displayMessage(note);
             }
         } catch (Exception e) {
             java.util.logging.Logger.getLogger(AddShapeCommand.class.getName())
@@ -662,6 +666,9 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
      * shape overlapping the content placeholder isn't a bug, it's the
      * design.
      */
+    @Override
+    public java.util.List<String> getNotes() { return java.util.List.copyOf(notes); }
+
     private static boolean isPlaceholder(SlideShape shape) {
         return shape.getType() == SlideShape.ShapeType.PLACEHOLDER;
     }
