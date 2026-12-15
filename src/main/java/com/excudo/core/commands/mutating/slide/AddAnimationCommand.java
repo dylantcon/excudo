@@ -44,7 +44,8 @@ public class AddAnimationCommand implements Command {
         .spid().description("Shape ID to animate (must be valid existing SPID)")
         .llmName("targetSpid").required().build();
     static final Parameter<String> TYPE = Parameter.ofString("type")
-        .description("Animation type (fade, fly, wipe, appear, split, zoom, motion-custom, etc.)")
+        .description("Animation type (fade, fly, wipe, appear, split, zoom, motion-custom, etc.); "
+            + "'draw' reveals a line or arrow from its start to its end")
         .type(Parameter.ParameterType.ANIMATION_TYPE)
         .llmName("animationType").required().build();
     static final Parameter<String> DIRECTION = Parameter.ofString("direction")
@@ -136,6 +137,17 @@ public class AddAnimationCommand implements Command {
             + "color-pulse: the color to change to, as hex (FF0000).")
         .llmName("color").required(false).build();
 
+    static final Parameter<Integer> TO_SPID = Parameter.ofInt("toSpid")
+        .description("For travel (or a motion type): move the shape in a straight line until its "
+            + "centre is on this shape's centre.")
+        .llmName("toSpid").required(false).build();
+    static final Parameter<Integer> ALONG_SPID = Parameter.ofInt("alongSpid")
+        .description("For travel (or a motion type): move the shape's centre along this connector "
+            + "or line from its start to its end, bends and curves included; or once around "
+            + "this shape's outline, clockwise, if it isn't a line. The shape jumps to the "
+            + "route's start first if it isn't there.")
+        .llmName("alongSpid").required(false).build();
+
     /** Speed curves, as PowerPoint's accel/decel percentages. */
     enum Easing {
         LINEAR(0, 0), EASE_IN(100, 0), EASE_OUT(0, 100), EASE_IN_OUT(50, 50);
@@ -175,11 +187,13 @@ public class AddAnimationCommand implements Command {
         .parameter(EASING).parameter(REPEAT).parameter(AUTO_REVERSE)
         .parameter(TEXT_BY).parameter(TEXT_DELAY)
         .parameter(DEGREES).parameter(SCALE).parameter(COLOR)
+        .parameter(TO_SPID).parameter(ALONG_SPID)
         .example("add-animation 1 2 fade in on-click")
         .example("add-animation 1 2 fly-in-left in with-previous 1000")
         .example("add-animation 1 2 transparency emphasis on-click --transparency 50")
         .example("add-animation 1 2 spin emphasis on-click 2000 --degrees 720 --easing ease-in-out --repeat until-end")
         .example("add-animation 1 2 appear in on-click --textBy letter --textDelayMs 40")
+        .example("add-animation 1 2 travel in on-click 1500 --alongSpid 9")
         .example("add-animation 4 4 fade in --paragraphStart 0 --paragraphEnd 0 --withAnimationId 57")
         .build();
 
@@ -216,7 +230,20 @@ public class AddAnimationCommand implements Command {
         p.opt(TRANSPARENCY).ifPresent(v -> effectParams.put(AnimationBinding.PARAM_TRANSPARENCY, String.valueOf(v)));
         effectParams.put(AnimationBinding.PARAM_DELAY_MS, String.valueOf(p.get(DELAY)));
         effectParams.put(AnimationBinding.PARAM_DURATION_MS, String.valueOf(p.get(DURATION)));
-        String typeName = resolveTypeName(p.get(TYPE));
+        String typeName = resolveTypeName(p.get(TYPE), p.get(SLIDE), p.get(SPID), ctx);
+        if (p.opt(TO_SPID).isPresent() || p.opt(ALONG_SPID).isPresent()) {
+            if (p.opt(TO_SPID).isPresent() && p.opt(ALONG_SPID).isPresent()) {
+                throw new IllegalArgumentException("Use toSpid or alongSpid, not both");
+            }
+            if (!AnimationType.parseType(typeName).isMotionPath()) {
+                throw new IllegalArgumentException("toSpid and alongSpid move a shape: use animationType travel, not " + typeName);
+            }
+            if (p.opt(PATH).filter(v -> !v.isBlank()).isPresent()) {
+                throw new IllegalArgumentException("Give path, or toSpid / alongSpid, not both");
+            }
+            effectParams.put(AnimationBinding.PARAM_MOTION_PATH,
+                travelPath(p.get(SLIDE), p.get(SPID), p.opt(TO_SPID).orElse(null), p.opt(ALONG_SPID).orElse(null), ctx));
+        }
         putEffectOptions(p, AnimationType.parseType(typeName), effectParams);
 
         Integer pStart = p.opt(PARAGRAPH_START).orElse(null);
@@ -229,18 +256,118 @@ public class AddAnimationCommand implements Command {
     }
 
     /**
-     * The effect to add; a name that isn't an effect is refused rather than
-     * played as a fade, which is what parsing alone falls back to.
+     * The effect to add: "draw" becomes the wipe that starts at the line's
+     * first end; a name that isn't an effect is refused rather than played
+     * as a fade, which is what parsing alone falls back to.
      */
-    private static String resolveTypeName(String name) {
+    private static String resolveTypeName(String name, int slide, int spid, CommandContext ctx) {
         String trimmed = name == null ? "" : name.trim();
+        if (trimmed.equalsIgnoreCase("travel")) return AnimationType.MOTION_CUSTOM.getUserFriendlyName();
+        if (trimmed.equalsIgnoreCase("draw")) {
+            return drawWipe(slide, spid, ctx).getUserFriendlyName();
+        }
         if (AnimationType.parseKnown(trimmed) != null) return trimmed;
         List<String> names = new java.util.ArrayList<>();
         for (AnimationType t : AnimationType.values()) names.add(t.getUserFriendlyName());
+        names.add("draw");
+        names.add("travel");
         List<String> close = FuzzyMatcher.findTopMatches(trimmed.toLowerCase(), names, 3, 4);
         throw new IllegalArgumentException("'" + name + "' isn't an animation type"
             + (close.isEmpty() ? "" : "; did you mean " + String.join(", ", close) + "?")
             + " list_animation_types has them all.");
+    }
+
+    /** The motion path that takes the shape to {@code toSpid}'s centre, or along / around {@code alongSpid}. */
+    private static String travelPath(int slide, int spid, Integer toSpid, Integer alongSpid, CommandContext ctx) {
+        com.excudo.core.model.ShapeRegistry registry = ctx.orchestrator().getShapeRegistry(slide).getData()
+            .orElseThrow(() -> new IllegalArgumentException("Slide " + slide + " not found"));
+        com.excudo.core.model.SlideShape mover = registry.getShape(spid);
+        int otherSpid = toSpid != null ? toSpid : alongSpid;
+        com.excudo.core.model.SlideShape other = registry.getShape(otherSpid);
+        if (mover == null || mover.getGeometry() == null) throw new IllegalArgumentException("No shape with SPID " + spid + " on slide " + slide);
+        if (other == null || other.getGeometry() == null) throw new IllegalArgumentException("No shape with SPID " + otherSpid + " on slide " + slide);
+        if (otherSpid == spid) throw new IllegalArgumentException("A shape can't travel to or along itself");
+        com.excudo.core.model.ShapeGeometry m = mover.getGeometry(), g = other.getGeometry();
+        double cx = m.getX() + m.getWidth() / 2.0, cy = m.getY() + m.getHeight() / 2.0;
+        long[] size = slideSize(ctx);
+
+        com.excudo.core.geometry.TravelPath.Route route;
+        if (toSpid != null) {
+            route = com.excudo.core.geometry.TravelPath.straight(cx, cy,
+                g.getX() + g.getWidth() / 2.0, g.getY() + g.getHeight() / 2.0);
+        } else {
+            org.w3c.dom.Element xml = other.getXmlElement();
+            org.w3c.dom.Element xfrm = firstElement(xml, "xfrm");
+            org.w3c.dom.Element geom = firstElement(xml, "prstGeom");
+            String prst = geom != null ? geom.getAttribute("prst") : "";
+            boolean line = (xml != null && "cxnSp".equals(xml.getLocalName())) || prst.equals("line")
+                || prst.startsWith("straightConnector") || prst.startsWith("bentConnector") || prst.startsWith("curvedConnector");
+            if (line) {
+                double adj = 0.5;
+                org.w3c.dom.Element gd = firstElement(geom, "gd");
+                if (gd != null && gd.getAttribute("fmla").startsWith("val ")) {
+                    adj = Double.parseDouble(gd.getAttribute("fmla").substring(4).trim()) / 100000.0;
+                }
+                String rot = xfrm != null ? xfrm.getAttribute("rot") : "";
+                route = com.excudo.core.geometry.TravelPath.alongConnector(prst, g.getX(), g.getY(), g.getWidth(), g.getHeight(),
+                    xfrm != null && "1".equals(xfrm.getAttribute("flipH")), xfrm != null && "1".equals(xfrm.getAttribute("flipV")),
+                    rot.isEmpty() ? 0 : Long.parseLong(rot) / 60000.0, adj);
+            } else if (prst.equals("ellipse") || prst.equals("donut") || prst.equals("pie") || prst.equals("arc")) {
+                route = com.excudo.core.geometry.TravelPath.aroundEllipse(g.getX(), g.getY(), g.getWidth(), g.getHeight(), cx, cy);
+            } else {
+                route = com.excudo.core.geometry.TravelPath.aroundBox(g.getX(), g.getY(), g.getWidth(), g.getHeight(), cx, cy);
+            }
+        }
+        return route.relativeTo(cx, cy, size[0], size[1]);
+    }
+
+    private static long[] slideSize(CommandContext ctx) {
+        org.w3c.dom.Document pres = ctx.orchestrator().getContext()
+            .map(c -> c.getDocument().getXmlPart("ppt/presentation.xml")).orElse(null);
+        org.w3c.dom.NodeList sz = pres == null ? null : pres.getElementsByTagNameNS("*", "sldSz");
+        if (sz == null || sz.getLength() == 0) return new long[] {12192000L, 6858000L};
+        org.w3c.dom.Element e = (org.w3c.dom.Element) sz.item(0);
+        return new long[] {Long.parseLong(e.getAttribute("cx")), Long.parseLong(e.getAttribute("cy"))};
+    }
+
+    private static org.w3c.dom.Element firstElement(org.w3c.dom.Element in, String local) {
+        if (in == null) return null;
+        org.w3c.dom.NodeList l = in.getElementsByTagNameNS("*", local);
+        return l.getLength() == 0 ? null : (org.w3c.dom.Element) l.item(0);
+    }
+
+    /**
+     * The wipe that reveals a line from its start to its end. PowerPoint
+     * wipes in slide space whatever the shape's flips or rotation, and a
+     * wipe across a line's zero width shows it all at once, so the wipe
+     * follows the larger of the line's two extents on the slide.
+     */
+    static AnimationType drawWipe(int slide, int spid, CommandContext ctx) {
+        com.excudo.core.model.SlideShape shape = ctx.orchestrator().getShapeRegistry(slide).getData()
+            .map(r -> r.getShape(spid)).orElse(null);
+        if (shape == null) throw new IllegalArgumentException("No shape with SPID " + spid + " on slide " + slide);
+        org.w3c.dom.Element xml = shape.getXmlElement();
+        org.w3c.dom.NodeList xfrms = xml == null ? null : xml.getElementsByTagNameNS("*", "xfrm");
+        if (xfrms == null || xfrms.getLength() == 0) return AnimationType.WIPE_LEFT;
+        org.w3c.dom.Element xfrm = (org.w3c.dom.Element) xfrms.item(0);
+        org.w3c.dom.Element ext = null;
+        for (org.w3c.dom.Node n = xfrm.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof org.w3c.dom.Element e && "ext".equals(e.getLocalName())) ext = e;
+        }
+        if (ext == null) return AnimationType.WIPE_LEFT;
+        double w = Double.parseDouble(ext.getAttribute("cx")), h = Double.parseDouble(ext.getAttribute("cy"));
+        // Start to end, before rotation: top-left to bottom-right, mirrored by the flips
+        double dx = "1".equals(xfrm.getAttribute("flipH")) ? -w : w;
+        double dy = "1".equals(xfrm.getAttribute("flipV")) ? -h : h;
+        String rot = xfrm.getAttribute("rot");
+        if (!rot.isEmpty()) {
+            double a = Math.toRadians(Long.parseLong(rot) / 60000.0);
+            double rx = dx * Math.cos(a) - dy * Math.sin(a), ry = dx * Math.sin(a) + dy * Math.cos(a);
+            dx = rx;
+            dy = ry;
+        }
+        if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? AnimationType.WIPE_LEFT : AnimationType.WIPE_RIGHT;
+        return dy >= 0 ? AnimationType.WIPE_DOWN : AnimationType.WIPE_UP;
     }
 
     /**

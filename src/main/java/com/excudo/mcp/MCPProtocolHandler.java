@@ -56,7 +56,9 @@ public class MCPProtocolHandler {
             + "highlight-code per click.",
         "7. add-animation takes easing, repeat, autoReverse, textBy (letter or word) and, per effect, "
             + "degrees, scalePercent or color; fill-color-change and line-color-change recolour a "
-            + "shape. count-up makes a number count to the value its shape shows.",
+            + "shape. animationType draw reveals a line or arrow from its start; travel moves a shape to "
+            + "another (toSpid) or along a connector or around a shape (alongSpid). count-up makes a "
+            + "number count to the value its shape shows.",
         "8. Sizes and positions take units (\"1in\", \"72pt\"); a bare number is EMU when it's "
             + "10000 or more (914400 EMU = 1 inch), and points below that.",
         "9. Changes stay in memory until a save command; a save that fails fails its batch.");
