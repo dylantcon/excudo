@@ -67,7 +67,7 @@ public class AddConnectorCommand implements Command, com.excudo.core.commands.Cr
         .llmDescription("Draw a line or arrow. Give fromSpid and toSpid to join two shapes: it runs between "
             + "the sides that face each other and stays attached when they move in PowerPoint. Or give "
             + "x1, y1, x2, y2 for a free line. tailEnd \"triangle\" puts an arrowhead at the end. "
-            + "Join shapes before grouping them.")
+            + "Shapes inside groups can be joined too.")
         .parameter(SLIDE)
         .parameter(TYPE)
         .parameter(X)
@@ -139,12 +139,9 @@ public class AddConnectorCommand implements Command, com.excudo.core.commands.Cr
         com.excudo.core.model.SlideShape a = registry.getShape(from), b = registry.getShape(to);
         if (a == null) throw new IllegalArgumentException("Shape with SPID " + from + " not found");
         if (b == null) throw new IllegalArgumentException("Shape with SPID " + to + " not found");
-        for (int spid : new int[] {from, to}) {
-            if (registry.getParentSpid(spid) != -1) {
-                throw new IllegalArgumentException("SPID " + spid + " is inside a group: join shapes before grouping "
-                    + "them, or ungroup first");
-            }
-        }
+        // A shape inside a group can be joined: PowerPoint attaches the connector
+        // (at the top level) to the grouped shape's own id. The registry gives
+        // grouped shapes in slide coordinates, so the route is the same.
         return com.excudo.core.geometry.ConnectorRoute.joining(a.getGeometry(), a.getType().getOoxmlPreset(),
             b.getGeometry(), b.getType().getOoxmlPreset(), bent);
     }

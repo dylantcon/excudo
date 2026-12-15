@@ -86,6 +86,9 @@ public class GroupShapesCommand implements Command, com.excudo.core.commands.Cre
             throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
         }
 
+        // Where each shape sat, so undo can put them back in the stack, not on top
+        originalIndex = new java.util.TreeMap<>();
+        for (int spid : spids) originalIndex.put(StackPosition.indexOf(orchestrator, slideNumber, spid), spid);
         ExecutionResult<Integer> result = orchestrator.groupShapes(slideNumber, spids);
         if (!result.isSuccess()) {
             throw new CommandExecutionException(getDescription(), "execute",
@@ -118,10 +121,23 @@ public class GroupShapesCommand implements Command, com.excudo.core.commands.Cre
             throw new CommandExecutionException(getDescription(), "undo",
                 "Failed to ungroup shapes: " + result.getMessage());
         }
+        // Lowest first, so putting one back doesn't move those already placed
+        if (originalIndex != null && !originalIndex.containsKey(-1)) {
+            for (var e : originalIndex.entrySet()) {
+                ExecutionResult<Void> moved = StackPosition.moveTo(orchestrator, slideNumber, e.getValue(), e.getKey());
+                if (!moved.isSuccess()) {
+                    throw new CommandExecutionException(getDescription(), "undo",
+                        "Ungrouped, but couldn't restore the stacking order: " + moved.getMessage());
+                }
+            }
+        }
 
         executed = false;
         groupSpid = null;
     }
+
+    /** Stack index before grouping, to SPID. */
+    private java.util.TreeMap<Integer, Integer> originalIndex;
 
     @Override
     public boolean canUndo() {

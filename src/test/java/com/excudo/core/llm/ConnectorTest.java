@@ -72,12 +72,17 @@ public class ConnectorTest {
     }
 
     @Test
-    public void groupedShapesAreRefusedWithAReason() {
-        int a = rect("1in", "1in"), b = rect("4in", "1in");
-        ok("{\"type\":\"group-shapes\",\"slideNumber\":1,\"spids\":\"" + a + "," + b + "\"}");
-        String out = ShapeUnitsTest.run(dispatcher, "[{\"type\":\"add-connector\",\"slideNumber\":1,\"fromSpid\":"
-            + a + ",\"toSpid\":" + b + "}]");
-        assertTrue(out, out.contains("inside a group"));
+    public void aShapeInsideAGroupCanBeJoined() {
+        // As PowerPoint does it: the connector stays at the top level and
+        // attaches to the grouped shape's own id
+        int a = rect("1in", "1in"), label = rect("1in", "2.2in"), b = rect("6in", "1in");
+        ok("{\"type\":\"group-shapes\",\"slideNumber\":1,\"spids\":\"" + a + "," + label + "\"}");
+        int c = connect(",\"fromSpid\":" + a + ",\"toSpid\":" + b + "}");
+        Element cxn = shape(c);
+        assertEquals("spTree", cxn.getParentNode().getLocalName());
+        assertEquals(String.valueOf(a), attr(cxn, "stCxn", "id"));
+        assertEquals(String.valueOf(b), attr(cxn, "endCxn", "id"));
+        assertEnds(cxn, 3 * 914400, 1371600, 6 * 914400, 1371600);
     }
 
     @Test

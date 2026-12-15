@@ -92,7 +92,7 @@ public class ReorderShapeCommand implements Command {
     public void execute() {
         if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
 
-        originalIndex = stackIndex();
+        originalIndex = StackPosition.indexOf(orchestrator, slideNumber, spid);
         ExecutionResult<Void> result = orchestrator.reorderShape(slideNumber, spid, operation.name());
         if (!result.isSuccess()) {
             throw new CommandExecutionException(getDescription(), "execute",
@@ -109,10 +109,7 @@ public class ReorderShapeCommand implements Command {
         // only did that for a shape that started at one end.
         ExecutionResult<Void> result;
         if (originalIndex >= 0) {
-            result = orchestrator.reorderShape(slideNumber, spid, ZOrderOperation.SEND_BACK.name());
-            for (int i = 0; i < originalIndex && result.isSuccess(); i++) {
-                result = orchestrator.reorderShape(slideNumber, spid, ZOrderOperation.BRING_FORWARD.name());
-            }
+            result = StackPosition.moveTo(orchestrator, slideNumber, spid, originalIndex);
         } else {
             result = orchestrator.reorderShape(slideNumber, spid, operation.inverse().name());
         }
@@ -125,20 +122,6 @@ public class ReorderShapeCommand implements Command {
 
     /** Where the shape sat among its sibling shapes, back to front, before the move. */
     private int originalIndex = -1;
-
-    private static final java.util.Set<String> SHAPES =
-        java.util.Set.of("sp", "grpSp", "cxnSp", "pic", "graphicFrame", "contentPart");
-
-    private int stackIndex() {
-        org.w3c.dom.Element shape = orchestrator.getShapeRegistry(slideNumber).getData()
-            .map(r -> r.getShape(spid)).map(com.excudo.core.model.SlideShape::getXmlElement).orElse(null);
-        if (shape == null || shape.getParentNode() == null) return -1;
-        int index = 0;
-        for (org.w3c.dom.Node n = shape.getParentNode().getFirstChild(); n != null && n != shape; n = n.getNextSibling()) {
-            if (n instanceof org.w3c.dom.Element e && SHAPES.contains(e.getLocalName())) index++;
-        }
-        return index;
-    }
 
     @Override
     public boolean canUndo() {
