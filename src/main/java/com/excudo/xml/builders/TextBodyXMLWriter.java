@@ -260,8 +260,8 @@ public final class TextBodyXMLWriter {
         Element rPr = doc.createElementNS(NS, "a:rPr");
         rPr.setAttribute("lang", run.getLanguage() != null ? run.getLanguage() : "en-US");
 
-        if (run.getFontSize() != null) {
-            rPr.setAttribute("sz", String.valueOf(run.getFontSize()));
+        if (run.getSize() != null) {
+            rPr.setAttribute("sz", run.getSize().toOoxml());
         }
         if (run.getBold() != null && run.getBold()) {
             rPr.setAttribute("b", "1");

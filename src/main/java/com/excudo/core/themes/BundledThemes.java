@@ -85,9 +85,9 @@ public final class BundledThemes {
 
     private static TextLevelStyle[] minimalTitleStyle() {
         TextLevelStyle[] styles = new TextLevelStyle[9];
-        styles[0] = TextLevelStyle.builder(0).fontSizePt(44).bold(false).colorRef("tx1").noBullet().alignment("l").build();
+        styles[0] = TextLevelStyle.builder(0).fontSize(com.excudo.core.model.units.FontSize.points(44)).bold(false).colorRef("tx1").noBullet().alignment("l").build();
         for (int i = 1; i < 9; i++) {
-            styles[i] = TextLevelStyle.builder(i).fontSizePt(18).colorRef("tx1").noBullet().build();
+            styles[i] = TextLevelStyle.builder(i).fontSize(com.excudo.core.model.units.FontSize.points(18)).colorRef("tx1").noBullet().build();
         }
         return styles;
     }
@@ -97,7 +97,7 @@ public final class BundledThemes {
         int[] sizes = {24, 22, 20, 18, 18, 16, 16, 14, 14};
         for (int i = 0; i < 9; i++) {
             styles[i] = TextLevelStyle.builder(i)
-                    .fontSizePt(sizes[i])
+                    .fontSize(com.excudo.core.model.units.FontSize.points(sizes[i]))
                     .colorRef("tx2")
                     .bullet("\u2013", "Arial")  // en dash
                     .marginLeft(457200 * (i + 1))
@@ -113,7 +113,7 @@ public final class BundledThemes {
         TextLevelStyle[] styles = new TextLevelStyle[9];
         for (int i = 0; i < 9; i++) {
             styles[i] = TextLevelStyle.builder(i)
-                    .fontSizePt(18)
+                    .fontSize(com.excudo.core.model.units.FontSize.points(18))
                     .colorRef("tx1")
                     .noBullet()
                     .marginLeft(457200 * i)
@@ -154,9 +154,9 @@ public final class BundledThemes {
 
     private static TextLevelStyle[] corporateTitleStyle() {
         TextLevelStyle[] styles = new TextLevelStyle[9];
-        styles[0] = TextLevelStyle.builder(0).fontSizePt(44).bold(false).colorRef("tx1").noBullet().alignment("l").build();
+        styles[0] = TextLevelStyle.builder(0).fontSize(com.excudo.core.model.units.FontSize.points(44)).bold(false).colorRef("tx1").noBullet().alignment("l").build();
         for (int i = 1; i < 9; i++) {
-            styles[i] = TextLevelStyle.builder(i).fontSizePt(18).colorRef("tx1").noBullet().build();
+            styles[i] = TextLevelStyle.builder(i).fontSize(com.excudo.core.model.units.FontSize.points(18)).colorRef("tx1").noBullet().build();
         }
         return styles;
     }
@@ -167,7 +167,7 @@ public final class BundledThemes {
         // Standard Office indentation: 228600 EMU per level
         for (int i = 0; i < 9; i++) {
             styles[i] = TextLevelStyle.builder(i)
-                    .fontSizePt(sizes[i])
+                    .fontSize(com.excudo.core.model.units.FontSize.points(sizes[i]))
                     .colorRef("tx2")
                     .bullet("\u2022", "Arial")  // bullet point
                     .marginLeft(228600 * (i + 1))
@@ -183,7 +183,7 @@ public final class BundledThemes {
         TextLevelStyle[] styles = new TextLevelStyle[9];
         for (int i = 0; i < 9; i++) {
             styles[i] = TextLevelStyle.builder(i)
-                    .fontSizePt(18)
+                    .fontSize(com.excudo.core.model.units.FontSize.points(18))
                     .colorRef("tx1")
                     .noBullet()
                     .marginLeft(228600 * i)
@@ -226,9 +226,9 @@ public final class BundledThemes {
 
     private static TextLevelStyle[] academicTitleStyle() {
         TextLevelStyle[] styles = new TextLevelStyle[9];
-        styles[0] = TextLevelStyle.builder(0).fontSizePt(40).bold(false).colorRef("tx1").noBullet().alignment("l").build();
+        styles[0] = TextLevelStyle.builder(0).fontSize(com.excudo.core.model.units.FontSize.points(40)).bold(false).colorRef("tx1").noBullet().alignment("l").build();
         for (int i = 1; i < 9; i++) {
-            styles[i] = TextLevelStyle.builder(i).fontSizePt(18).colorRef("tx1").noBullet().build();
+            styles[i] = TextLevelStyle.builder(i).fontSize(com.excudo.core.model.units.FontSize.points(18)).colorRef("tx1").noBullet().build();
         }
         return styles;
     }
@@ -238,7 +238,7 @@ public final class BundledThemes {
         int[] sizes = {22, 20, 18, 18, 16, 16, 14, 14, 14};
         for (int i = 0; i < 9; i++) {
             styles[i] = TextLevelStyle.builder(i)
-                    .fontSizePt(sizes[i])
+                    .fontSize(com.excudo.core.model.units.FontSize.points(sizes[i]))
                     .colorRef("tx2")
                     .bullet("\u2022", "Arial")  // bullet point
                     .marginLeft(342900 * (i + 1))
@@ -254,7 +254,7 @@ public final class BundledThemes {
         TextLevelStyle[] styles = new TextLevelStyle[9];
         for (int i = 0; i < 9; i++) {
             styles[i] = TextLevelStyle.builder(i)
-                    .fontSizePt(16)
+                    .fontSize(com.excudo.core.model.units.FontSize.points(16))
                     .colorRef("tx1")
                     .noBullet()
                     .marginLeft(342900 * i)
@@ -295,7 +295,7 @@ public final class BundledThemes {
     /** Comparison's column headers: bold, without the body's bullets. */
     private static TextLevelStyle[] comparisonHeader() {
         return new TextLevelStyle[] {
-            TextLevelStyle.builder(0).fontSizePt(24).bold(true).colorRef("tx1").noBullet().build()
+            TextLevelStyle.builder(0).fontSize(com.excudo.core.model.units.FontSize.points(24)).bold(true).colorRef("tx1").noBullet().build()
         };
     }
 
@@ -317,7 +317,7 @@ public final class BundledThemes {
                 List.of(
                         new PlaceholderDefinition("ctrTitle", null, 1524000L, 1122363L, 9144000L, 2387600L),
                         new PlaceholderDefinition("subTitle", null, 1524000L, 3602038L, 9144000L, 1655762L,
-                                new TextLevelStyle[] { TextLevelStyle.builder(0).fontSizePt(24).colorRef("tx1").noBullet().build() })
+                                new TextLevelStyle[] { TextLevelStyle.builder(0).fontSize(com.excudo.core.model.units.FontSize.points(24)).colorRef("tx1").noBullet().build() })
                 ), true));
 
         // 2. Title + Content

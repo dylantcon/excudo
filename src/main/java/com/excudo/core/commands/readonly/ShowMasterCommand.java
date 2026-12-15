@@ -113,7 +113,7 @@ public class ShowMasterCommand implements Command {
                     if (levels[i] == null) continue;
                     TextLevelStyle lvl = levels[i];
                     StringBuilder sb = new StringBuilder();
-                    sb.append(String.format("  L%d: %dpt", i + 1, lvl.getFontSize() / 100));
+                    sb.append(String.format("  L%d: %s", i + 1, lvl.getSize()));
                     if (lvl.isBold()) sb.append(" bold");
                     sb.append(" ").append(lvl.getColorRef());
                     if (lvl.hasBullet()) {

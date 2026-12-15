@@ -19,7 +19,7 @@ public class TextBodyExtractorTest {
         TextBody original = TextBody.builder()
             .bodyProperties(BodyProperties.builder().verticalAlignment("ctr").build())
             .addParagraph(TextParagraph.builder()
-                .addRun(TextRun.builder("Hello World").fontSize(1800).build())
+                .addRun(TextRun.builder("Hello World").fontSize(com.excudo.core.model.units.FontSize.points(18)).build())
                 .build())
             .build();
 
@@ -35,7 +35,7 @@ public class TextBodyExtractorTest {
     public void testRoundTripBulletParagraph() throws Exception {
         TextBody original = TextBody.builder()
             .addParagraph(TextParagraph.builder()
-                .addRun(TextRun.builder("Bullet item").fontSize(1400).build())
+                .addRun(TextRun.builder("Bullet item").fontSize(com.excudo.core.model.units.FontSize.points(14)).build())
                 .marginLeft(342900)
                 .indent(-342900)
                 .characterBullet("\u2022", "Arial", null, null, null)
@@ -56,12 +56,12 @@ public class TextBodyExtractorTest {
     public void testRoundTripMultipleParagraphs() throws Exception {
         TextBody original = TextBody.builder()
             .addParagraph(TextParagraph.builder()
-                .addRun(TextRun.builder("Line 1").fontSize(2400).build())
+                .addRun(TextRun.builder("Line 1").fontSize(com.excudo.core.model.units.FontSize.points(24)).build())
                 .alignment("ctr")
                 .build())
             .addParagraph(TextParagraph.builder().build()) // empty
             .addParagraph(TextParagraph.builder()
-                .addRun(TextRun.builder("Line 3").fontSize(1200).build())
+                .addRun(TextRun.builder("Line 3").fontSize(com.excudo.core.model.units.FontSize.points(12)).build())
                 .alignment("l")
                 .build())
             .build();
@@ -370,7 +370,7 @@ public class TextBodyExtractorTest {
         TextBody original = TextBody.builder()
             .addParagraph(TextParagraph.builder()
                 .addRun(TextRun.builder("Formatted")
-                    .fontSize(2000)
+                    .fontSize(com.excudo.core.model.units.FontSize.points(20))
                     .bold(true)
                     .italic(true)
                     .fontFamily("Courier New")
@@ -438,14 +438,14 @@ public class TextBodyExtractorTest {
                 .characterBullet("\u2022", "Arial", null, null, null)
                 // run-level: cap + baseline + spc + kern
                 .addRun(TextRun.builder("Header")
-                    .fontSize(1800)
+                    .fontSize(com.excudo.core.model.units.FontSize.points(18))
                     .bold(true)
                     .capitalization("all")
                     .characterSpacing(200)
                     .kerningThreshold(1200)
                     .build())
                 .addRun(TextRun.builder("^2")
-                    .fontSize(1400)
+                    .fontSize(com.excudo.core.model.units.FontSize.points(14))
                     .baseline(30000)
                     .build())
                 .build())

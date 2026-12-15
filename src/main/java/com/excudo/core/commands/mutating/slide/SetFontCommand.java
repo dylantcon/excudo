@@ -27,7 +27,7 @@ public class SetFontCommand implements Command {
         .spid().description("Shape ID").llmName("targetSpid").required().build();
     static final Parameter<String> FAMILY = Parameter.ofString("family")
         .description("Font family name (e.g. Arial, Calibri)").required(false).build();
-    static final Parameter<Integer> SIZE = Parameter.of("size", com.excudo.core.commands.ShapeCommandFactory::parseFontSize)
+    static final Parameter<com.excudo.core.model.units.FontSize> SIZE = Parameter.of("size", com.excudo.core.model.units.FontSize::parsePoints)
         .type(Parameter.ParameterType.INTEGER)
         .description("Font size in points").required(false).build();
     static final Parameter<String> BOLD = Parameter.ofString("bold", com.excudo.core.commands.ShapeCommandFactory::normalizeBoolean)

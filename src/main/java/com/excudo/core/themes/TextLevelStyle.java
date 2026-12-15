@@ -38,6 +38,10 @@ public final class TextLevelStyle {
 
     public int getLevel() { return level; }
     public int getFontSize() { return fontSize; }
+
+    public com.excudo.core.model.units.FontSize getSize() {
+        return com.excudo.core.model.units.FontSize.hundredths(fontSize);
+    }
     public boolean isBold() { return bold; }
     public String getColorRef() { return colorRef; }
     public String getBulletChar() { return bulletChar; }
@@ -85,7 +89,14 @@ public final class TextLevelStyle {
             this.level = level;
         }
 
+        public Builder fontSize(com.excudo.core.model.units.FontSize size) { this.fontSize = size.hundredths(); return this; }
+
+        /** @deprecated a bare int doesn't say its unit; use {@link #fontSize(com.excudo.core.model.units.FontSize)}. */
+        @Deprecated
         public Builder fontSize(int hundredthsOfPoint) { this.fontSize = hundredthsOfPoint; return this; }
+
+        /** @deprecated use {@code fontSize(FontSize.points(n))}. */
+        @Deprecated
         public Builder fontSizePt(int points) { this.fontSize = points * 100; return this; }
         public Builder bold(boolean bold) { this.bold = bold; return this; }
         public Builder colorRef(String ref) { this.colorRef = ref; return this; }

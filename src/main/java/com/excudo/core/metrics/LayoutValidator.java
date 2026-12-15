@@ -27,7 +27,7 @@ public final class LayoutValidator {
         this.SLIDE_HEIGHT = slideHeight;
         this.collisionDetector = new SATCollisionDetector();
     }
-    private static final int MIN_READABLE_FONT_SIZE = 800; // 8pt in hundredths
+    private static final com.excudo.core.model.units.FontSize MIN_READABLE_FONT_SIZE = com.excudo.core.model.units.FontSize.points(8);
 
     private final SATCollisionDetector collisionDetector;
 
@@ -122,14 +122,14 @@ public final class LayoutValidator {
 
         for (TextParagraph para : body.getParagraphs()) {
             for (TextRun run : para.getRuns()) {
-                if (run.getFontSize() != null && run.getFontSize() < MIN_READABLE_FONT_SIZE) {
+                if (run.getSize() != null && run.getSize().compareTo(MIN_READABLE_FONT_SIZE) < 0) {
                     issues.add(new LayoutIssue(
                         LayoutIssue.Type.TEXT_TOO_SMALL,
                         new int[]{shape.getSpid()},
                         String.format("Text in '%s' (SPID %d) has font size %.1f pt, "
                             + "below minimum readable size of %.1f pt.",
                             shape.getName(), shape.getSpid(),
-                            run.getFontSize() / 100.0, MIN_READABLE_FONT_SIZE / 100.0),
+                            run.getSize().points(), MIN_READABLE_FONT_SIZE.points()),
                         "Increase font size to at least 8pt for readability."
                     ));
                     return; // One issue per shape is enough

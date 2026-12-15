@@ -79,6 +79,14 @@ public final class FontData {
      * @param fontSizeHundredths font size in hundredths of a point (e.g. 1800 = 18pt)
      * @return line height in EMUs
      */
+    public long calculateLineHeightEmu(com.excudo.core.model.units.FontSize size) {
+        return calculateLineHeightEmu(size.hundredths());
+    }
+
+    public long measureStringWidthEmu(String text, com.excudo.core.model.units.FontSize size) {
+        return measureStringWidthEmu(text, size.hundredths());
+    }
+
     public long calculateLineHeightEmu(int fontSizeHundredths) {
         double fontSizePt = fontSizeHundredths / 100.0;
         double lineHeightPt;

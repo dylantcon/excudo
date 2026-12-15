@@ -15,7 +15,7 @@ public class TextMeasurerTest {
             .bodyProperties(BodyProperties.builder()
                 .leftInset(0).topInset(0).rightInset(0).bottomInset(0).build())
             .addParagraph(TextParagraph.builder()
-                .addRun(TextRun.builder("Hello").fontSize(1800).build())
+                .addRun(TextRun.builder("Hello").fontSize(com.excudo.core.model.units.FontSize.points(18)).build())
                 .build())
             .build();
 
@@ -34,7 +34,7 @@ public class TextMeasurerTest {
             .bodyProperties(BodyProperties.builder()
                 .leftInset(0).topInset(0).rightInset(0).bottomInset(0).build())
             .addParagraph(TextParagraph.builder()
-                .addRun(TextRun.builder("This is a longer text that should wrap to multiple lines").fontSize(1800).build())
+                .addRun(TextRun.builder("This is a longer text that should wrap to multiple lines").fontSize(com.excudo.core.model.units.FontSize.points(18)).build())
                 .build())
             .build();
 
@@ -48,7 +48,7 @@ public class TextMeasurerTest {
     public void testDefaultBodyInsets() {
         TextBody body = TextBody.builder()
             .addParagraph(TextParagraph.builder()
-                .addRun(TextRun.builder("Test").fontSize(1800).build())
+                .addRun(TextRun.builder("Test").fontSize(com.excudo.core.model.units.FontSize.points(18)).build())
                 .build())
             .build();
 
@@ -59,7 +59,7 @@ public class TextMeasurerTest {
             .bodyProperties(BodyProperties.builder()
                 .leftInset(0).topInset(0).rightInset(0).bottomInset(0).build())
             .addParagraph(TextParagraph.builder()
-                .addRun(TextRun.builder("Test").fontSize(1800).build())
+                .addRun(TextRun.builder("Test").fontSize(com.excudo.core.model.units.FontSize.points(18)).build())
                 .build())
             .build();
 
@@ -76,7 +76,7 @@ public class TextMeasurerTest {
             .bodyProperties(BodyProperties.builder()
                 .leftInset(0).topInset(0).rightInset(0).bottomInset(0).build())
             .addParagraph(TextParagraph.builder()
-                .addRun(TextRun.builder("Line").fontSize(1800).build())
+                .addRun(TextRun.builder("Line").fontSize(com.excudo.core.model.units.FontSize.points(18)).build())
                 .lineSpacing(100000) // 100%
                 .build())
             .build();
@@ -85,7 +85,7 @@ public class TextMeasurerTest {
             .bodyProperties(BodyProperties.builder()
                 .leftInset(0).topInset(0).rightInset(0).bottomInset(0).build())
             .addParagraph(TextParagraph.builder()
-                .addRun(TextRun.builder("Line").fontSize(1800).build())
+                .addRun(TextRun.builder("Line").fontSize(com.excudo.core.model.units.FontSize.points(18)).build())
                 .lineSpacing(150000) // 150%
                 .build())
             .build();
@@ -117,13 +117,13 @@ public class TextMeasurerTest {
             .bodyProperties(BodyProperties.builder()
                 .leftInset(0).topInset(0).rightInset(0).bottomInset(0).build())
             .addParagraph(TextParagraph.builder()
-                .addRun(TextRun.builder("Line 1").fontSize(3600).build()) // 36pt
+                .addRun(TextRun.builder("Line 1").fontSize(com.excudo.core.model.units.FontSize.points(36)).build()) // 36pt
                 .build())
             .addParagraph(TextParagraph.builder()
-                .addRun(TextRun.builder("Line 2").fontSize(3600).build())
+                .addRun(TextRun.builder("Line 2").fontSize(com.excudo.core.model.units.FontSize.points(36)).build())
                 .build())
             .addParagraph(TextParagraph.builder()
-                .addRun(TextRun.builder("Line 3").fontSize(3600).build())
+                .addRun(TextRun.builder("Line 3").fontSize(com.excudo.core.model.units.FontSize.points(36)).build())
                 .build())
             .build();
 
@@ -143,7 +143,7 @@ public class TextMeasurerTest {
             .bodyProperties(BodyProperties.builder()
                 .leftInset(0).topInset(0).rightInset(0).bottomInset(0).build())
             .addParagraph(TextParagraph.builder()
-                .addRun(TextRun.builder("AAAA AAAA AAAA AAAA AAAA").fontSize(1800).build())
+                .addRun(TextRun.builder("AAAA AAAA AAAA AAAA AAAA").fontSize(com.excudo.core.model.units.FontSize.points(18)).build())
                 .build())
             .build();
 
@@ -152,7 +152,7 @@ public class TextMeasurerTest {
                 .leftInset(0).topInset(0).rightInset(0).bottomInset(0).build())
             .addParagraph(TextParagraph.builder()
                 .addRun(TextRun.builder("AAAA AAAA AAAA AAAA AAAA")
-                    .fontSize(1800)
+                    .fontSize(com.excudo.core.model.units.FontSize.points(18))
                     .characterSpacing(500)  // +5pt per char
                     .build())
                 .build())
@@ -177,7 +177,7 @@ public class TextMeasurerTest {
             .bodyProperties(BodyProperties.builder()
                 .leftInset(0).topInset(0).rightInset(0).bottomInset(0).build())
             .addParagraph(TextParagraph.builder()
-                .addRun(TextRun.builder("AAAA AAAA AAAA AAAA AAAA").fontSize(1800).build())
+                .addRun(TextRun.builder("AAAA AAAA AAAA AAAA AAAA").fontSize(com.excudo.core.model.units.FontSize.points(18)).build())
                 .build())
             .build();
 
@@ -185,7 +185,7 @@ public class TextMeasurerTest {
             .bodyProperties(BodyProperties.builder()
                 .leftInset(0).topInset(0).rightInset(0).bottomInset(0).build())
             .addParagraph(TextParagraph.builder()
-                .addRun(TextRun.builder("AAAA AAAA AAAA AAAA AAAA").fontSize(1800).build())
+                .addRun(TextRun.builder("AAAA AAAA AAAA AAAA AAAA").fontSize(com.excudo.core.model.units.FontSize.points(18)).build())
                 .marginRight(1000000)
                 .build())
             .build();
@@ -205,7 +205,7 @@ public class TextMeasurerTest {
             .bodyProperties(BodyProperties.builder()
                 .leftInset(0).topInset(0).rightInset(0).bottomInset(0).build())
             .addParagraph(TextParagraph.builder()
-                .addRun(TextRun.builder("AAAA AAAA AAAA AAAA AAAA").fontSize(1800).build())
+                .addRun(TextRun.builder("AAAA AAAA AAAA AAAA AAAA").fontSize(com.excudo.core.model.units.FontSize.points(18)).build())
                 .build())
             .build();
 
@@ -213,7 +213,7 @@ public class TextMeasurerTest {
             .bodyProperties(BodyProperties.builder()
                 .leftInset(0).topInset(0).rightInset(0).bottomInset(0).build())
             .addParagraph(TextParagraph.builder()
-                .addRun(TextRun.builder("AAAA AAAA AAAA AAAA AAAA").fontSize(1800).build())
+                .addRun(TextRun.builder("AAAA AAAA AAAA AAAA AAAA").fontSize(com.excudo.core.model.units.FontSize.points(18)).build())
                 .marginLeft(342900)
                 .build())
             .build();

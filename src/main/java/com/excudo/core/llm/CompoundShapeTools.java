@@ -1,5 +1,6 @@
 package com.excudo.core.llm;
 
+import com.excudo.core.model.units.FontSize;
 import com.excudo.core.llm.prism.ExcudoGrammarLocator;
 import com.excudo.core.model.*;
 import io.noties.prism4j.Prism4j;
@@ -41,7 +42,7 @@ public final class CompoundShapeTools {
     private static final String COLOR_NAMESPACE  = "7CB8BB"; // teal (same as class-name)
 
     private static final String FONT_MONO = "Consolas";
-    private static final int FONT_SIZE_CODE = 1200; // 12pt in hundredths
+    private static final FontSize FONT_SIZE_CODE = FontSize.points(12);
 
     private CompoundShapeTools() {}
 
@@ -100,7 +101,7 @@ public final class CompoundShapeTools {
 
     /** The gutter in a palette and size (hundredths of a point). */
     public static TextBody buildLineNumberBody(int lineCount, BodyProperties bodyProps,
-                                               String overrideColor, Palette palette, int fontSize) {
+                                               String overrideColor, Palette palette, FontSize fontSize) {
         String color = overrideColor != null && !overrideColor.isBlank()
             ? overrideColor : palette.muted();
         TextBody.Builder builder = TextBody.builder().bodyProperties(bodyProps);
@@ -123,7 +124,7 @@ public final class CompoundShapeTools {
 
     /** The code, syntax-coloured in a palette, at a size (hundredths of a point). */
     public static TextBody buildCodeBody(String[] lines, String language, BodyProperties bodyProps,
-                                         Palette palette, int fontSize) {
+                                         Palette palette, FontSize fontSize) {
         TextBody.Builder builder = TextBody.builder().bodyProperties(bodyProps);
         List<List<Token>> tokenizedLines = CodeTokenizer.tokenize(
             String.join("\n", lines), language);

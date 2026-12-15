@@ -596,17 +596,17 @@ public class OracleReproductionTest {
         TextBody subBody = TextBody.builder()
             .addParagraph(TextParagraph.builder()
                 .addRun(TextRun.builder("This line is Arial 10pt plain.")
-                    .fontFamily("Arial").fontSize(1000).build())
+                    .fontFamily("Arial").fontSize(com.excudo.core.model.units.FontSize.points(10)).build())
                 .build())
             .addParagraph(TextParagraph.builder()
                 .addRun(TextRun.builder("This line is Georgia 18pt Bold.")
-                    .fontFamily("Georgia").fontSize(1800).bold(true).build())
+                    .fontFamily("Georgia").fontSize(com.excudo.core.model.units.FontSize.points(18)).bold(true).build())
                 .build())
             .addParagraph(TextParagraph.builder()
                 .addRun(TextRun.builder("Minor Latin 32pt Italic ")
-                    .fontFamily("+mn-lt").fontSize(3200).italic(true).build())
+                    .fontFamily("+mn-lt").fontSize(com.excudo.core.model.units.FontSize.points(32)).italic(true).build())
                 .addRun(TextRun.builder("and 28pt Italic")
-                    .fontFamily("+mn-lt").fontSize(2800).italic(true).build())
+                    .fontFamily("+mn-lt").fontSize(com.excudo.core.model.units.FontSize.points(28)).italic(true).build())
                 .build())
             .addParagraph(TextParagraph.builder()
                 .addRun(TextRun.builder("Impact Bold Italic")
@@ -614,12 +614,12 @@ public class OracleReproductionTest {
                 .build())
             .addParagraph(TextParagraph.builder()
                 .addRun(TextRun.builder("Courier New 60pt Bold Italic Underline")
-                    .fontFamily("Courier New").fontSize(6000).bold(true).italic(true)
+                    .fontFamily("Courier New").fontSize(com.excudo.core.model.units.FontSize.points(60)).bold(true).italic(true)
                     .underline("sng").build())
                 .build())
             .addParagraph(TextParagraph.builder()
                 .addRun(TextRun.builder("Lucida Console 72pt Highlight")
-                    .fontFamily("Lucida Console").fontSize(7200)
+                    .fontFamily("Lucida Console").fontSize(com.excudo.core.model.units.FontSize.points(72))
                     .highlight(TextColor.hex("FFFF00")).build())
                 .build())
             .build();
@@ -742,7 +742,7 @@ public class OracleReproductionTest {
             int spid = addTextBoxShape(slide, box[0], box[1], box[2], box[3]);
             TextBody body = TextBody.builder()
                 .addParagraph(TextParagraph.builder()
-                    .addRun(TextRun.builder(text).fontSize(600).build())
+                    .addRun(TextRun.builder(text).fontSize(com.excudo.core.model.units.FontSize.points(6)).build())
                     .build())
                 .build();
             ExecutionResult<Void> r = orchestrator.setTextBody(slide, spid, body);
@@ -886,7 +886,7 @@ public class OracleReproductionTest {
         TextBody titleBody = TextBody.builder()
             .addParagraph(TextParagraph.builder()
                 .addRun(TextRun.builder("Text Wrap")
-                    .fontSize(2400).bold(true).build())
+                    .fontSize(com.excudo.core.model.units.FontSize.points(24)).bold(true).build())
                 .build())
             .build();
         orchestrator.setTextBody(slide, titleSpid, titleBody);
@@ -897,7 +897,7 @@ public class OracleReproductionTest {
         int body1Spid = addTextBoxShape(slide, 838200, 1524000, 10515600, 2286000);
         TextBody body1 = TextBody.builder()
             .addParagraph(TextParagraph.builder()
-                .addRun(TextRun.builder(LOREM_IPSUM).fontSize(1200).build())
+                .addRun(TextRun.builder(LOREM_IPSUM).fontSize(com.excudo.core.model.units.FontSize.points(12)).build())
                 .build())
             .build();
         orchestrator.setTextBody(slide, body1Spid, body1);
@@ -908,7 +908,7 @@ public class OracleReproductionTest {
         int body2Spid = addTextBoxShape(slide, 838200, 4114800, 10515600, 2286000);
         TextBody body2 = TextBody.builder()
             .addParagraph(TextParagraph.builder()
-                .addRun(TextRun.builder(LOREM_IPSUM).fontSize(1200).build())
+                .addRun(TextRun.builder(LOREM_IPSUM).fontSize(com.excudo.core.model.units.FontSize.points(12)).build())
                 .build())
             .build();
         orchestrator.setTextBody(slide, body2Spid, body2);
@@ -1589,7 +1589,7 @@ public class OracleReproductionTest {
         return TextBody.builder()
             .addParagraph(TextParagraph.builder()
                 .addRun(TextRun.builder(LOREM_IPSUM)
-                    .fontSize(1200)
+                    .fontSize(com.excudo.core.model.units.FontSize.points(12))
                     .build())
                 .build())
             .build();

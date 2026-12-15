@@ -263,7 +263,7 @@ public final class TextBody {
             // tx1 is the theme's text colour (the master's clrMap maps it to
             // dk1 or lt1). lt1 is the light colour itself: white text on a
             // light theme, invisible on its background
-            runBuilder.fontSize(1800).schemeColor("tx1");
+            runBuilder.fontSize(com.excudo.core.model.units.FontSize.points(18)).schemeColor("tx1");
         }
         if (bold) runBuilder.bold(true);
         if (italic) runBuilder.italic(true);

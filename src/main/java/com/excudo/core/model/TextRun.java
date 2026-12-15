@@ -71,6 +71,11 @@ public final class TextRun {
 
     public String getText() { return text; }
     public Integer getFontSize() { return fontSize; }
+
+    /** The run's size, or null when it inherits one. */
+    public com.excudo.core.model.units.FontSize getSize() {
+        return fontSize == null ? null : com.excudo.core.model.units.FontSize.hundredths(fontSize);
+    }
     public Boolean getBold() { return bold; }
     public Boolean getItalic() { return italic; }
     public String getUnderline() { return underline; }
@@ -184,6 +189,13 @@ public final class TextRun {
             this.text = text;
         }
 
+        public Builder fontSize(com.excudo.core.model.units.FontSize size) {
+            this.fontSize = size == null ? null : size.hundredths();
+            return this;
+        }
+
+        /** @deprecated a bare int doesn't say its unit; use {@link #fontSize(com.excudo.core.model.units.FontSize)}. */
+        @Deprecated
         public Builder fontSize(int hundredthsOfPoint) { this.fontSize = hundredthsOfPoint; return this; }
         public Builder bold(boolean bold) { this.bold = bold; return this; }
         public Builder italic(boolean italic) { this.italic = italic; return this; }

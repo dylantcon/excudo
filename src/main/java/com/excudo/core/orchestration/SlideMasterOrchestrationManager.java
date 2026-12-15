@@ -557,7 +557,7 @@ public class SlideMasterOrchestrationManager {
                     if (sb.length() > 0) sb.append(", ");
                     TextLevelStyle lvl = levels[i];
                     sb.append("L").append(i + 1).append("=")
-                      .append(lvl.getFontSize() / 100).append("pt");
+                      .append(lvl.getSize());
                     if (lvl.isBold()) sb.append("/bold");
                     sb.append("/").append(lvl.getColorRef());
                 }
@@ -714,7 +714,7 @@ public class SlideMasterOrchestrationManager {
             Element defRPr = findFirstElement(lvlPPr, ANS, "defRPr");
             if (defRPr != null) {
                 String sz = defRPr.getAttribute("sz");
-                if (!sz.isEmpty()) b.fontSize(Integer.parseInt(sz));
+                if (!sz.isEmpty()) b.fontSize(com.excudo.core.model.units.FontSize.ooxml(sz));
                 String boldAttr = defRPr.getAttribute("b");
                 b.bold("1".equals(boldAttr));
 

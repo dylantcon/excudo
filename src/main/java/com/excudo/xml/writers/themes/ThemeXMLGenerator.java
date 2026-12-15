@@ -335,7 +335,7 @@ public final class ThemeXMLGenerator {
 
             // Default run properties
             Element defRPr = doc.createElementNS(A, "a:defRPr");
-            defRPr.setAttribute("sz", String.valueOf(level.getFontSize()));
+            defRPr.setAttribute("sz", level.getSize().toOoxml());
             defRPr.setAttribute("kern", "1200");
             if (level.isBold()) {
                 defRPr.setAttribute("b", "1");
@@ -592,7 +592,8 @@ public final class ThemeXMLGenerator {
     }
 
     private TextLevelStyle getDefaultLevel(int level) {
-        int fontSize = Math.max(1200, 1800 - (level * 100));
+        // 18pt at the top level, a point less per level, down to 12pt
+        com.excudo.core.model.units.FontSize fontSize = com.excudo.core.model.units.FontSize.points(Math.max(12, 18 - level));
         return TextLevelStyle.builder(level)
                 .fontSize(fontSize)
                 .colorRef("tx1")

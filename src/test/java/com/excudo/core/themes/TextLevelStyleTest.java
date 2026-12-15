@@ -29,7 +29,7 @@ public class TextLevelStyleTest {
     @Test
     public void builderSetsAllFields() {
         TextLevelStyle style = TextLevelStyle.builder(3)
-            .fontSizePt(24)
+            .fontSize(com.excudo.core.model.units.FontSize.points(24))
             .bold(true)
             .colorRef("accent1")
             .bullet("\u2022", "Arial")
@@ -82,13 +82,13 @@ public class TextLevelStyleTest {
 
     @Test
     public void fontSizePtConvertsToHundredths() {
-        TextLevelStyle style = TextLevelStyle.builder(0).fontSizePt(44).build();
+        TextLevelStyle style = TextLevelStyle.builder(0).fontSize(com.excudo.core.model.units.FontSize.points(44)).build();
         assertEquals(4400, style.getFontSize());
     }
 
     @Test
     public void fontSizeDirectSetsHundredths() {
-        TextLevelStyle style = TextLevelStyle.builder(0).fontSize(3200).build();
+        TextLevelStyle style = TextLevelStyle.builder(0).fontSize(com.excudo.core.model.units.FontSize.points(32)).build();
         assertEquals(3200, style.getFontSize());
     }
 

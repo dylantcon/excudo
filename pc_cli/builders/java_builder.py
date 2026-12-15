@@ -193,7 +193,7 @@ class PCBuilder:
             # before the other: they must share one javac invocation. Splitting
             # them again will pass incremental local builds (stale classes in
             # build/ mask the ordering) but break every clean/CI build.
-            ("core model + geometry", "src/main/java/com/excudo/core/model/*.java src/main/java/com/excudo/core/model/math/*.java src/main/java/com/excudo/core/geometry/*.java"),
+            ("core model + geometry", "src/main/java/com/excudo/core/model/*.java src/main/java/com/excudo/core/model/math/*.java src/main/java/com/excudo/core/model/units/*.java src/main/java/com/excudo/core/geometry/*.java"),
             ("utils", "src/main/java/com/excudo/utils/*.java"),
             ("XML builders", "src/main/java/com/excudo/xml/builders/*.java"),
             ("XML shapes", "src/main/java/com/excudo/xml/shapes/*.java"),

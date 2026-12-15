@@ -105,20 +105,6 @@ public final class ShapeCommandFactory {
             + "or a theme colour: accent1-accent6, dk1, lt1, dk2, lt2, tx1, bg1, tx2, bg2, hlink, folHlink.");
     }
 
-    /** A font size in points, 1 to 4000 (what OOXML can hold). */
-    public static Integer parseFontSize(String raw) {
-        int size;
-        try {
-            size = (int) Math.round(Double.parseDouble(raw.trim()));
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Font size must be a number of points, not '" + raw + "'");
-        }
-        if (size < 1 || size > 4000) {
-            throw new IllegalArgumentException("Font size must be 1 to 4000 points, not " + raw);
-        }
-        return size;
-    }
-
     /** true/false (or 1/0, yes/no); anything else is an error rather than false. */
     public static String normalizeBoolean(String raw) {
         if (raw == null || raw.isBlank()) return null;

@@ -203,7 +203,7 @@ public class TextBodyXMLWriterTest {
                 .addParagraph(TextParagraph.builder()
                         .addRun(TextRun.builder("Bold")
                                 .bold(true)
-                                .fontSize(2400)
+                                .fontSize(com.excudo.core.model.units.FontSize.points(24))
                                 .hexColor("FF0000")
                                 .fontFamily("Arial")
                                 .build())

@@ -112,7 +112,7 @@ public class ThemeDefinitionTest {
     @Test
     public void textLevelStyleBuilder() {
         TextLevelStyle style = TextLevelStyle.builder(0)
-                .fontSizePt(44)
+                .fontSize(com.excudo.core.model.units.FontSize.points(44))
                 .bold(true)
                 .colorRef("tx1")
                 .bullet("*", "Wingdings")

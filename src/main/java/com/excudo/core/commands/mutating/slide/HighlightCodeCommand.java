@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.model.units.FontSize;
 import com.excudo.core.commands.AnimationParameterRequirement;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
@@ -166,7 +167,7 @@ public class HighlightCodeCommand implements Command, CreatesShapes, ReportsNote
         }
         Element codeXml = code.getXmlElement();
         int lineCount = codeXml.getElementsByTagNameNS("*", "p").getLength();
-        int fontSize = firstFontSize(codeXml);
+        FontSize fontSize = firstFontSize(codeXml);
         long pitch = CreateCodeBoxCommand.linePitchEmu(fontSize);
         long inset = topInset(codeXml);
 
@@ -272,13 +273,13 @@ public class HighlightCodeCommand implements Command, CreatesShapes, ReportsNote
         return lines;
     }
 
-    private static int firstFontSize(Element panel) {
+    private static FontSize firstFontSize(Element panel) {
         NodeList rprs = panel.getElementsByTagNameNS("*", "rPr");
         for (int i = 0; i < rprs.getLength(); i++) {
-            String sz = ((Element) rprs.item(i)).getAttribute("sz");
-            if (!sz.isEmpty()) return Integer.parseInt(sz);
+            FontSize sz = FontSize.ooxml(((Element) rprs.item(i)).getAttribute("sz"));
+            if (sz != null) return sz;
         }
-        return 1200;
+        return FontSize.points(12);
     }
 
     private static long topInset(Element panel) {

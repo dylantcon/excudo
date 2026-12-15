@@ -449,7 +449,7 @@ public class CreateMermaidDiagramCommand implements Command {
             String[] lines = text.split("\\\\n|\n");
             for (String line : lines) {
                 TextParagraph.Builder paraBuilder = TextParagraph.builder().alignment("ctr");
-                parseMarkdownRuns(line, textScheme, fontPt * 100, paraBuilder);
+                parseMarkdownRuns(line, textScheme, com.excudo.core.model.units.FontSize.points(fontPt), paraBuilder);
                 bodyBuilder.addParagraph(paraBuilder.build());
             }
             orchestrator.setTextBody(slideNumber, spid, bodyBuilder.build());
@@ -460,7 +460,7 @@ public class CreateMermaidDiagramCommand implements Command {
 
     /** Parse inline markdown ({@code ***both***}, {@code **bold**},
      *  {@code *italic*}) into TextRun objects. */
-    static void parseMarkdownRuns(String text, String textScheme, int size, TextParagraph.Builder paraBuilder) {
+    static void parseMarkdownRuns(String text, String textScheme, com.excudo.core.model.units.FontSize size, TextParagraph.Builder paraBuilder) {
         java.util.regex.Matcher m = java.util.regex.Pattern
             .compile("\\*\\*\\*(.+?)\\*\\*\\*|\\*\\*(.+?)\\*\\*|\\*(.+?)\\*")
             .matcher(text);

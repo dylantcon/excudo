@@ -242,7 +242,7 @@ public class SpecToCommandMapperTest {
 
         // Rewrite the run with bold + larger font.
         var newRun = com.excudo.core.model.TextRun.builder("hello")
-            .bold(true).fontSize(28).build();
+            .bold(true).fontSize(com.excudo.core.model.units.FontSize.points(28)).build();
         Command cmd = mapper.toCommand(new CommandSpec.SetRunFormatSpec(1, spid, 0, 0, newRun));
         cmd.execute();
         // Verify the run carries the new formatting via re-extraction.
@@ -252,7 +252,7 @@ public class SpecToCommandMapperTest {
         var extracted = com.excudo.core.metrics.TextBodyExtractor.extract(txBody);
         var run = extracted.getParagraphs().get(0).getRuns().get(0);
         assertEquals(Boolean.TRUE, run.getBold());
-        assertEquals(Integer.valueOf(28), run.getFontSize());
+        assertEquals(com.excudo.core.model.units.FontSize.points(28), run.getSize());
     }
 
     @Test

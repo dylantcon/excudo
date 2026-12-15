@@ -92,11 +92,7 @@ public final class TextBodyJsonParser {
             // Points, as set-text documents it; OOXML (and TextRun) count
             // hundredths, so 16 was written as sz="16", a 0.16pt run the schema
             // rejects (its minimum is 100)
-            double pt = ((Number) map.get("sz")).doubleValue();
-            if (pt < 1 || pt > 4000) {
-                throw new IllegalArgumentException("sz is a size in points, 1 to 4000, not " + map.get("sz"));
-            }
-            builder.fontSize((int) Math.round(pt * 100));
+            builder.fontSize(com.excudo.core.model.units.FontSize.parsePoints(String.valueOf(map.get("sz"))));
         }
         if (map.containsKey("color")) builder.hexColor(String.valueOf(map.get("color")));
         if (map.containsKey("schemeColor")) builder.schemeColor(String.valueOf(map.get("schemeColor")));

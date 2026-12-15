@@ -140,7 +140,7 @@ public class TextBodyTest {
     public void testBuilderManual() {
         TextBody body = TextBody.builder()
                 .addParagraph(TextParagraph.builder()
-                        .addRun(TextRun.builder("Bold text").bold(true).fontSize(2400).build())
+                        .addRun(TextRun.builder("Bold text").bold(true).fontSize(com.excudo.core.model.units.FontSize.points(24)).build())
                         .alignment("ctr")
                         .build())
                 .bodyProperties(BodyProperties.builder()
@@ -158,7 +158,7 @@ public class TextBodyTest {
     @Test
     public void testTextRunBuilder() {
         TextRun run = TextRun.builder("test")
-                .fontSize(2400)
+                .fontSize(com.excudo.core.model.units.FontSize.points(24))
                 .bold(true)
                 .italic(true)
                 .underline("sng")

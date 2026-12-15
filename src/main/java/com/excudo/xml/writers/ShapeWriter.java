@@ -1123,8 +1123,11 @@ public class ShapeWriter {
 
   private void applyFontPropsToRunPr(Element rPr, Map<String, Object> fontProps) {
     if (fontProps.containsKey("size")) {
-      int sizeInPts = ((Number) fontProps.get("size")).intValue();
-      rPr.setAttribute("sz", String.valueOf(sizeInPts * 100));
+      // A FontSize; a bare number is points, as the map has always held
+      Object size = fontProps.get("size");
+      com.excudo.core.model.units.FontSize fs = size instanceof com.excudo.core.model.units.FontSize f ? f
+          : com.excudo.core.model.units.FontSize.points(((Number) size).doubleValue());
+      rPr.setAttribute("sz", fs.toOoxml());
     }
     if (fontProps.containsKey("bold")) {
       rPr.setAttribute("b", Boolean.TRUE.equals(fontProps.get("bold")) ? "1" : "0");

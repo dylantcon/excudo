@@ -62,7 +62,7 @@ public class CommandSpecJsonTest {
             TextParagraph.builder()
                 .alignment("ctr")
                 .addRun(TextRun.builder("hello")
-                    .bold(true).fontSize(2400)
+                    .bold(true).fontSize(com.excudo.core.model.units.FontSize.points(24))
                     .color(TextColor.hex("FF0000")).build())
                 .addRun(TextRun.builder(" world").build())
                 .build())

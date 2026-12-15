@@ -20,7 +20,7 @@ public class LayoutValidatorTest {
     public void testValidSlideReturnsNoIssues() {
         SlideShape shape = createTextShape(1, "Title",
             838200, 365125, 7772400, 1470025,
-            "Short title", 2400);
+            "Short title", com.excudo.core.model.units.FontSize.points(24));
 
         List<LayoutIssue> issues = validator.validate(List.of(shape));
         assertEquals("Valid slide should have no issues", 0, issues.size());
@@ -75,7 +75,7 @@ public class LayoutValidatorTest {
     public void testDetectsTextTooSmall() {
         SlideShape shape = createTextShape(1, "Tiny",
             0, 0, 5000000, 5000000,
-            "Tiny text", 600); // 6pt
+            "Tiny text", com.excudo.core.model.units.FontSize.points(6));
 
         List<LayoutIssue> issues = validator.validate(List.of(shape));
         assertTrue("Should detect text too small",
@@ -88,7 +88,7 @@ public class LayoutValidatorTest {
         SlideShape shape = createTextShape(1, "Overflow",
             0, 0, 2000000, 200000, // very short height
             "This is a very long text that will definitely overflow this tiny shape because it has too much content for the available height",
-            2400); // 24pt
+            com.excudo.core.model.units.FontSize.points(24));
 
         List<LayoutIssue> issues = validator.validate(List.of(shape));
         assertTrue("Should detect text overflow",
@@ -105,7 +105,7 @@ public class LayoutValidatorTest {
 
     private SlideShape createTextShape(int spid, String name,
                                         long x, long y, long w, long h,
-                                        String text, int fontSize) {
+                                        String text, com.excudo.core.model.units.FontSize fontSize) {
         try {
             Document doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().newDocument();
             Element sp = doc.createElementNS(

@@ -122,7 +122,7 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
     static final Parameter<String> FONT_FAMILY = Parameter.ofString("font-family")
         .description("Font family for the shape's text (e.g. Arial, Calibri)")
         .llmName("fontFamily").required(false).build();
-    static final Parameter<Integer> FONT_SIZE = Parameter.of("font-size", ShapeCommandFactory::parseFontSize)
+    static final Parameter<com.excudo.core.model.units.FontSize> FONT_SIZE = Parameter.of("font-size", com.excudo.core.model.units.FontSize::parsePoints)
         .type(Parameter.ParameterType.INTEGER)
         .description("Font size in points for the shape's text")
         .llmName("fontSize").required(false).build();

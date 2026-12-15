@@ -337,7 +337,7 @@ public final class SpecFormDialog {
             Boolean bold = readTriState(boldBox); if (bold != null) b.bold(bold);
             Boolean italic = readTriState(italicBox); if (italic != null) b.italic(italic);
             String und = blankToNull(underlineField.getText()); if (und != null) b.underline(und);
-            Integer fs = ptToHundredths(sizeField.getText()); if (fs != null) b.fontSize(fs);
+            Integer fs = ptToHundredths(sizeField.getText()); if (fs != null) b.fontSize(com.excudo.core.model.units.FontSize.hundredths(fs));
             String fam = blankToNull(fontField.getText()); if (fam != null) b.fontFamily(fam);
             TextColor col = fieldToColor(colorField.getText()); if (col != null) b.color(col);
             carryUnexposedRunFields(b, r);

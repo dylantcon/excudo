@@ -406,7 +406,8 @@ public final class CommandSpecJson {
         public TextRun deserialize(JsonElement el, Type t, JsonDeserializationContext ctx) {
             JsonObject o = el.getAsJsonObject();
             TextRun.Builder b = TextRun.builder(o.get("text").getAsString());
-            if (o.has("fontSize"))   b.fontSize(o.get("fontSize").getAsInt());
+            // Scripts carry the OOXML unit, hundredths of a point
+            if (o.has("fontSize"))   b.fontSize(com.excudo.core.model.units.FontSize.hundredths(o.get("fontSize").getAsInt()));
             if (o.has("bold"))       b.bold(o.get("bold").getAsBoolean());
             if (o.has("italic"))     b.italic(o.get("italic").getAsBoolean());
             if (o.has("underline"))  b.underline(o.get("underline").getAsString());

@@ -120,7 +120,7 @@ public final class ThemeJsonSerializer {
                 Map<String, Object> lvl = (Map<String, Object>) levels.get(i);
                 styles[i] = parseTextLevel(lvl, i);
             } else {
-                styles[i] = TextLevelStyle.builder(i).fontSizePt(18).colorRef("tx1").noBullet().build();
+                styles[i] = TextLevelStyle.builder(i).fontSize(com.excudo.core.model.units.FontSize.points(18)).colorRef("tx1").noBullet().build();
             }
         }
         return styles;
@@ -130,8 +130,8 @@ public final class ThemeJsonSerializer {
         int level = getIntOr(obj, "level", defaultLevel);
         TextLevelStyle.Builder b = TextLevelStyle.builder(level);
 
-        if (obj.containsKey("fontSizePt")) b.fontSizePt(getIntOr(obj, "fontSizePt", 18));
-        if (obj.containsKey("fontSize")) b.fontSize(getIntOr(obj, "fontSize", 1800));
+        if (obj.containsKey("fontSizePt")) b.fontSize(com.excudo.core.model.units.FontSize.points(getIntOr(obj, "fontSizePt", 18)));
+        if (obj.containsKey("fontSize")) b.fontSize(com.excudo.core.model.units.FontSize.hundredths(getIntOr(obj, "fontSize", 1800)));
         if (obj.containsKey("bold")) b.bold(getBoolOr(obj, "bold", false));
         if (obj.containsKey("colorRef")) b.colorRef(getStringOr(obj, "colorRef", "tx1"));
         if (obj.containsKey("hexColor")) b.hexColor(getStringOr(obj, "hexColor", "000000"));
@@ -167,7 +167,7 @@ public final class ThemeJsonSerializer {
     private static TextLevelStyle[] defaultStyles() {
         TextLevelStyle[] styles = new TextLevelStyle[9];
         for (int i = 0; i < 9; i++) {
-            styles[i] = TextLevelStyle.builder(i).fontSizePt(18).colorRef("tx1").noBullet().build();
+            styles[i] = TextLevelStyle.builder(i).fontSize(com.excudo.core.model.units.FontSize.points(18)).colorRef("tx1").noBullet().build();
         }
         return styles;
     }

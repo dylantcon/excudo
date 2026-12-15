@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.model.units.FontSize;
 import com.excudo.core.commands.meta.UndoCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandExecutionException;
@@ -52,7 +53,7 @@ import java.util.List;
 public class CreateCodeBoxCommand implements Command {
 
     private static final String FONT_MONO       = "Consolas";
-    private static final int    FONT_SIZE_CODE  = 1200;          // 12pt in hundredths
+    private static final FontSize FONT_SIZE_CODE = FontSize.points(12);
     private static final int    INSET_EMU       = 45720;         // ~0.05" padding
     private static final long   FALLBACK_CHAR_W = 76200L;        // ~0.6" / char at 12pt
 
@@ -130,8 +131,8 @@ public class CreateCodeBoxCommand implements Command {
     public static final long PANEL_INSET_EMU = INSET_EMU;
 
     /** Where PowerPoint puts each code line: single-spaced lines pitch at 1.2 times the size. */
-    public static long linePitchEmu(int fontSizeHundredths) {
-        return Math.round(fontSizeHundredths / 100.0 * 1.2 * 12700);
+    public static long linePitchEmu(FontSize size) {
+        return Math.round(size.points() * 1.2 * 12700);
     }
 
     private final int slideNumber;
@@ -225,13 +226,13 @@ public class CreateCodeBoxCommand implements Command {
             this.lineCount = lines.length;
 
             CompoundShapeTools.Palette palette = CompoundShapeTools.Palette.named(options.style());
-            int fontSize = options.fontSizePt() != null ? options.fontSizePt() * 100 : FONT_SIZE_CODE;
+            FontSize fontSize = options.fontSizePt() != null ? FontSize.points(options.fontSizePt()) : FONT_SIZE_CODE;
             boolean framed = options.framed();
             FontData monoFont = resolveMonoFont();
 
             // Line-number gutter: width sized to the longest line label.
             String widestLineNum = String.valueOf(lines.length);
-            long charW = FALLBACK_CHAR_W * fontSize / FONT_SIZE_CODE;
+            long charW = FALLBACK_CHAR_W * fontSize.hundredths() / FONT_SIZE_CODE.hundredths();
             long lineNumTextWidth = monoFont != null
                 ? monoFont.measureStringWidthEmu(widestLineNum, fontSize)
                 : widestLineNum.length() * charW;
@@ -360,7 +361,7 @@ public class CreateCodeBoxCommand implements Command {
      * The rounded frame, three dots and the file path along the top strip.
      * Returns their SPIDs, back to front.
      */
-    private List<Integer> addFrame(long width, long height, CompoundShapeTools.Palette palette, int fontSize) {
+    private List<Integer> addFrame(long width, long height, CompoundShapeTools.Palette palette, FontSize fontSize) {
         List<Integer> spids = new ArrayList<>();
         ShapeStyle frameStyle = ShapeStyle.of(ShapeFill.solid(palette.background()),
             palette.border() != null
@@ -391,7 +392,7 @@ public class CreateCodeBoxCommand implements Command {
             setTextBodyOrFail(title, TextBody.builder().bodyProperties(strip)
                 .addParagraph(com.excudo.core.model.TextParagraph.builder().alignment("l")
                     .addRun(com.excudo.core.model.TextRun.builder(options.title())
-                        .fontSize(Math.round(fontSize * 0.7f)).fontFamily(FONT_MONO).hexColor(palette.muted()).build())
+                        .fontSize(fontSize.scaled(0.7)).fontFamily(FONT_MONO).hexColor(palette.muted()).build())
                     .build())
                 .build(), "title");
             spids.add(title);

@@ -396,7 +396,7 @@ public final class TextBodyExtractor {
             if (!lang.isEmpty()) builder.language(lang);
 
             String sz = rPr.getAttribute("sz");
-            if (!sz.isEmpty()) builder.fontSize(Integer.parseInt(sz));
+            if (!sz.isEmpty()) builder.fontSize(com.excudo.core.model.units.FontSize.ooxml(sz));
 
             String b = rPr.getAttribute("b");
             if ("1".equals(b)) builder.bold(true);
