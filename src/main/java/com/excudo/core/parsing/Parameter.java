@@ -263,7 +263,8 @@ public class Parameter<T> {
     public static Builder<List<Integer>> ofSpidList(String name) {
         return new Builder<>(name, raw -> {
             List<Integer> ids = new ArrayList<>();
-            for (String part : raw.split(",")) {
+            // "3,4" or a JSON array, [3, 4]
+            for (String part : raw.replaceAll("[\\[\\]\\s]", "").split(",")) {
                 String t = part.trim();
                 if (!t.isEmpty()) ids.add(Integer.parseInt(t));
             }

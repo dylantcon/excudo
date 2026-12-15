@@ -162,16 +162,16 @@ public class LLMToolDefinitions {
 
         tools.add(new ToolDefinition(
             "create_code_box",
-            "Syntax-highlighted code box with line numbers and dark background. Width and height auto-size from content (longest line + line count) by default; pass explicit width/height EMU to fill a layout column or reserve space for future content. Pass lineNumberColor to recolor the gutter to match a theme accent. "
+            "Syntax-highlighted code box with line numbers and dark background. Width and height auto-size from content (longest line + line count) by default; pass width/height to fill a layout column or reserve space for future content. Pass lineNumberColor to recolor the gutter to match a theme accent. "
             + "To walk through the code click by click, use highlight-code (execute_commands) on the box's group SPID.",
             "{\"type\":\"object\",\"properties\":"
             + "{\"slideNumber\":{\"type\":\"integer\"},"
             + "\"code\":{\"type\":\"string\"},"
             + "\"language\":{\"type\":\"string\"},"
-            + "\"x\":{\"type\":\"integer\",\"description\":\"X position in EMU; default 838200\"},"
-            + "\"y\":{\"type\":\"integer\",\"description\":\"Y position in EMU; default 1825625\"},"
-            + "\"width\":{\"type\":\"integer\",\"description\":\"Optional total width in EMU. Default: auto-sized from longest code line + line-number gutter. Pass explicitly to fill a layout column when content is short.\"},"
-            + "\"height\":{\"type\":\"integer\",\"description\":\"Optional height in EMU. Default: auto-sized from line count.\"},"
+            + "\"x\":{\"type\":[\"integer\",\"string\"],\"description\":\"X position: EMU, or with a unit (1in, 72pt, 96px); default 838200\"},"
+            + "\"y\":{\"type\":[\"integer\",\"string\"],\"description\":\"Y position: EMU, or with a unit; default 1825625\"},"
+            + "\"width\":{\"type\":[\"integer\",\"string\"],\"description\":\"Optional total width: EMU, or with a unit. Default: auto-sized from longest code line + line-number gutter. Pass explicitly to fill a layout column when content is short.\"},"
+            + "\"height\":{\"type\":[\"integer\",\"string\"],\"description\":\"Optional height: EMU, or with a unit. Default: auto-sized from line count.\"},"
             + "\"lineNumberColor\":{\"type\":\"string\",\"description\":\"Optional hex color (no leading #) for the line-number gutter. Default: the style's muted gray.\"},"
             + "\"style\":{\"type\":\"string\",\"enum\":[\"zenburn\",\"github-dark\"],\"description\":\"Colours. zenburn (default) on a grey panel; github-dark in a rounded, bordered frame.\"},"
             + "\"fontSize\":{\"type\":\"integer\",\"description\":\"Code size in points, default 12. The box grows to fit.\"},"
@@ -182,7 +182,7 @@ public class LLMToolDefinitions {
         tools.add(new ToolDefinition(
             "create_diagram",
             "Native OOXML diagram from mermaid syntax. Flowcharts (graph TD) and sequence diagrams.",
-            "{\"type\":\"object\",\"properties\":{\"slideNumber\":{\"type\":\"integer\"},\"mermaid\":{\"type\":\"string\",\"description\":\"Mermaid syntax\"},\"x\":{\"type\":\"integer\"},\"y\":{\"type\":\"integer\"},\"width\":{\"type\":\"integer\"},\"height\":{\"type\":\"integer\"}},\"required\":[\"slideNumber\",\"mermaid\"]}"
+            "{\"type\":\"object\",\"properties\":{\"slideNumber\":{\"type\":\"integer\"},\"mermaid\":{\"type\":\"string\",\"description\":\"Mermaid syntax\"},\"x\":{\"type\":[\"integer\",\"string\"],\"description\":\"EMU, or with a unit (1in, 72pt)\"},\"y\":{\"type\":[\"integer\",\"string\"],\"description\":\"EMU, or with a unit\"},\"width\":{\"type\":[\"integer\",\"string\"],\"description\":\"EMU, or with a unit\"},\"height\":{\"type\":[\"integer\",\"string\"],\"description\":\"EMU, or with a unit\"}},\"required\":[\"slideNumber\",\"mermaid\"]}"
         ));
 
         tools.add(new ToolDefinition(

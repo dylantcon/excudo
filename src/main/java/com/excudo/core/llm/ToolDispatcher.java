@@ -885,10 +885,10 @@ public class ToolDispatcher {
             if (mermaid == null || mermaid.isBlank()) {
                 return "Error: 'mermaid' field is required and must contain valid mermaid syntax";
             }
-            Long xOrNull = input.has("x") ? JsonHelper.getLong(input, "x", 0L) : null;
-            Long yOrNull = input.has("y") ? JsonHelper.getLong(input, "y", 0L) : null;
-            Long wOrNull = input.has("width")  ? JsonHelper.getLong(input, "width",  0L) : null;
-            Long hOrNull = input.has("height") ? JsonHelper.getLong(input, "height", 0L) : null;
+            Long xOrNull = emu(input, "x");
+            Long yOrNull = emu(input, "y");
+            Long wOrNull = emu(input, "width");
+            Long hOrNull = emu(input, "height");
 
             com.excudo.core.commands.mutating.slide.CreateMermaidDiagramCommand cmd =
                 new com.excudo.core.commands.mutating.slide.CreateMermaidDiagramCommand(
@@ -916,10 +916,10 @@ public class ToolDispatcher {
             if (code == null || code.isEmpty()) {
                 return "Error: 'code' is required";
             }
-            long x = JsonHelper.getLong(input, "x", 838200L);
-            long y = JsonHelper.getLong(input, "y", 1825625L);
-            Long widthOrNull = input.has("width") ? JsonHelper.getLong(input, "width", 0L) : null;
-            Long heightOrNull = input.has("height") ? JsonHelper.getLong(input, "height", 0L) : null;
+            long x = input.has("x") ? emu(input, "x") : 838200L;
+            long y = input.has("y") ? emu(input, "y") : 1825625L;
+            Long widthOrNull = emu(input, "width");
+            Long heightOrNull = emu(input, "height");
             String lineNumberColor = JsonHelper.getString(input, "lineNumberColor");
             Integer fontSize = input.has("fontSize") ? JsonHelper.getInt(input, "fontSize", 12) : null;
 
@@ -1160,6 +1160,16 @@ public class ToolDispatcher {
             sb.append(" | repeat ").append(binding.getRepeatCount());
         }
         if (binding.isAutoReverse()) sb.append(" | autoReverse");
+    }
+
+    /**
+     * A position or size as the commands take it: EMU, or with a unit
+     * ("1in", "72pt", "96px"); a bare number under 10000 is points. Null if
+     * absent.
+     */
+    private static Long emu(com.google.gson.JsonObject input, String key) {
+        if (!input.has(key) || input.get(key).isJsonNull()) return null;
+        return com.excudo.core.geometry.UnitParser.parseToEmu(input.get(key).getAsString());
     }
 
     private String handleGetSlideAnimations(String toolInput) {
