@@ -828,8 +828,9 @@ public class ShapeWriter {
       }
 
       Element xfrm = document.createElementNS(XMLConstants.DRAWING_NS, "a:xfrm");
-      if (flipH) xfrm.setAttribute("flipH", "1");
-      if (flipV) xfrm.setAttribute("flipV", "1");
+      if (geometry.getRotation() != 0) xfrm.setAttribute("rot", String.valueOf(geometry.getRotation()));
+      if (flipH || geometry.isFlipH()) xfrm.setAttribute("flipH", "1");
+      if (flipV || geometry.isFlipV()) xfrm.setAttribute("flipV", "1");
       Element off = document.createElementNS(XMLConstants.DRAWING_NS, "a:off");
       off.setAttribute("x", String.valueOf(geometry.getX()));
       off.setAttribute("y", String.valueOf(geometry.getY()));

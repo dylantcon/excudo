@@ -89,11 +89,9 @@ public final class SpecRewriter {
         Integer mappedStart = s.startSpid() != null ? spidMap.get(s.startSpid()) : null;
         Integer mappedEnd   = s.endSpid()   != null ? spidMap.get(s.endSpid())   : null;
         if (mappedStart == null && mappedEnd == null) return s;
-        return new CommandSpec.AddConnectorSpec(s.slideNumber(), s.connectorType(),
-            s.geometry(), s.headEnd(), s.tailEnd(), s.lineColor(),
-            mappedStart != null ? mappedStart : s.startSpid(), s.startIdx(),
-            mappedEnd   != null ? mappedEnd   : s.endSpid(),   s.endIdx(),
-            s.customPath(), s.name(), s.sourceSpidHint());
+        return s.with(s.slideNumber(),
+            mappedStart != null ? mappedStart : s.startSpid(),
+            mappedEnd   != null ? mappedEnd   : s.endSpid());
     }
 
     /** If {@code oldSpid} is in the map, apply the factory to produce a

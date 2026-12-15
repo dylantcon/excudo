@@ -346,7 +346,8 @@ public final class ScriptSynthesizer {
                 slideNumber, c.connectorType(), s.geometry(),
                 c.headEnd(), c.tailEnd(), lineColor,
                 c.startSpid(), c.startIdx(), c.endSpid(), c.endIdx(),
-                c.customPath(), s.name(), s.spid());
+                c.customPath(), s.name(), s.spid(),
+                s.style() != null ? s.style().getLine() : null);
             builder.add(spec);
             addShapeBySpid.put(s.spid(), spec);
 

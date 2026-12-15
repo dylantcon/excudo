@@ -21,73 +21,148 @@ import com.excudo.core.results.ExecutionResult;
  * <p>Self-registers via {@link com.excudo.core.commands.CommandClassRegistry}:
  * the canonical name {@code add-connector} derives from the class name.
  */
-public class AddConnectorCommand implements Command {
+public class AddConnectorCommand implements Command, com.excudo.core.commands.CreatesShapes {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
-        .slideNumber().description("Slide number").required().build();
+        .slideNumber().description("Slide number").llmName("slideNumber").required().build();
     static final Parameter<String> TYPE = Parameter.ofString("type")
-        .description("Connector type: line, straight, elbow, curved")
-        .llmName("connectorType").required().build();
-    static final Parameter<Double> X = Parameter.ofDouble("x")
-        .description("X position in EMUs").required().build();
-    static final Parameter<Double> Y = Parameter.ofDouble("y")
-        .description("Y position in EMUs").required().build();
-    static final Parameter<Double> WIDTH = Parameter.ofDouble("width")
-        .description("Width in EMUs").required().build();
-    static final Parameter<Double> HEIGHT = Parameter.ofDouble("height")
-        .description("Height in EMUs").required().build();
-    static final Parameter<String> HEAD_END = Parameter.ofString("head-end")
-        .description("Head end type: none, triangle, arrow").required(false).build();
-    static final Parameter<String> TAIL_END = Parameter.ofString("tail-end")
-        .description("Tail end type: none, triangle, arrow").required(false).build();
-    static final Parameter<String> LINE_COLOR = Parameter.ofString("line-color")
-        .description("Line color: hex (FF0000) or scheme (accent1)").required(false).build();
+        .description("Connector type: straight, elbow (right angles) or curved; line is a plain line")
+        .llmName("connectorType").defaultValue("straight").build();
+    static final Parameter<Long> X = Parameter.ofUnit("x")
+        .description("Box form (CLI): left edge").required(false).build();
+    static final Parameter<Long> Y = Parameter.ofUnit("y")
+        .description("Box form (CLI): top edge").required(false).build();
+    static final Parameter<Long> WIDTH = Parameter.ofUnit("width")
+        .description("Box form (CLI): width").required(false).build();
+    static final Parameter<Long> HEIGHT = Parameter.ofUnit("height")
+        .description("Box form (CLI): height").required(false).build();
+    static final Parameter<Integer> FROM = Parameter.ofInt("from")
+        .spid().description("Shape the connector starts at; it leaves the side facing the other shape")
+        .llmName("fromSpid").required(false).build();
+    static final Parameter<Integer> TO = Parameter.ofInt("to")
+        .spid().description("Shape the connector ends at")
+        .llmName("toSpid").required(false).build();
+    static final Parameter<Long> X1 = Parameter.ofUnit("x1")
+        .description("Start point x, when not joining shapes").required(false).build();
+    static final Parameter<Long> Y1 = Parameter.ofUnit("y1")
+        .description("Start point y").required(false).build();
+    static final Parameter<Long> X2 = Parameter.ofUnit("x2")
+        .description("End point x").required(false).build();
+    static final Parameter<Long> Y2 = Parameter.ofUnit("y2")
+        .description("End point y").required(false).build();
+    static final Parameter<String> LINE_COLOR = Parameter.ofString("line-color",
+            com.excudo.core.commands.ShapeCommandFactory::normalizeColor)
+        .description("Line colour: hex (FF0000) or scheme name (accent1)")
+        .llmName("lineColor").required(false).build();
     static final Parameter<String> START = Parameter.ofString("start")
-        .description("Start binding: spid:idx").required(false).build();
+        .description("CLI: start binding spid:site").required(false).build();
     static final Parameter<String> END = Parameter.ofString("end")
-        .description("End binding: spid:idx").required(false).build();
+        .description("CLI: end binding spid:site").required(false).build();
     static final Parameter<String> PATH = Parameter.ofString("path")
         .description("Custom geometry path: M x y L x y C x1 y1 x2 y2 x y").required(false).build();
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Add a connector shape to a slide")
+        .llmEnabled(true)
+        .llmDescription("Draw a line or arrow. Give fromSpid and toSpid to join two shapes: it runs between "
+            + "the sides that face each other and stays attached when they move in PowerPoint. Or give "
+            + "x1, y1, x2, y2 for a free line. tailEnd \"triangle\" puts an arrowhead at the end. "
+            + "Join shapes before grouping them.")
         .parameter(SLIDE)
         .parameter(TYPE)
         .parameter(X)
         .parameter(Y)
         .parameter(WIDTH)
         .parameter(HEIGHT)
-        .parameter(HEAD_END)
-        .parameter(TAIL_END)
+        .parameter(FROM)
+        .parameter(TO)
+        .parameter(X1).parameter(Y1).parameter(X2).parameter(Y2)
+        .parameter(com.excudo.core.commands.OutlineOptions.HEAD_END)
+        .parameter(com.excudo.core.commands.OutlineOptions.TAIL_END)
         .parameter(LINE_COLOR)
+        .parameter(com.excudo.core.commands.OutlineOptions.LINE_WIDTH)
+        .parameter(com.excudo.core.commands.OutlineOptions.LINE_DASH)
         .parameter(START)
         .parameter(END)
         .parameter(PATH)
         .example("add-connector 1 line 100 100 500 0")
         .example("add-connector 1 elbow 100 100 500 300 --tail-end triangle")
-        .example("add-connector 1 line 100 100 500 0 --start 3:2 --end 5:0")
+        .example("add-connector 1 straight --from 3 --to 5 --tail-end triangle")
         .build();
 
     public static final String NAME = CommandClassRegistry.nameOf(AddConnectorCommand.class);
 
     public static Command fromParameters(CommandParameters p, CommandContext ctx) {
-        ShapeGeometry geometry = new ShapeGeometry(
-            p.get(X).longValue(), p.get(Y).longValue(),
-            p.get(WIDTH).longValue(), p.get(HEIGHT).longValue());
+        String type = p.get(TYPE).toLowerCase();
+        if (!java.util.Set.of("line", "straight", "elbow", "curved").contains(type)) {
+            throw new IllegalArgumentException("connectorType must be straight, elbow, curved or line, not '" + type + "'");
+        }
+        Integer from = p.opt(FROM).orElse(null), to = p.opt(TO).orElse(null);
+        com.excudo.core.geometry.ConnectorRoute route;
+        if (from != null || to != null) {
+            if (from == null || to == null) throw new IllegalArgumentException("give both fromSpid and toSpid");
+            route = joining(ctx.orchestrator(), p.get(SLIDE), from, to, !type.equals("straight") && !type.equals("line"));
+        } else if (p.opt(X1).isPresent() || p.opt(X2).isPresent()) {
+            route = com.excudo.core.geometry.ConnectorRoute.between(
+                need(p, X1), need(p, Y1), need(p, X2), need(p, Y2));
+        } else {
+            ShapeGeometry box = new ShapeGeometry(need(p, X), need(p, Y), need(p, WIDTH), need(p, HEIGHT));
+            route = new com.excudo.core.geometry.ConnectorRoute(box, null, null);
+        }
         int[] startBind = parseEndpoint(p.opt(START).orElse(null));
         int[] endBind = parseEndpoint(p.opt(END).orElse(null));
-        return new AddConnectorCommand(p.get(SLIDE), p.get(TYPE), geometry,
-            p.opt(HEAD_END).orElse(null), p.opt(TAIL_END).orElse(null),
-            p.opt(LINE_COLOR).orElse(null), null,
-            startBind[0] < 0 ? null : startBind[0], startBind[1] < 0 ? null : startBind[1],
-            endBind[0] < 0 ? null : endBind[0], endBind[1] < 0 ? null : endBind[1],
-            p.opt(PATH).orElse(null), ctx.orchestrator());
+        Integer startSpid = from != null ? (route.startSite() != null ? from : null) : (startBind[0] < 0 ? null : startBind[0]);
+        Integer startIdx = from != null ? route.startSite() : (startBind[1] < 0 ? null : startBind[1]);
+        Integer endSpid = to != null ? (route.endSite() != null ? to : null) : (endBind[0] < 0 ? null : endBind[0]);
+        Integer endIdx = to != null ? route.endSite() : (endBind[1] < 0 ? null : endBind[1]);
+
+        com.excudo.core.commands.OutlineOptions outline = com.excudo.core.commands.OutlineOptions.from(p);
+        AddConnectorCommand command = new AddConnectorCommand(p.get(SLIDE), type, route.geometry(),
+            outline.headEnd(), outline.tailEnd(), p.opt(LINE_COLOR).orElse(null), null,
+            startSpid, startIdx, endSpid, endIdx, p.opt(PATH).orElse(null), ctx.orchestrator());
+        // Width and dash are merged in once the connector exists, as set-style would
+        command.outline = new com.excudo.core.commands.OutlineOptions(
+            outline.lineWidthEmu(), outline.dash(), null, null, null);
+        return command;
+    }
+
+    private static long need(CommandParameters p, Parameter<Long> param) {
+        return p.opt(param).orElseThrow(() -> new IllegalArgumentException(
+            "give fromSpid and toSpid, or x1, y1, x2 and y2"));
+    }
+
+    /** The route between two top-level shapes on the slide. */
+    private static com.excudo.core.geometry.ConnectorRoute joining(PPTXOrchestrator orchestrator, int slide,
+            int from, int to, boolean bent) {
+        com.excudo.core.model.ShapeRegistry registry = orchestrator.getShapeRegistry(slide).getData()
+            .orElseThrow(() -> new IllegalArgumentException("Slide " + slide + " not found"));
+        com.excudo.core.model.SlideShape a = registry.getShape(from), b = registry.getShape(to);
+        if (a == null) throw new IllegalArgumentException("Shape with SPID " + from + " not found");
+        if (b == null) throw new IllegalArgumentException("Shape with SPID " + to + " not found");
+        for (int spid : new int[] {from, to}) {
+            if (registry.getParentSpid(spid) != -1) {
+                throw new IllegalArgumentException("SPID " + spid + " is inside a group: join shapes before grouping "
+                    + "them, or ungroup first");
+            }
+        }
+        return com.excudo.core.geometry.ConnectorRoute.joining(a.getGeometry(), a.getType().getOoxmlPreset(),
+            b.getGeometry(), b.getType().getOoxmlPreset(), bent);
     }
 
     private static int[] parseEndpoint(String binding) {
         if (binding == null || !binding.contains(":")) return new int[]{-1, -1};
         String[] parts = binding.split(":");
         return new int[]{Integer.parseInt(parts[0]), Integer.parseInt(parts[1])};
+    }
+
+    /** Width and dash, applied after the connector exists; null for none. */
+    private com.excudo.core.commands.OutlineOptions outline;
+
+    /** The whole line, as a cloned connector had it; replaces the one written. Null for none. */
+    private com.excudo.core.model.ShapeLine line;
+
+    public void setLine(com.excudo.core.model.ShapeLine line) {
+        this.line = line;
     }
 
     private final int slideNumber;
@@ -136,6 +211,21 @@ public class AddConnectorCommand implements Command {
             if (result.isSuccess()) {
                 createdSpid = result.getData().orElse(null);
                 executed = true;
+                if (createdSpid != null && (line != null || (outline != null && !outline.isEmpty()))) {
+                    try {
+                        if (line != null) {
+                            ExecutionResult<Void> lined = orchestrator.updateShapeLine(slideNumber, createdSpid, line);
+                            if (!lined.isSuccess()) throw new IllegalStateException(lined.getMessage());
+                        }
+                        if (outline != null && !outline.isEmpty()) outline.applyTo(orchestrator, slideNumber, createdSpid);
+                    } catch (RuntimeException e) {
+                        orchestrator.removeShape(slideNumber, createdSpid);
+                        createdSpid = null;
+                        executed = false;
+                        throw new CommandExecutionException(getDescription(), "execute",
+                            "Failed to set the line: " + e.getMessage());
+                    }
+                }
             } else {
                 throw new CommandExecutionException(getDescription(), "execute", "Failed: " + result.getMessage());
             }
@@ -170,4 +260,9 @@ public class AddConnectorCommand implements Command {
     public boolean isExecuted() { return executed; }
 
     public Integer getCreatedSpid() { return createdSpid; }
+
+    @Override
+    public java.util.List<Integer> getCreatedSpids() {
+        return createdSpid == null ? java.util.List.of() : java.util.List.of(createdSpid);
+    }
 }
