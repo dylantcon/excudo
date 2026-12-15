@@ -31,6 +31,31 @@ public class MCPProtocolHandler {
     private static final String SERVER_NAME = "excudo";
     private static final String SERVER_VERSION = "1.0.0";
 
+    /**
+     * How to work with the tools, sent at initialize. The built-in agent gets
+     * this from its system prompt; an MCP client has only the tool list, and
+     * an agent left to that built every slide by hand and never checked one.
+     */
+    static final String INSTRUCTIONS = String.join("\n",
+        "Excudo builds and edits PowerPoint decks. A good way to work:",
+        "1. Start with get_presentation_overview and get_available_layouts. Before you first use a "
+            + "command in execute_commands, look it up with get_command_schemas: parameter names "
+            + "can't be guessed.",
+        "2. Send related changes as one execute_commands batch. The result gives the ids of the "
+            + "shapes it made, and NOTE or WARNING lines to act on, such as a new shape covering "
+            + "another or text that's hard to read.",
+        "3. After each slide, look at it with render_slide, and run validate_layout to catch text "
+            + "that overflows, shapes that collide or run off the slide, and poor contrast.",
+        "4. When several slides share a structure, finish one, then use synthesize_slide_script on "
+            + "it and run_slide_script on a new slide with the same layout, changing only what "
+            + "differs.",
+        "5. Stacking works as in PowerPoint: get_slide_shapes lists shapes back to front, a new "
+            + "shape goes on top, and reorder-shape moves one front, back, forward or backward.",
+        "6. Text takes markdown: **bold**, *italic*, lines starting \"- \" for bullets.",
+        "7. Sizes and positions take units (\"1in\", \"72pt\"); a bare number is EMU when it's "
+            + "10000 or more (914400 EMU = 1 inch), and points below that.",
+        "8. Changes stay in memory until a save command; a save that fails fails its batch.");
+
     private final ToolDispatcher toolDispatcher;
 
     public MCPProtocolHandler(ToolDispatcher toolDispatcher) {
@@ -79,6 +104,7 @@ public class MCPProtocolHandler {
         serverInfo.addProperty("name", SERVER_NAME);
         serverInfo.addProperty("version", SERVER_VERSION);
         result.add("serverInfo", serverInfo);
+        result.addProperty("instructions", INSTRUCTIONS);
 
         return JsonRpcFrames.result(id, result);
     }

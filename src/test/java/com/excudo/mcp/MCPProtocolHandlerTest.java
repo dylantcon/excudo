@@ -42,6 +42,23 @@ public class MCPProtocolHandlerTest {
         assertTrue("capabilities must include tools", result.getAsJsonObject("capabilities").has("tools"));
     }
 
+    @Test
+    public void initializeTellsTheClientHowToWork() {
+        JsonObject result = handler.handleRequest(
+            parse("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\"}")).getAsJsonObject("result");
+        String instructions = result.get("instructions").getAsString();
+        for (String tool : new String[] {"get_command_schemas", "render_slide", "validate_layout",
+                "synthesize_slide_script", "run_slide_script", "reorder-shape"}) {
+            assertTrue("mentions " + tool, instructions.contains(tool));
+        }
+        // Every tool it names is one the server offers
+        java.util.Set<String> offered = new java.util.HashSet<>();
+        for (var t : com.excudo.core.llm.LLMToolDefinitions.getCoreTools()) offered.add(t.name());
+        for (var t : com.excudo.core.llm.LLMToolDefinitions.getDeferredTools()) offered.add(t.name());
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\b[a-z]+(?:_[a-z]+)+\\b").matcher(instructions);
+        while (m.find()) assertTrue(m.group() + " is a tool", offered.contains(m.group()));
+    }
+
     // -------- tools/list --------
 
     @Test
