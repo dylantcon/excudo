@@ -50,7 +50,7 @@ public final class RetargetToSlide {
             case CommandSpec.SetAnimationTimingSpec s -> new CommandSpec.SetAnimationTimingSpec(
                 targetSlide, s.timingNodeId(), s.newDuration(), s.newDelay());
             case CommandSpec.SetTransitionSpec s -> new CommandSpec.SetTransitionSpec(
-                targetSlide, s.transitionType(), s.speed(), s.autoAdvanceMs());
+                targetSlide, s.transitionType(), s.speed(), s.autoAdvanceMs(), s.durationMs());
             case CommandSpec.ClearTransitionSpec s -> new CommandSpec.ClearTransitionSpec(targetSlide);
             case CommandSpec.CreateGroupSpec s   -> new CommandSpec.CreateGroupSpec(
                 targetSlide, s.childSpids(), s.groupName(), s.sourceSpidHint());

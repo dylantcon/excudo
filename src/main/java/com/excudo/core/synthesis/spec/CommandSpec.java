@@ -292,11 +292,17 @@ public sealed interface CommandSpec permits
             int slideNumber,
             TransitionType transitionType,
             String speed,
-            Integer autoAdvanceMs) implements CommandSpec {
+            Integer autoAdvanceMs,
+            Integer durationMs) implements CommandSpec {
         public SetTransitionSpec {
             validateSlide(slideNumber);
             Objects.requireNonNull(transitionType, "transitionType");
             if (speed == null || speed.isBlank()) speed = "med";
+        }
+
+        /** Without a length: the transition's default (only Morph takes one). */
+        public SetTransitionSpec(int slideNumber, TransitionType transitionType, String speed, Integer autoAdvanceMs) {
+            this(slideNumber, transitionType, speed, autoAdvanceMs, null);
         }
     }
 

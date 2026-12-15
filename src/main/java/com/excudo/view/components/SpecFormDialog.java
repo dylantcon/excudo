@@ -216,7 +216,8 @@ public final class SpecFormDialog {
                 t.slideNumber(),
                 typeBox.getValue(),
                 speedBox.getValue(),
-                blankToNull(advField.getText()) == null ? null : Integer.valueOf(advField.getText().trim())));
+                blankToNull(advField.getText()) == null ? null : Integer.valueOf(advField.getText().trim()),
+                t.durationMs()));
     }
 
     private static SpecForm buildAddToGroupForm(CommandSpec.AddToGroupSpec a) {

@@ -59,6 +59,22 @@ public class MorphTransitionTest {
     }
 
     @Test
+    public void aClonedSlideKeepsMorphAndItsLength() {
+        ok("{\"type\":\"set-transition\",\"slideNumber\":2,\"transitionType\":\"morph\",\"durationMs\":1000}");
+        String synth = dispatcher.dispatch("synthesize_slide_script", "{\"slideNumber\":2}");
+        String json = synth.substring(synth.indexOf('[', synth.indexOf("JSON for run_slide_script")),
+            synth.lastIndexOf(']') + 1);
+        orchestrator.createSlide(3, "Copy", "slideLayout7");
+        com.google.gson.JsonObject in = new com.google.gson.JsonObject();
+        in.addProperty("slideNumber", 3);
+        in.addProperty("script", json);
+        String ran = dispatcher.dispatch("run_slide_script", in.toString());
+        assertTrue(ran, ran.startsWith("Ran"));
+        Element t = child(child(slideLevel(3, "AlternateContent"), "Choice"), "transition");
+        assertEquals("1000", t.getAttributeNS(P14, "dur"));
+    }
+
+    @Test
     public void anotherTransitionReplacesTheWrapperWhole() {
         ok("{\"type\":\"set-transition\",\"slideNumber\":2,\"transitionType\":\"morph-by-word\"}");
         ok("{\"type\":\"set-transition\",\"slideNumber\":2,\"transitionType\":\"fade\"}");

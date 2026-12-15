@@ -78,7 +78,8 @@ public final class SpecToCommandMapper {
                                                         s.newDuration(), s.newDelay(), orchestrator);
             case CommandSpec.SetTransitionSpec s -> new SetTransitionCommand(s.slideNumber(),
                                                         s.transitionType(), s.speed(),
-                                                        s.autoAdvanceMs(), orchestrator);
+                                                        s.autoAdvanceMs(), orchestrator)
+                                                        .withDuration(s.transitionType().isMorph() ? s.durationMs() : null);
             case CommandSpec.ClearTransitionSpec s -> new ClearTransitionCommand(s.slideNumber(), orchestrator);
             case CommandSpec.CreateGroupSpec s   -> new GroupShapesCommand(s.slideNumber(),
                                                         s.childSpids(), orchestrator).withName(s.groupName());

@@ -699,7 +699,8 @@ public final class ScriptSynthesizer {
             builder.add(new CommandSpec.ClearTransitionSpec(slideNumber));
         } else {
             builder.add(new CommandSpec.SetTransitionSpec(slideNumber,
-                tc.after().type(), tc.after().speed(), tc.after().autoAdvanceMs()));
+                tc.after().type(), tc.after().speed(), tc.after().autoAdvanceMs(),
+                tc.after().type().isMorph() ? tc.after().durationMs() : null));
         }
     }
 

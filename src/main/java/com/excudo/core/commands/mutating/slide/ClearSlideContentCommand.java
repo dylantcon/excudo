@@ -316,7 +316,8 @@ public class ClearSlideContentCommand implements Command {
                 && snapshot.transition() != null
                 && snapshot.transition().source() == com.excudo.core.introspection.TransitionDescriptor.Source.SLIDE) {
             var t = snapshot.transition();
-            b.add(new CommandSpec.SetTransitionSpec(slideNumber, t.type(), t.speed(), t.autoAdvanceMs()));
+            b.add(new CommandSpec.SetTransitionSpec(slideNumber, t.type(), t.speed(), t.autoAdvanceMs(),
+                t.type().isMorph() ? t.durationMs() : null));
         }
         return b.build();
     }
