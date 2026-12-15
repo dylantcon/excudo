@@ -32,14 +32,21 @@ public class SaveCommand implements Command {
         .description("Output PPTX path. Always pass this explicitly.")
         .required(false).build();
 
+    static final Parameter<Boolean> OVERWRITE = Parameter.ofBool("overwrite")
+        .description("Save even though the file changed on disk since this session opened or "
+            + "saved it, replacing those changes")
+        .required(false).build();
+
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Save the current presentation to a PPTX file")
         .llmEnabled(true)
         .llmDescription("OVERWRITES: writes the current presentation to the given path, "
             + "replacing any existing file. Always pass an explicit filename -- the "
             + "console's Ctrl+S-style save-to-last-path convenience is not reliable "
-            + "in an agent context.")
+            + "in an agent context. Refuses if the file changed on disk since this session "
+            + "opened or saved it (someone else edited it), unless overwrite is true.")
         .parameter(FILENAME)
+        .parameter(OVERWRITE)
         .example("save")
         .example("save output.pptx")
         .build();
@@ -48,13 +55,20 @@ public class SaveCommand implements Command {
 
     public static Command fromParameters(CommandParameters p, CommandContext ctx) {
         return new SaveCommand(ctx.requireSession(), ctx.requireDisplay(),
-            p.opt(FILENAME).orElse(null));
+            p.opt(FILENAME).orElse(null)).withOverwrite(p.opt(OVERWRITE).orElse(false));
     }
     
     private final CommandSessionContext sessionContext;
     private final CommandDisplay display;
     private final String filename; // null to use current filename
     private boolean executed = false;
+    private boolean overwrite = false;
+
+    /** Replace the file even if someone else changed it since we read or wrote it. */
+    public SaveCommand withOverwrite(boolean overwrite) {
+        this.overwrite = overwrite;
+        return this;
+    }
     
     /**
      * Create a SaveCommand.
@@ -104,6 +118,12 @@ public class SaveCommand implements Command {
                 }
             }
             
+            if (!overwrite && com.excudo.core.utils.FileStamps.changedSince(targetFile)) {
+                throw new CommandExecutionException(getDescription(), "execute",
+                    targetFile.getAbsolutePath() + " changed on disk since this session opened or saved "
+                    + "it: someone else (PowerPoint, another agent) has written to it. Saving would "
+                    + "replace their changes. Save under another name, or pass overwrite: true to replace them.");
+            }
             ExecutionResult<File> result = orchestrator.savePresentation(targetFile);
 
             if (result.isSuccess()) {
@@ -121,6 +141,7 @@ public class SaveCommand implements Command {
                     msg = "Saved to " + abs + " (" + bytes + " bytes)";
                 }
                 display.displaySuccess(msg);
+                com.excudo.core.utils.FileStamps.remember(targetFile);
                 sessionContext.setCurrentFile(targetFile);
                 CommandInvoker invoker = sessionContext.getCurrentCommandInvoker();
                 if (invoker != null) {

@@ -62,7 +62,8 @@ public class MCPProtocolHandler {
             + "same name from the slide before into place.",
         "8. Sizes and positions take units (\"1in\", \"72pt\"); a bare number is EMU when it's "
             + "10000 or more (914400 EMU = 1 inch), and points below that.",
-        "9. Changes stay in memory until a save command; a save that fails fails its batch.");
+        "9. Changes stay in memory until a save command; a save that fails fails its batch. A save "
+            + "refuses a file someone else changed since this session opened or saved it.");
 
     private final ToolDispatcher toolDispatcher;
 

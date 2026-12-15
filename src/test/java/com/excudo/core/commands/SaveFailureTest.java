@@ -47,6 +47,24 @@ public class SaveFailureTest {
         assertTrue(out.length() > 0);
     }
 
+    @Test
+    public void aFileSomeoneElseChangedIsNotSavedOver() throws Exception {
+        File out = Files.createTempDirectory("save").resolve("deck.pptx").toFile();
+        command(out.getPath()).execute();
+        command(out.getPath()).execute(); // our own file, unchanged: fine
+        assertTrue(out.setLastModified(out.lastModified() + 5000)); // someone else wrote it
+        long theirs = out.lastModified();
+        try {
+            command(out.getPath()).execute();
+            fail("expected a refusal");
+        } catch (CommandExecutionException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("changed on disk"));
+        }
+        assertEquals("their file is left alone", theirs, out.lastModified());
+        command(out.getPath()).withOverwrite(true).execute();
+        command(out.getPath()).execute(); // ours again after the deliberate save
+    }
+
     private static SaveCommand command(String filename) throws Exception {
         PPTXOrchestratorImpl orchestrator = new PPTXOrchestratorImpl();
         orchestrator.initialize(PresentationScaffolder.scaffoldDocument("excudo"));

@@ -149,6 +149,7 @@ public class ConsoleSessionManager {
                     PPTXOrchestrator orchestrator = session.getOrchestrator();
                     LLMConsoleHandler llmHandler = new LLMConsoleHandler(orchestrator);
 
+                    com.excudo.core.utils.FileStamps.remember(file);
                     return SessionCreationResult.success(sessionId, orchestrator, llmHandler, file);
                 } else {
                     sessionManager.closeSession(sessionId);
