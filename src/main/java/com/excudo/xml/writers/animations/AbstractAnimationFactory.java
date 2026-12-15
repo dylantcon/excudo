@@ -86,6 +86,7 @@ public abstract class AbstractAnimationFactory implements com.excudo.core.animat
 
         // Allow subclasses to add extra attributes (e.g., accel/decel for motion paths)
         addExtraTimingAttributes(cTn, binding);
+        writeTiming(cTn, binding);
 
         par.appendChild(cTn);
         
@@ -96,6 +97,9 @@ public abstract class AbstractAnimationFactory implements com.excudo.core.animat
         Element cond = document.createElementNS(PRESENTATION_NS, "p:cond");
         cond.setAttribute("delay", binding.getDelay());
         stCondLst.appendChild(cond);
+
+        Element iterate = createIterate(document, binding);
+        if (iterate != null) cTn.appendChild(iterate);
         
         // Create child timing list (p:childTnLst)
         Element childTnLst = document.createElementNS(PRESENTATION_NS, "p:childTnLst");
@@ -329,6 +333,55 @@ public abstract class AbstractAnimationFactory implements com.excudo.core.animat
      */
     protected void addExtraTimingAttributes(Element cTn, AnimationBinding binding) {
         // Default: no extra attributes
+    }
+
+    /**
+     * Repeat, auto-reverse and easing go on the effect's own cTn, as
+     * PowerPoint writes them from Effect Options > Timing: repeatCount in
+     * thousandths ("3000" = three times, "indefinite" until the slide ends),
+     * accel/decel in thousandths of a percent, autoRev="1". A subclass that
+     * already set accel/decel (motion paths) keeps its values.
+     */
+    private static void writeTiming(Element cTn, AnimationBinding binding) {
+        int repeat = binding.getRepeatCount();
+        if (repeat == -1) {
+            cTn.setAttribute("repeatCount", "indefinite");
+        } else if (repeat > 1) {
+            cTn.setAttribute("repeatCount", String.valueOf(repeat * 1000L));
+        }
+        if (!cTn.hasAttribute("accel") && !cTn.hasAttribute("decel")) {
+            if (binding.getAcceleration() > 0) {
+                cTn.setAttribute("accel", String.valueOf(binding.getAcceleration() * 1000));
+            }
+            if (binding.getDeceleration() > 0) {
+                cTn.setAttribute("decel", String.valueOf(binding.getDeceleration() * 1000));
+            }
+        }
+        if (binding.isAutoReverse()) {
+            cTn.setAttribute("autoRev", "1");
+        }
+    }
+
+    /**
+     * {@code p:iterate} for an effect played by letter or word, placed after
+     * stCondLst as the schema orders it. Null when the effect plays whole.
+     */
+    private static Element createIterate(Document document, AnimationBinding binding) {
+        String by = binding.getEffectParam(AnimationBinding.PARAM_TEXT_BY);
+        if (!"lt".equals(by) && !"wd".equals(by)) return null;
+        Element iterate = document.createElementNS(PRESENTATION_NS, "p:iterate");
+        iterate.setAttribute("type", by);
+        String gap = binding.getEffectParam(AnimationBinding.PARAM_TEXT_DELAY_MS);
+        Element tm;
+        if (gap != null && !gap.isBlank()) {
+            tm = document.createElementNS(PRESENTATION_NS, "p:tmAbs");
+            tm.setAttribute("val", gap.trim());
+        } else {
+            tm = document.createElementNS(PRESENTATION_NS, "p:tmPct");
+            tm.setAttribute("val", "10000");
+        }
+        iterate.appendChild(tm);
+        return iterate;
     }
 
     // ========== HELPER METHODS ==========

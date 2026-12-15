@@ -194,6 +194,8 @@ public final class CommandSpecJson {
             o.addProperty("motionPath", b.getMotionPath());
             o.addProperty("acceleration", b.getAcceleration());
             o.addProperty("deceleration", b.getDeceleration());
+            if (b.getRepeatCount() != 1) o.addProperty("repeatCount", b.getRepeatCount());
+            if (b.isAutoReverse()) o.addProperty("autoReverse", true);
             if (b.getParagraphStart() != null) o.addProperty("paragraphStart", b.getParagraphStart());
             if (b.getParagraphEnd()   != null) o.addProperty("paragraphEnd",   b.getParagraphEnd());
             if (b.getCharStart() != null) o.addProperty("charStart", b.getCharStart());
@@ -232,6 +234,8 @@ public final class CommandSpecJson {
                 int dec = o.has("deceleration") ? o.get("deceleration").getAsInt() : 0;
                 if (acc != 0 || dec != 0) bld.easing(acc, dec);
             }
+            if (o.has("repeatCount")) bld.repeat(o.get("repeatCount").getAsInt());
+            if (o.has("autoReverse")) bld.autoReverse(o.get("autoReverse").getAsBoolean());
             if (o.has("paragraphStart") && o.has("paragraphEnd")) {
                 bld.paragraphRange(o.get("paragraphStart").getAsInt(), o.get("paragraphEnd").getAsInt());
             }

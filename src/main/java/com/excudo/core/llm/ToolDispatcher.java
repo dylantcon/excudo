@@ -1143,6 +1143,25 @@ public class ToolDispatcher {
         return sb.toString();
     }
 
+    /** Easing, repeat and auto-reverse in add-animation's own terms. */
+    private static void appendTiming(StringBuilder sb, AnimationBinding binding) {
+        int accel = binding.getAcceleration();
+        int decel = binding.getDeceleration();
+        if (accel > 0 || decel > 0) {
+            String named = accel == 100 && decel == 0 ? "ease-in"
+                : accel == 0 && decel == 100 ? "ease-out"
+                : accel == 50 && decel == 50 ? "ease-in-out" : null;
+            sb.append(" | easing ").append(named != null ? named
+                : "accel " + accel + "% decel " + decel + "%");
+        }
+        if (binding.getRepeatCount() == -1) {
+            sb.append(" | repeat until-end");
+        } else if (binding.getRepeatCount() > 1) {
+            sb.append(" | repeat ").append(binding.getRepeatCount());
+        }
+        if (binding.isAutoReverse()) sb.append(" | autoReverse");
+    }
+
     private String handleGetSlideAnimations(String toolInput) {
         List<Integer> slideNumbers;
         try {
@@ -1193,10 +1212,15 @@ public class ToolDispatcher {
                                     || AnimationBinding.PARAM_DURATION_MS.equals(key)) continue;
                             if (AnimationBinding.PARAM_TRANSPARENCY.equals(key)) {
                                 sb.append(" | transparency ").append(param.getValue()).append("%");
+                            } else if (AnimationBinding.PARAM_TEXT_BY.equals(key)) {
+                                sb.append(" | textBy ").append("lt".equals(param.getValue()) ? "letter" : "word");
+                            } else if (AnimationBinding.PARAM_ROTATION_DEGREES.equals(key)) {
+                                sb.append(" | degrees ").append(param.getValue());
                             } else {
                                 sb.append(" | ").append(key).append(" ").append(param.getValue());
                             }
                         }
+                        appendTiming(sb, binding);
                         sb.append("\n");
                     }
                 }

@@ -124,7 +124,7 @@ public class ScaleAnimationFactory extends AbstractAnimationFactory {
                 if (scaleParam != null) {
                     try { scaleFactor = Integer.parseInt(scaleParam) / 100.0; } catch (NumberFormatException ignored) {}
                 }
-                String sv = String.format("%.1f,%.1f", scaleFactor, scaleFactor);
+                String sv = scaleFactor + "," + scaleFactor; // exact: 1.25 stays 125%, not 130%
                 yield new ScaleValues(sv);
             }
 

@@ -764,7 +764,7 @@ public class SlideXMLParser {
           } catch (NumberFormatException ignored) {}
         }
       }
-      case PULSE -> {
+      case PULSE, GROW_SHRINK -> {
         String x = (String) xpath.evaluate(".//p:animScale/p:by/@x", parElement, XPathConstants.STRING);
         if (!x.isEmpty()) {
           try {
@@ -772,7 +772,59 @@ public class SlideXMLParser {
           } catch (NumberFormatException ignored) {}
         }
       }
+      case COLOR_PULSE, FONT_COLOR_CHANGE, FILL_COLOR_CHANGE, LINE_COLOR_CHANGE -> {
+        String rgb = (String) xpath.evaluate(".//p:animClr/p:to/a:srgbClr/@val", parElement, XPathConstants.STRING);
+        String scheme = (String) xpath.evaluate(".//p:animClr/p:to/a:schemeClr/@val", parElement, XPathConstants.STRING);
+        if (!rgb.isEmpty()) builder.effectParam(AnimationBinding.PARAM_COLOR, rgb);
+        else if (!scheme.isEmpty()) builder.effectParam(AnimationBinding.PARAM_COLOR, "scheme:" + scheme);
+      }
       default -> { }
+    }
+    readTiming(parElement, builder);
+  }
+
+  /**
+   * Repeat, auto-reverse, easing and by-letter/by-word play, from the
+   * effect's own cTn as PowerPoint writes them. Unread, a cloned or
+   * re-placed effect lost them.
+   */
+  private void readTiming(Element parElement, AnimationBinding.Builder builder) throws XPathExpressionException {
+    Element cTn = (Element) xpath.evaluate("./p:cTn", parElement, XPathConstants.NODE);
+    if (cTn == null) return;
+    String repeat = cTn.getAttribute("repeatCount");
+    if ("indefinite".equals(repeat)) {
+      builder.repeatForever();
+    } else if (!repeat.isEmpty()) {
+      try {
+        int times = (int) Math.round(Double.parseDouble(repeat) / 1000.0);
+        if (times > 1) builder.repeat(times);
+      } catch (NumberFormatException ignored) {}
+    }
+    if ("1".equals(cTn.getAttribute("autoRev")) || "true".equals(cTn.getAttribute("autoRev"))) {
+      builder.autoReverse(true);
+    }
+    int accel = thousandthsToPercent(cTn.getAttribute("accel"));
+    int decel = thousandthsToPercent(cTn.getAttribute("decel"));
+    if (accel > 0 || decel > 0) {
+      builder.easing(Math.min(accel, 100), Math.min(decel, 100 - Math.min(accel, 100)));
+    }
+    Element iterate = (Element) xpath.evaluate("./p:iterate", cTn, XPathConstants.NODE);
+    if (iterate != null) {
+      String type = iterate.getAttribute("type");
+      if ("lt".equals(type) || "wd".equals(type)) {
+        builder.effectParam(AnimationBinding.PARAM_TEXT_BY, type);
+        String abs = (String) xpath.evaluate("./p:tmAbs/@val", iterate, XPathConstants.STRING);
+        if (!abs.isEmpty()) builder.effectParam(AnimationBinding.PARAM_TEXT_DELAY_MS, abs);
+      }
+    }
+  }
+
+  private static int thousandthsToPercent(String value) {
+    if (value == null || value.isEmpty()) return 0;
+    try {
+      return (int) Math.round(Double.parseDouble(value) / 1000.0);
+    } catch (NumberFormatException e) {
+      return 0;
     }
   }
 
@@ -1183,6 +1235,9 @@ public class SlideXMLParser {
       // Emphasis animations have their own ID space
       if ("emph".equals(cls)) {
         switch (id) {
+          case 1:  return AnimationType.FILL_COLOR_CHANGE;
+          case 7:  return AnimationType.LINE_COLOR_CHANGE;
+          case 19: return AnimationType.FONT_COLOR_CHANGE;
           case 6:  return AnimationType.GROW_SHRINK;
           case 8:  return AnimationType.SPIN;
           case 9:  return AnimationType.TRANSPARENCY;

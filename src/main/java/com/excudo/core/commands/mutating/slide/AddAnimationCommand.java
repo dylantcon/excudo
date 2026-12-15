@@ -100,6 +100,68 @@ public class AddAnimationCommand implements Command {
         .description("Start a new click right before the click containing the animation with this id")
         .llmName("beforeAnimationId").required(false).build();
 
+    static final Parameter<String> EASING = Parameter.ofString("easing")
+        .description("Speed curve: ease-out starts fast and settles (counters, things landing), "
+            + "ease-in starts slow and speeds up (things leaving), ease-in-out does both "
+            + "(moves between two places). Default linear.")
+        .validValues(Easing.NAMES)
+        .llmName("easing").required(false).build();
+    static final Parameter<String> REPEAT = Parameter.ofString("repeat")
+        .description("Play the effect this many times (2, 3, ...), or 'until-end' to keep "
+            + "looping until the slide ends. Default once.")
+        .llmName("repeat").required(false).build();
+    static final Parameter<Boolean> AUTO_REVERSE = Parameter.ofBool("autoReverse")
+        .description("Play forward, then backward, returning the shape to where it began "
+            + "(each play takes twice durationMs).")
+        .llmName("autoReverse").required(false).build();
+    static final Parameter<String> TEXT_BY = Parameter.ofString("textBy")
+        .description("Play over a text shape one letter or one word at a time; 'letter' with "
+            + "appear is a typewriter.")
+        .validValues("letter", "word")
+        .llmName("textBy").required(false).build();
+    static final Parameter<Integer> TEXT_DELAY = Parameter.ofInt("textDelayMs")
+        .description("With textBy, ms between one letter or word and the next. Default 10% "
+            + "of durationMs.")
+        .llmName("textDelayMs").required(false).build();
+    static final Parameter<Integer> DEGREES = Parameter.ofInt("degrees")
+        .description("For spin: how far to turn, in degrees; negative turns counter-clockwise. "
+            + "Default 360.")
+        .llmName("degrees").required(false).build();
+    static final Parameter<Integer> SCALE = Parameter.ofInt("scalePercent")
+        .description("For grow-shrink and pulse: size to reach, as a percent of the "
+            + "current size (150 grows by half, 80 shrinks). Default 150 for grow-shrink.")
+        .llmName("scalePercent").required(false).build();
+    static final Parameter<String> COLOR = Parameter.ofString("color")
+        .description("For fill-color-change, line-color-change, font-color-change and "
+            + "color-pulse: the color to change to, as hex (FF0000).")
+        .llmName("color").required(false).build();
+
+    /** Speed curves, as PowerPoint's accel/decel percentages. */
+    enum Easing {
+        LINEAR(0, 0), EASE_IN(100, 0), EASE_OUT(0, 100), EASE_IN_OUT(50, 50);
+
+        static final String[] NAMES = {"linear", "ease-in", "ease-out", "ease-in-out"};
+        final int accel;
+        final int decel;
+
+        Easing(int accel, int decel) {
+            this.accel = accel;
+            this.decel = decel;
+        }
+
+        static Easing named(String name) {
+            return valueOf(name.trim().toUpperCase().replace('-', '_'));
+        }
+    }
+
+    /** Effect params that carry the binding's timing through a command, not kept as params. */
+    static final String PARAM_ACCEL = "accel";
+    static final String PARAM_DECEL = "decel";
+    static final String PARAM_REPEAT = "repeatCount";
+    static final String PARAM_AUTO_REVERSE = "autoReverse";
+    private static final java.util.Set<String> TIMING_PARAMS = java.util.Set.of(
+        PARAM_ACCEL, PARAM_DECEL, PARAM_REPEAT, PARAM_AUTO_REVERSE);
+
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Add animation to a shape")
         .llmEnabled(true)
@@ -110,9 +172,14 @@ public class AddAnimationCommand implements Command {
         .parameter(DIRECTION).parameter(TRIGGER).parameter(DURATION).parameter(DELAY)
         .parameter(PATH).parameter(PARAGRAPH_START).parameter(PARAGRAPH_END).parameter(TRANSPARENCY)
         .parameter(WITH_ANIMATION).parameter(AFTER_ANIMATION).parameter(BEFORE_ANIMATION)
+        .parameter(EASING).parameter(REPEAT).parameter(AUTO_REVERSE)
+        .parameter(TEXT_BY).parameter(TEXT_DELAY)
+        .parameter(DEGREES).parameter(SCALE).parameter(COLOR)
         .example("add-animation 1 2 fade in on-click")
         .example("add-animation 1 2 fly-in-left in with-previous 1000")
         .example("add-animation 1 2 transparency emphasis on-click --transparency 50")
+        .example("add-animation 1 2 spin emphasis on-click 2000 --degrees 720 --easing ease-in-out --repeat until-end")
+        .example("add-animation 1 2 appear in on-click --textBy letter --textDelayMs 40")
         .example("add-animation 4 4 fade in --paragraphStart 0 --paragraphEnd 0 --withAnimationId 57")
         .build();
 
@@ -149,6 +216,7 @@ public class AddAnimationCommand implements Command {
         p.opt(TRANSPARENCY).ifPresent(v -> effectParams.put(AnimationBinding.PARAM_TRANSPARENCY, String.valueOf(v)));
         effectParams.put(AnimationBinding.PARAM_DELAY_MS, String.valueOf(p.get(DELAY)));
         effectParams.put(AnimationBinding.PARAM_DURATION_MS, String.valueOf(p.get(DURATION)));
+        putEffectOptions(p, AnimationType.parseType(p.get(TYPE)), effectParams);
 
         Integer pStart = p.opt(PARAGRAPH_START).orElse(null);
         Integer pEnd = p.opt(PARAGRAPH_END).orElse(null);
@@ -157,6 +225,68 @@ public class AddAnimationCommand implements Command {
         return new AddAnimationCommand(p.get(SLIDE), p.get(SPID), p.get(TYPE), p.get(DIRECTION),
             cleanTrigger, animationGroup, ctx.orchestrator(), ctx.groupIdManager(),
             effectParams, hasParagraphRange ? pStart : null, hasParagraphRange ? pEnd : null);
+    }
+
+    /**
+     * Timing and effect-specific options into effectParams, refusing an
+     * option the effect doesn't use rather than ignoring it.
+     */
+    private static void putEffectOptions(CommandParameters p, AnimationType type,
+                                         Map<String, String> effectParams) {
+        p.opt(EASING).ifPresent(name -> {
+            Easing e = Easing.named(name);
+            effectParams.put(PARAM_ACCEL, String.valueOf(e.accel));
+            effectParams.put(PARAM_DECEL, String.valueOf(e.decel));
+        });
+        p.opt(REPEAT).filter(s -> !s.isBlank()).ifPresent(r -> {
+            String v = r.trim().toLowerCase();
+            if (v.equals("until-end") || v.equals("forever") || v.equals("indefinite")) {
+                effectParams.put(PARAM_REPEAT, "-1");
+                return;
+            }
+            int times;
+            try {
+                times = Integer.parseInt(v);
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("repeat must be a number of times (2, 3, ...) or 'until-end', not '" + r + "'");
+            }
+            if (times < 1) throw new IllegalArgumentException("repeat must be at least 1, or 'until-end'");
+            effectParams.put(PARAM_REPEAT, String.valueOf(times));
+        });
+        p.opt(AUTO_REVERSE).filter(Boolean::booleanValue)
+            .ifPresent(v -> effectParams.put(PARAM_AUTO_REVERSE, "true"));
+        p.opt(TEXT_BY).ifPresent(by ->
+            effectParams.put(AnimationBinding.PARAM_TEXT_BY, by.equals("letter") ? "lt" : "wd"));
+        p.opt(TEXT_DELAY).ifPresent(ms -> {
+            if (p.opt(TEXT_BY).isEmpty()) throw new IllegalArgumentException("textDelayMs needs textBy");
+            if (ms < 0) throw new IllegalArgumentException("textDelayMs can't be negative");
+            effectParams.put(AnimationBinding.PARAM_TEXT_DELAY_MS, String.valueOf(ms));
+        });
+        p.opt(DEGREES).ifPresent(d -> {
+            if (type != AnimationType.SPIN) {
+                throw new IllegalArgumentException("degrees is for spin, not " + type.getUserFriendlyName());
+            }
+            effectParams.put(AnimationBinding.PARAM_ROTATION_DEGREES, String.valueOf(d));
+        });
+        p.opt(SCALE).ifPresent(pct -> {
+            if (type != AnimationType.GROW_SHRINK && type != AnimationType.PULSE) {
+                throw new IllegalArgumentException("scalePercent is for grow-shrink and pulse, not " + type.getUserFriendlyName());
+            }
+            if (pct <= 0) throw new IllegalArgumentException("scalePercent must be above 0");
+            effectParams.put(AnimationBinding.PARAM_SCALE_PERCENT, String.valueOf(pct));
+        });
+        p.opt(COLOR).filter(s -> !s.isBlank()).ifPresent(c -> {
+            switch (type) {
+                case FILL_COLOR_CHANGE, LINE_COLOR_CHANGE, FONT_COLOR_CHANGE, COLOR_PULSE -> { }
+                default -> throw new IllegalArgumentException("color is for fill-color-change, "
+                    + "line-color-change, font-color-change and color-pulse, not " + type.getUserFriendlyName());
+            }
+            String hex = c.trim().replaceFirst("^#", "").toUpperCase();
+            if (!hex.matches("[0-9A-F]{6}")) {
+                throw new IllegalArgumentException("color must be 6-digit hex like FF0000, not '" + c + "'");
+            }
+            effectParams.put(AnimationBinding.PARAM_COLOR, hex);
+        });
     }
 
     /**
@@ -340,10 +470,16 @@ public class AddAnimationCommand implements Command {
             params.put(AnimationBinding.PARAM_CHAR_START, String.valueOf(binding.getCharStart()));
             params.put(AnimationBinding.PARAM_CHAR_END, String.valueOf(binding.getCharEnd()));
         }
-        // No constructor slot for these either; an effect read from a file
-        // has no durationMs param, so without them a clone lost its
-        // duration, delay and motion path
+        // Timing has no constructor slot either; without it a cloned or
+        // re-placed effect lost its easing, repeat and auto-reverse, and an
+        // effect read from a file (no durationMs param) its duration
         params = new HashMap<>(params);
+        if (binding.getAcceleration() > 0 || binding.getDeceleration() > 0) {
+            params.put(PARAM_ACCEL, String.valueOf(binding.getAcceleration()));
+            params.put(PARAM_DECEL, String.valueOf(binding.getDeceleration()));
+        }
+        if (binding.getRepeatCount() != 1) params.put(PARAM_REPEAT, String.valueOf(binding.getRepeatCount()));
+        if (binding.isAutoReverse()) params.put(PARAM_AUTO_REVERSE, "true");
         if (binding.getMotionPath() != null && !params.containsKey(AnimationBinding.PARAM_MOTION_PATH)) {
             params.put(AnimationBinding.PARAM_MOTION_PATH, binding.getMotionPath());
         }
@@ -441,7 +577,8 @@ public class AddAnimationCommand implements Command {
             // becomes the binding's target instead of a param
             for (Map.Entry<String, String> entry : effectParams.entrySet()) {
                 if (AnimationBinding.PARAM_CHAR_START.equals(entry.getKey())
-                        || AnimationBinding.PARAM_CHAR_END.equals(entry.getKey())) continue;
+                        || AnimationBinding.PARAM_CHAR_END.equals(entry.getKey())
+                        || TIMING_PARAMS.contains(entry.getKey())) continue;
                 builder.effectParam(entry.getKey(), entry.getValue());
             }
             String charStartValue = effectParams.get(AnimationBinding.PARAM_CHAR_START);
@@ -458,8 +595,12 @@ public class AddAnimationCommand implements Command {
             }
 
             // Extract and apply accel/decel from effectParams
-            String accelValue = effectParams.get("accel");
-            String decelValue = effectParams.get("decel");
+            String repeatValue = effectParams.get(PARAM_REPEAT);
+            if (repeatValue != null) builder.repeat(parseIntOrDefault(repeatValue, 1));
+            if ("true".equals(effectParams.get(PARAM_AUTO_REVERSE))) builder.autoReverse(true);
+
+            String accelValue = effectParams.get(PARAM_ACCEL);
+            String decelValue = effectParams.get(PARAM_DECEL);
             if (accelValue != null || decelValue != null) {
                 int accel = parseIntOrDefault(accelValue, 0);
                 int decel = parseIntOrDefault(decelValue, 0);

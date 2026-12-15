@@ -134,6 +134,8 @@ public final class SpecRewriter {
         if (b.getAcceleration() != 0 || b.getDeceleration() != 0) {
             bld.easing(b.getAcceleration(), b.getDeceleration());
         }
+        bld.repeat(b.getRepeatCount());
+        bld.autoReverse(b.isAutoReverse());
         if (b.getParagraphStart() != null && b.getParagraphEnd() != null) {
             bld.paragraphRange(b.getParagraphStart(), b.getParagraphEnd());
         }

@@ -37,6 +37,12 @@ public class AnimationBinding {
   /** ... or open a new click straight after / before that animation's click. */
   public static final String PARAM_AFTER_ANIMATION_ID = "afterAnimationId";
   public static final String PARAM_BEFORE_ANIMATION_ID = "beforeAnimationId";
+  /** Play the effect over a text shape one unit at a time ({@code p:iterate}):
+   *  "lt" by letter, "wd" by word. */
+  public static final String PARAM_TEXT_BY = "textBy";
+  /** Gap between text units in ms ({@code p:tmAbs}); absent, PowerPoint's
+   *  default of 10% of the effect's duration ({@code p:tmPct 10000}). */
+  public static final String PARAM_TEXT_DELAY_MS = "textDelayMs";
   // ========== OOXML IDENTITY ==========
 
   /**

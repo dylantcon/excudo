@@ -35,7 +35,9 @@ public class ColorAnimationFactory extends AbstractAnimationFactory {
         AnimationType.DESATURATE,
         AnimationType.LIGHTEN,
         AnimationType.COLOR_PULSE,
-        AnimationType.FONT_COLOR_CHANGE
+        AnimationType.FONT_COLOR_CHANGE,
+        AnimationType.FILL_COLOR_CHANGE,
+        AnimationType.LINE_COLOR_CHANGE
     };
 
     @Override
@@ -47,6 +49,13 @@ public class ColorAnimationFactory extends AbstractAnimationFactory {
             createColorPulseElements(document, binding, elements);
         } else if (type == AnimationType.FONT_COLOR_CHANGE) {
             createFontColorChangeElements(document, binding, elements);
+        } else if (type == AnimationType.FILL_COLOR_CHANGE) {
+            elements.add(createColorTo(document, binding, "fillcolor"));
+            elements.add(createPropertySet(document, binding, "fill.type", "solid", binding.getDuration(), false));
+            elements.add(createPropertySet(document, binding, "fill.on", "true", binding.getDuration(), false));
+        } else if (type == AnimationType.LINE_COLOR_CHANGE) {
+            elements.add(createColorTo(document, binding, "stroke.color"));
+            elements.add(createPropertySet(document, binding, "stroke.on", "true", binding.getDuration(), false));
         } else {
             createHslEmphasisElements(document, binding, elements);
         }
@@ -189,6 +198,28 @@ public class ColorAnimationFactory extends AbstractAnimationFactory {
     }
 
     /**
+     * One permanent p:animClr (rgb, clockwise) to the binding's color on one
+     * attribute, as PowerPoint writes Change Fill Color and Change Line Color.
+     */
+    private Element createColorTo(Document document, AnimationBinding binding, String attribute) {
+        Element animClr = document.createElementNS(PRESENTATION_NS, "p:animClr");
+        animClr.setAttribute("clrSpc", "rgb");
+        animClr.setAttribute("dir", "cw");
+        Element cBhvr = createCommonBehavior(document, binding, "0", binding.getDuration());
+        ((Element) cBhvr.getFirstChild()).setAttribute("fill", "hold");
+        animClr.appendChild(cBhvr);
+        Element attrNameLst = document.createElementNS(PRESENTATION_NS, "p:attrNameLst");
+        cBhvr.appendChild(attrNameLst);
+        Element attrName = document.createElementNS(PRESENTATION_NS, "p:attrName");
+        attrName.setTextContent(attribute);
+        attrNameLst.appendChild(attrName);
+        Element to = document.createElementNS(PRESENTATION_NS, "p:to");
+        animClr.appendChild(to);
+        to.appendChild(createColorElement(document, binding.getEffectParam(AnimationBinding.PARAM_COLOR, "FF0000")));
+        return animClr;
+    }
+
+    /**
      * Create a p:set element for setting a property value.
      * Used for fill.type=solid, fill.on=true patterns.
      */
@@ -284,7 +315,8 @@ public class ColorAnimationFactory extends AbstractAnimationFactory {
     @Override
     public boolean supportsAnimationType(AnimationType animationType) {
         return switch (animationType) {
-            case DARKEN, DESATURATE, LIGHTEN, COLOR_PULSE, FONT_COLOR_CHANGE -> true;
+            case DARKEN, DESATURATE, LIGHTEN, COLOR_PULSE, FONT_COLOR_CHANGE,
+                 FILL_COLOR_CHANGE, LINE_COLOR_CHANGE -> true;
             default -> false;
         };
     }

@@ -54,9 +54,12 @@ public class MCPProtocolHandler {
         "6. Text takes markdown: **bold**, *italic*, lines starting \"- \" for bullets. For a colour or "
             + "font per run, use set-text. To walk through code, make it with create_code_box, then one "
             + "highlight-code per click.",
-        "7. Sizes and positions take units (\"1in\", \"72pt\"); a bare number is EMU when it's "
+        "7. add-animation takes easing, repeat, autoReverse, textBy (letter or word) and, per effect, "
+            + "degrees, scalePercent or color; fill-color-change and line-color-change recolour a "
+            + "shape.",
+        "8. Sizes and positions take units (\"1in\", \"72pt\"); a bare number is EMU when it's "
             + "10000 or more (914400 EMU = 1 inch), and points below that.",
-        "8. Changes stay in memory until a save command; a save that fails fails its batch.");
+        "9. Changes stay in memory until a save command; a save that fails fails its batch.");
 
     private final ToolDispatcher toolDispatcher;
 

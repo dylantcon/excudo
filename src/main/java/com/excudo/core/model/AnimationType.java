@@ -266,6 +266,20 @@ public enum AnimationType {
                       "Permanently changes text color. Unlike color pulse which flashes temporarily, this creates a lasting color change. Use when text should remain the new color after the animation completes."),
 
     /**
+     * Fill color change - permanent, PowerPoint presetID=1 subtype 2:
+     * p:animClr on fillcolor plus p:set fill.type=solid and fill.on=true.
+     */
+    FILL_COLOR_CHANGE("fill-color-change", "fillColor", "Permanent fill color change emphasis",
+                      "Changes a shape's fill to a new color and keeps it. Use to mark a state change: a token turning red when rejected, a box lighting up when it becomes active."),
+
+    /**
+     * Line color change - permanent, PowerPoint presetID=7 subtype 2:
+     * p:animClr on stroke.color plus p:set stroke.on=true.
+     */
+    LINE_COLOR_CHANGE("line-color-change", "lineColor", "Permanent outline color change emphasis",
+                      "Changes a shape's outline or a connector's line to a new color and keeps it. Use to light up a path or border."),
+
+    /**
      * Teeter effect - rocks back and forth
      * PowerPoint filter: "teeter"
      */
@@ -517,6 +531,10 @@ public enum AnimationType {
                 return 27; // Color pulse preset (corrected from 19 to match oracle)
             case FONT_COLOR_CHANGE:
                 return 19; // Font color change preset
+            case FILL_COLOR_CHANGE:
+                return 1; // Change Fill Color
+            case LINE_COLOR_CHANGE:
+                return 7; // Change Line Color
             case TEETER:
                 return 32; // Teeter preset (corrected from 20 to match oracle)
             case SPIN:
@@ -619,6 +637,11 @@ public enum AnimationType {
             case RANDOM_BARS_VERTICAL:
                 return 5; // Vertical (corrected from 2 to match oracle)
                 
+            // Color changes PowerPoint writes with subtype 2
+            case FILL_COLOR_CHANGE:
+            case LINE_COLOR_CHANGE:
+                return 2;
+
             // Zoom animations with slide center subtype (verified from native PowerPoint timing dumps)
             case ZOOM:
                 return 528; // Slide center zoom (matches native PowerPoint slide_042_Zoom_In_Slide_Center.xml)
@@ -678,6 +701,8 @@ public enum AnimationType {
             case PULSE:
             case COLOR_PULSE:
             case FONT_COLOR_CHANGE:
+            case FILL_COLOR_CHANGE:
+            case LINE_COLOR_CHANGE:
             case TEETER:
             case SPIN:
             case GROW_SHRINK:
