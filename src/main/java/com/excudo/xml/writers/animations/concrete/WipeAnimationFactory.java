@@ -77,10 +77,11 @@ public class WipeAnimationFactory extends AbstractEffectAnimationFactory {
                 return "wipe(left)";
             case WIPE_RIGHT:
                 return "wipe(right)";
+            // The filter names the starting edge: wipe(up) reveals downward
             case WIPE_UP:
-                return "wipe(up)";
-            case WIPE_DOWN:
                 return "wipe(down)";
+            case WIPE_DOWN:
+                return "wipe(up)";
             default:
                 return "wipe";
         }

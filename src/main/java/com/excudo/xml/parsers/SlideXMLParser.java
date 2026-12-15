@@ -1264,7 +1264,12 @@ public class SlideXMLParser {
         case 14: return AnimationType.RANDOM_BARS_HORIZONTAL;
         case 16: return AnimationType.SPLIT_HORIZONTAL;
         case 21: return AnimationType.WHEEL_4;
-        case 22: return AnimationType.WIPE_LEFT; // Direction resolved by factory parser
+        case 22: return switch (subtype) {   // the edge it starts from
+          case 1 -> AnimationType.WIPE_DOWN;
+          case 2 -> AnimationType.WIPE_RIGHT;
+          case 4 -> AnimationType.WIPE_UP;
+          default -> AnimationType.WIPE_LEFT;
+        };
         case 31: return AnimationType.GROW_TURN;
         case 45: return AnimationType.SWIVEL;
         case 53: return AnimationType.ZOOM;

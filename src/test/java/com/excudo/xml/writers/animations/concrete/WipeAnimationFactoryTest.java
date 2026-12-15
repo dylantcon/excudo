@@ -135,11 +135,13 @@ public class WipeAnimationFactoryTest {
             AnimationType.WIPE_DOWN
         };
         
+        // The filter names the edge the wipe starts from (PowerPoint's playback):
+        // wipe-up reveals bottom to top, so it starts from the bottom, wipe(down)
         String[] expectedFilters = {
             "wipe(left)",
             "wipe(right)",
-            "wipe(up)",
-            "wipe(down)"
+            "wipe(down)",
+            "wipe(up)"
         };
         
         for (int i = 0; i < wipeTypes.length; i++) {

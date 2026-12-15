@@ -191,7 +191,8 @@ public class WipeAnimationCreationIntegrationTest {
             AnimationType.WIPE_LEFT, AnimationType.WIPE_RIGHT,
             AnimationType.WIPE_UP, AnimationType.WIPE_DOWN
         };
-        String[] expectedFilters = {"wipe(left)", "wipe(right)", "wipe(up)", "wipe(down)"};
+        // The filter names the edge the wipe starts from: wipe-down (top to bottom) is wipe(up)
+        String[] expectedFilters = {"wipe(left)", "wipe(right)", "wipe(down)", "wipe(up)"};
         
         for (int i = 0; i < userInputs.length; i++) {
             // Full pipeline test for each direction

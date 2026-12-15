@@ -599,10 +599,13 @@ public enum AnimationType {
                 return 8; // Left direction
             case WIPE_RIGHT:
                 return 2; // Right direction
+            // PowerPoint's subtype names the edge a wipe starts from, as its
+            // filter does: 1 wipe(up) reveals top to bottom, 4 wipe(down) bottom
+            // to top (checked against PowerPoint's own playback)
             case WIPE_DOWN:
-                return 4; // Down direction
+                return 1; // From top
             case WIPE_UP:
-                return 1; // Up direction
+                return 4; // From bottom
                 
             // Split animations (oracle-corrected subtypes)
             case SPLIT_HORIZONTAL:
@@ -724,8 +727,23 @@ public enum AnimationType {
      * @return the corresponding AnimationType, or FADE as default
      */
     public static AnimationType parseType(String typeName) {
+        AnimationType type = parseKnown(typeName);
+        return type != null ? type : FADE; // Safe default
+    }
+
+    /**
+     * The type a name means, or null for a name that isn't one: a caller
+     * that must not turn a typo into a fade checks this. Takes the
+     * user-friendly names, their aliases and the enum constants.
+     */
+    public static AnimationType parseKnown(String typeName) {
         if (typeName == null || typeName.trim().isEmpty()) {
-            return FADE; // Safe default
+            return null;
+        }
+        try {
+            return valueOf(typeName.trim().toUpperCase().replace('-', '_'));
+        } catch (IllegalArgumentException notAConstant) {
+            // a friendly name or alias, below
         }
         
         String normalized = typeName.toLowerCase().trim();
@@ -812,7 +830,7 @@ public enum AnimationType {
             case "motion_arc":
                 return MOTION_ARC;
             default:
-                return FADE; // Safe fallback
+                return null;
         }
     }
     

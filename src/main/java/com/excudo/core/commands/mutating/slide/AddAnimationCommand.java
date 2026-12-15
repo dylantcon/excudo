@@ -216,15 +216,31 @@ public class AddAnimationCommand implements Command {
         p.opt(TRANSPARENCY).ifPresent(v -> effectParams.put(AnimationBinding.PARAM_TRANSPARENCY, String.valueOf(v)));
         effectParams.put(AnimationBinding.PARAM_DELAY_MS, String.valueOf(p.get(DELAY)));
         effectParams.put(AnimationBinding.PARAM_DURATION_MS, String.valueOf(p.get(DURATION)));
-        putEffectOptions(p, AnimationType.parseType(p.get(TYPE)), effectParams);
+        String typeName = resolveTypeName(p.get(TYPE));
+        putEffectOptions(p, AnimationType.parseType(typeName), effectParams);
 
         Integer pStart = p.opt(PARAGRAPH_START).orElse(null);
         Integer pEnd = p.opt(PARAGRAPH_END).orElse(null);
         boolean hasParagraphRange = pStart != null && pEnd != null;
 
-        return new AddAnimationCommand(p.get(SLIDE), p.get(SPID), p.get(TYPE), p.get(DIRECTION),
+        return new AddAnimationCommand(p.get(SLIDE), p.get(SPID), typeName, p.get(DIRECTION),
             cleanTrigger, animationGroup, ctx.orchestrator(), ctx.groupIdManager(),
             effectParams, hasParagraphRange ? pStart : null, hasParagraphRange ? pEnd : null);
+    }
+
+    /**
+     * The effect to add; a name that isn't an effect is refused rather than
+     * played as a fade, which is what parsing alone falls back to.
+     */
+    private static String resolveTypeName(String name) {
+        String trimmed = name == null ? "" : name.trim();
+        if (AnimationType.parseKnown(trimmed) != null) return trimmed;
+        List<String> names = new java.util.ArrayList<>();
+        for (AnimationType t : AnimationType.values()) names.add(t.getUserFriendlyName());
+        List<String> close = FuzzyMatcher.findTopMatches(trimmed.toLowerCase(), names, 3, 4);
+        throw new IllegalArgumentException("'" + name + "' isn't an animation type"
+            + (close.isEmpty() ? "" : "; did you mean " + String.join(", ", close) + "?")
+            + " list_animation_types has them all.");
     }
 
     /**
