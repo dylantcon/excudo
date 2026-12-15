@@ -36,7 +36,7 @@ public class CodeHighlightTest {
         orchestrator = new PPTXOrchestratorImpl();
         orchestrator.initialize(PresentationScaffolder.scaffoldDocument("excudo"));
         orchestrator.createSlide(1, "Code", "slideLayout7");
-        dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new CommandInvoker());
+        dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator));
     }
 
     @Test

@@ -43,7 +43,7 @@ public class Tier6ExpressivenessTest {
         orchestrator.createSlide(1, "Tier6", "slideLayout7");
         ctx = new CommandContext(orchestrator, null);
         factory = new CommandFactory(orchestrator);
-        dispatcher = new ToolDispatcher(orchestrator, factory, new CommandInvoker());
+        dispatcher = new ToolDispatcher(orchestrator, factory, new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator));
     }
 
     @Test

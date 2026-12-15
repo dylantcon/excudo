@@ -29,7 +29,7 @@ public class RunPropertyOrderTest {
         PPTXOrchestratorImpl orchestrator = new PPTXOrchestratorImpl();
         orchestrator.initialize(PresentationScaffolder.scaffoldDocument("excudo"));
         orchestrator.createSlide(1, "Order", "slideLayout7");
-        ToolDispatcher dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new CommandInvoker());
+        ToolDispatcher dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator));
 
         String out = run(dispatcher, "[{\"type\":\"add-shape\",\"slideNumber\":1,\"shapeType\":\"TEXT_BOX\","
             + "\"text\":\"Readable\",\"x\":914400,\"y\":914400,\"width\":3000000,\"height\":800000}]");

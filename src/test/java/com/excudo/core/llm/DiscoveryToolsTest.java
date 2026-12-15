@@ -29,7 +29,7 @@ public class DiscoveryToolsTest {
     public void setUp() {
         StubPPTXOrchestrator orch = new StubPPTXOrchestrator();
         CommandFactory cf = new CommandFactory(orch);
-        dispatcher = new ToolDispatcher(orch, cf, new CommandInvoker());
+        dispatcher = new ToolDispatcher(orch, cf, new com.excudo.test.utils.UndoRedoCheckingInvoker(orch));
     }
 
     @Test

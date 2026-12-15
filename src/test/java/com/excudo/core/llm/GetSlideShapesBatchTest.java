@@ -42,7 +42,7 @@ public class GetSlideShapesBatchTest {
         orchestrator.createSlide(2, "S2", "slideLayout2");
         orchestrator.createSlide(3, "S3", "slideLayout2");
         CommandFactory cf = new CommandFactory(orchestrator);
-        dispatcher = new ToolDispatcher(orchestrator, cf, new CommandInvoker());
+        dispatcher = new ToolDispatcher(orchestrator, cf, new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator));
 
         addRect(1, "Marker_S1");
         addRect(2, "Marker_S2");

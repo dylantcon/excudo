@@ -16,7 +16,7 @@ public class DeckToolsWithoutDeckTest {
     @Test
     public void toolsThatReadTheDeckAskForOneFirst() throws Exception {
         PPTXOrchestratorImpl orchestrator = new PPTXOrchestratorImpl();
-        ToolDispatcher dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new CommandInvoker());
+        ToolDispatcher dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator));
         for (String tool : new String[] {"get_available_layouts", "get_slide_shapes", "get_shape_detail",
                 "get_slide_animations", "validate_layout", "get_shape_style", "get_transition"}) {
             String out = dispatcher.dispatch(tool, "{\"slideNumber\":1,\"targetSpid\":2}");

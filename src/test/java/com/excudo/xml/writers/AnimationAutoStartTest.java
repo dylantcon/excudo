@@ -75,7 +75,7 @@ public class AnimationAutoStartTest {
     @Test
     public void theListingSaysItStartsWhenTheSlideOpens() {
         add(fade(a).afterPrevious().build());
-        ToolDispatcher dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new CommandInvoker());
+        ToolDispatcher dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator));
         String out = dispatcher.dispatch("get_slide_animations", "{\"slideNumber\":1}");
         assertTrue(out, out.contains("after-previous (starts when the slide opens)"));
     }

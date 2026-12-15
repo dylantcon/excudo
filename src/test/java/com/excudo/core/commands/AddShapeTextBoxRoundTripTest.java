@@ -41,7 +41,7 @@ public class AddShapeTextBoxRoundTripTest {
         orchestrator.createSlide(1, "TBT", "slideLayout2");
         ctx = new CommandContext(orchestrator, null);
         CommandFactory cf = new CommandFactory(orchestrator);
-        dispatcher = new ToolDispatcher(orchestrator, cf, new CommandInvoker());
+        dispatcher = new ToolDispatcher(orchestrator, cf, new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator));
     }
 
     @Test

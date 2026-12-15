@@ -33,7 +33,7 @@ public class BatchRollbackTest {
         orchestrator = new PPTXOrchestratorImpl();
         orchestrator.initialize(PresentationScaffolder.scaffoldDocument("excudo"));
         orchestrator.createSlide(1, "One", "slideLayout7");
-        invoker = new CommandInvoker();
+        invoker = new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator);
         dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), invoker);
     }
 

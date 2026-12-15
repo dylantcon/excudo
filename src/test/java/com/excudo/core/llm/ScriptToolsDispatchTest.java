@@ -34,7 +34,7 @@ public class ScriptToolsDispatchTest {
             new ShapeGeometry(1_000_000, 1_000_000, 2_000_000, 1_000_000),
             "", "Rect", ShapeStyle.defaultStyle());
         CommandFactory cf = new CommandFactory(orchestrator);
-        dispatcher = new ToolDispatcher(orchestrator, cf, new CommandInvoker());
+        dispatcher = new ToolDispatcher(orchestrator, cf, new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator));
     }
 
     @Test

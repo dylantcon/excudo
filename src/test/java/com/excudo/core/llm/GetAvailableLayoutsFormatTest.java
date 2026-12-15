@@ -27,7 +27,7 @@ public class GetAvailableLayoutsFormatTest {
         PPTXOrchestratorImpl orch = new PPTXOrchestratorImpl();
         orch.initialize(doc);
         CommandFactory cf = new CommandFactory(orch);
-        dispatcher = new ToolDispatcher(orch, cf, new CommandInvoker());
+        dispatcher = new ToolDispatcher(orch, cf, new com.excudo.test.utils.UndoRedoCheckingInvoker(orch));
     }
 
     @Test

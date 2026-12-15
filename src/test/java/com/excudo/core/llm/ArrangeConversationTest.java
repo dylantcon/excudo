@@ -73,7 +73,7 @@ public class ArrangeConversationTest {
 
     private static AgenticLLMService service(ScriptedClient client, ArrangeConversation convo) {
         StubPPTXOrchestrator stub = new StubPPTXOrchestrator();
-        AgenticLLMService s = new AgenticLLMService(client, stub, new CommandFactory(stub), new CommandInvoker());
+        AgenticLLMService s = new AgenticLLMService(client, stub, new CommandFactory(stub), new com.excudo.test.utils.UndoRedoCheckingInvoker(stub));
         s.setConversation(convo);
         return s;
     }

@@ -36,7 +36,7 @@ public class SpeakerNotesTest {
         orchestrator.createSlide(2, "Two", "slideLayout7");
         orchestrator.createSlide(3, "Three", "slideLayout7");
         doc = orchestrator.getContext().get().getDocument();
-        dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new CommandInvoker());
+        dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator));
     }
 
     @Test

@@ -32,7 +32,7 @@ public class TranslucentFillContrastTest {
         PPTXOrchestratorImpl orchestrator = new PPTXOrchestratorImpl();
         orchestrator.initialize(PresentationScaffolder.scaffoldDocument("excudo"));
         orchestrator.createSlide(1, "Cards", "slideLayout7");
-        ToolDispatcher dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new CommandInvoker());
+        ToolDispatcher dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator));
         return ShapeUnitsTest.run(dispatcher, "["
             + "{\"type\":\"add-shape\",\"slideNumber\":1,\"shapeType\":\"RECTANGLE\",\"x\":914400,\"y\":914400,"
             + "\"width\":5000000,\"height\":3000000,\"fillColor\":\"58A6FF\",\"fillAlpha\":" + alpha + "},"

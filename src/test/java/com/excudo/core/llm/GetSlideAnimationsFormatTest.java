@@ -38,7 +38,7 @@ public class GetSlideAnimationsFormatTest {
         orchestrator.initialize(doc);
         orchestrator.createSlide(1, "Anim", "slideLayout2");
         CommandFactory cf = new CommandFactory(orchestrator);
-        dispatcher = new ToolDispatcher(orchestrator, cf, new CommandInvoker());
+        dispatcher = new ToolDispatcher(orchestrator, cf, new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator));
 
         rectSpid1 = addRect(1, "AnimTarget1");
         rectSpid2 = addRect(1, "AnimTarget2");
