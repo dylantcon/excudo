@@ -53,7 +53,7 @@ public class CrossLayoutRetargetTest {
         String json = CommandSpecJson.toJsonArray(List.of(add, orphanedMove));
 
         RunSlideScriptCommand cmd = new RunSlideScriptCommand(2, json, orch, null);
-        new com.excudo.test.utils.UndoRedoCheckingInvoker(orch).executeCommand(cmd);
+        new com.excudo.test.utils.CheckingInvoker(orch).executeCommand(cmd);
 
         assertTrue("Apply must not throw on cross-layout missing SPID", cmd.isExecuted());
         assertEquals("AddShape applied; Move skipped", 1, cmd.getAppliedSpecCount());
@@ -83,7 +83,7 @@ public class CrossLayoutRetargetTest {
             .script().topologicalOrder();
         String json = CommandSpecJson.toJsonArray(specs);
         RunSlideScriptCommand cmd = new RunSlideScriptCommand(2, json, orch, null);
-        new com.excudo.test.utils.UndoRedoCheckingInvoker(orch).executeCommand(cmd);
+        new com.excudo.test.utils.CheckingInvoker(orch).executeCommand(cmd);
 
         assertEquals("No specs skipped on a clean same-layout apply",
             0, cmd.getSkippedSpecCount());
@@ -105,7 +105,7 @@ public class CrossLayoutRetargetTest {
         String json = CommandSpecJson.toJsonArray(List.of(orphanedConn));
 
         RunSlideScriptCommand cmd = new RunSlideScriptCommand(2, json, orch, null);
-        new com.excudo.test.utils.UndoRedoCheckingInvoker(orch).executeCommand(cmd);
+        new com.excudo.test.utils.CheckingInvoker(orch).executeCommand(cmd);
 
         assertTrue("Apply must not throw", cmd.isExecuted());
         assertEquals(0, cmd.getAppliedSpecCount());

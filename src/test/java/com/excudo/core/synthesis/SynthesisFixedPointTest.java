@@ -218,7 +218,7 @@ public class SynthesisFixedPointTest {
     private static void applyTo(PPTXOrchestratorImpl orch, List<CommandSpec> specs, int target) {
         String json = CommandSpecJson.toJsonArray(specs);
         RunSlideScriptCommand cmd = new RunSlideScriptCommand(target, json, orch, null);
-        new com.excudo.test.utils.UndoRedoCheckingInvoker(orch).executeCommand(cmd);
+        new com.excudo.test.utils.CheckingInvoker(orch).executeCommand(cmd);
         assertTrue("Apply to slide " + target + " must succeed", cmd.isExecuted());
         assertTrue("No specs may be skipped on a same-layout apply: "
             + cmd.getRuntimeWarnings(), cmd.getRuntimeWarnings().isEmpty());

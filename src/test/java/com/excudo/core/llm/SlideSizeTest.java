@@ -23,7 +23,7 @@ public class SlideSizeTest {
         orchestrator.initialize(PresentationScaffolder.scaffoldDocument("excudo"));
         orchestrator.createSlide(1, "One", "slideLayout7");
         ToolDispatcher dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator),
-            new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator));
+            new com.excudo.test.utils.CheckingInvoker(orchestrator));
         String overview = dispatcher.dispatch("get_presentation_overview", "{}");
         assertTrue(overview, overview.contains("Slide size: 12192000 x 6858000 EMU (13.33 x 7.5 in)"));
         assertEquals(SlideSize.WIDESCREEN, SlideSize.of(orchestrator.getContext().get().getDocument()));

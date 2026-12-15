@@ -189,7 +189,7 @@ public class SynthesisStressTest {
         PPTXOrchestratorImpl orch = newScaffolded();
         orch.createSlide(1, "CodeBox", "slideLayout7");
         CommandFactory cf = new CommandFactory(orch);
-        ToolDispatcher dispatcher = new ToolDispatcher(orch, cf, new com.excudo.test.utils.UndoRedoCheckingInvoker(orch));
+        ToolDispatcher dispatcher = new ToolDispatcher(orch, cf, new com.excudo.test.utils.CheckingInvoker(orch));
 
         String created = dispatcher.dispatch("create_code_box",
             "{\"slideNumber\":1,\"code\":\"int x = 1;\\nint y = 2;\",\"language\":\"java\"}");
@@ -235,7 +235,7 @@ public class SynthesisStressTest {
         PPTXOrchestratorImpl orch = newScaffolded();
         orch.createSlide(1, "Diagram", "slideLayout7");
         CommandFactory cf = new CommandFactory(orch);
-        ToolDispatcher dispatcher = new ToolDispatcher(orch, cf, new com.excudo.test.utils.UndoRedoCheckingInvoker(orch));
+        ToolDispatcher dispatcher = new ToolDispatcher(orch, cf, new com.excudo.test.utils.CheckingInvoker(orch));
 
         String mermaid = "graph TD\\n  A --> B\\n  B --> C";
         String created = dispatcher.dispatch("create_diagram",

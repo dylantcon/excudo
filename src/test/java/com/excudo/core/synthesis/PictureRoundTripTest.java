@@ -70,7 +70,7 @@ public class PictureRoundTripTest {
         String json = CommandSpecJson.toJsonArray(specs);
         RunSlideScriptCommand cmd = new RunSlideScriptCommand(
             targetSlide, json, orch, null);
-        new com.excudo.test.utils.UndoRedoCheckingInvoker(orch).executeCommand(cmd);
+        new com.excudo.test.utils.CheckingInvoker(orch).executeCommand(cmd);
         assertTrue("RunSlideScriptCommand must succeed without aborting on picture",
             cmd.isExecuted());
 

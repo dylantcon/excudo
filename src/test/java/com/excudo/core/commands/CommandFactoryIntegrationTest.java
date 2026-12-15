@@ -47,12 +47,12 @@ public class CommandFactoryIntegrationTest {
 
         slideCreator = orchestrator.getContext().get().getSlideCreator();
         commandFactory = new CommandFactory(orchestrator);
-        commandInvoker = new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator);
+        commandInvoker = new com.excudo.test.utils.CheckingInvoker(orchestrator);
     }
 
     @BeforeEach
     void resetInvoker() {
-        commandInvoker = new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator);
+        commandInvoker = new com.excudo.test.utils.CheckingInvoker(orchestrator);
     }
 
     @Test

@@ -38,7 +38,7 @@ public class CodeBoxRoundTripTest {
         orchestrator.initialize(doc);
         orchestrator.createSlide(1, "CodeBox", "slideLayout7");
         CommandFactory cf = new CommandFactory(orchestrator);
-        dispatcher = new ToolDispatcher(orchestrator, cf, new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator));
+        dispatcher = new ToolDispatcher(orchestrator, cf, new com.excudo.test.utils.CheckingInvoker(orchestrator));
     }
 
     @Test

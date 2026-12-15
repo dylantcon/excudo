@@ -70,7 +70,7 @@ public final class StrictRoundTrip {
         List<CommandSpec> specs = synth.script().topologicalOrder();
         String json = CommandSpecJson.toJsonArray(specs);
         RunSlideScriptCommand cmd = new RunSlideScriptCommand(targetSlide, json, orch, null);
-        new com.excudo.test.utils.UndoRedoCheckingInvoker(orch).executeCommand(cmd);
+        new com.excudo.test.utils.CheckingInvoker(orch).executeCommand(cmd);
         assertTrue("Script run must succeed: " + cmd.getDescription(), cmd.isExecuted());
 
         SlideState target = builder.current(targetSlide);

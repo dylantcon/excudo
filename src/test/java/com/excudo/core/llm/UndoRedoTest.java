@@ -29,7 +29,7 @@ public class UndoRedoTest {
         orchestrator.initialize(PresentationScaffolder.scaffoldDocument("excudo"));
         orchestrator.createSlide(1, "One", "slideLayout7");
         orchestrator.createSlide(2, "Two", "slideLayout7");
-        invoker = new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator);
+        invoker = new com.excudo.test.utils.CheckingInvoker(orchestrator);
         dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), invoker);
         a = add("\"x\":\"1in\",\"y\":\"1in\",\"width\":\"2in\",\"height\":\"1in\",\"text\":\"A\"");
         b = add("\"x\":\"5in\",\"y\":\"3in\",\"width\":\"2in\",\"height\":\"1in\",\"text\":\"B\"");

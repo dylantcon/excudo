@@ -373,7 +373,7 @@ public class AnimationSchemaValidationTest {
         nvGrpSpPr.appendChild(nvPr);
 
         // grpSpPr (required by CT_GroupShape)
-        Element grpSpPr = doc.createElementNS(A_NS, "a:grpSpPr");
+        Element grpSpPr = doc.createElementNS(P_NS, "p:grpSpPr"); // PresentationML, as the schema has it
         spTree.appendChild(grpSpPr);
 
         // Add a minimal transform to grpSpPr

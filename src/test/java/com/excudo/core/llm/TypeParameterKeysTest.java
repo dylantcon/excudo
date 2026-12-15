@@ -33,7 +33,7 @@ public class TypeParameterKeysTest {
         orchestrator.initialize(doc);
         orchestrator.createSlide(1, "One", "slideLayout7");
         orchestrator.createSlide(2, "Two", "slideLayout7");
-        dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator));
+        dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new com.excudo.test.utils.CheckingInvoker(orchestrator));
     }
 
     @Test

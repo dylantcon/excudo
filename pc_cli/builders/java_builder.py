@@ -638,8 +638,17 @@ public class JavaFXTest extends Application {
             try:
                 shutil.copytree(resources_dir, self.build_dir, dirs_exist_ok=True)
                 print("+ Resources copied successfully")
-                return True
             except Exception as e:
                 print(f"! Resource copying failed: {e}")
+                return False
+        # Test resources (the ECMA-376 schemas, among others) go on the test
+        # classpath, build/test, as Maven's target/test-classes. Uncopied, every
+        # schema check found no schema and was skipped.
+        test_resources = self.project_root / "src/test/resources"
+        if test_resources.exists():
+            try:
+                shutil.copytree(test_resources, self.build_dir / "test", dirs_exist_ok=True)
+            except Exception as e:
+                print(f"! Test resource copying failed: {e}")
                 return False
         return True

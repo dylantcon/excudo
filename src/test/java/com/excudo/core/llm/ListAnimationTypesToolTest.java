@@ -29,7 +29,7 @@ public class ListAnimationTypesToolTest {
         PPTXOrchestratorImpl orch = new PPTXOrchestratorImpl();
         orch.initialize(doc);
         CommandFactory cf = new CommandFactory(orch);
-        dispatcher = new ToolDispatcher(orch, cf, new com.excudo.test.utils.UndoRedoCheckingInvoker(orch));
+        dispatcher = new ToolDispatcher(orch, cf, new com.excudo.test.utils.CheckingInvoker(orch));
     }
 
     @Test

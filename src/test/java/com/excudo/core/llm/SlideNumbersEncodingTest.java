@@ -25,7 +25,7 @@ public class SlideNumbersEncodingTest {
         orchestrator.createSlide(1, "One", "slideLayout2");
         orchestrator.createSlide(2, "Two", "slideLayout2");
         orchestrator.createSlide(3, "Three", "slideLayout2");
-        dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator));
+        dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new com.excudo.test.utils.CheckingInvoker(orchestrator));
     }
 
     @Test

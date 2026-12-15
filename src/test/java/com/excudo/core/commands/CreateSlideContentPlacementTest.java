@@ -100,7 +100,7 @@ public class CreateSlideContentPlacementTest {
         batch.add(cmd);
         JsonObject in = new JsonObject();
         in.addProperty("commands", batch.toString());
-        String out = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator))
+        String out = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new com.excudo.test.utils.CheckingInvoker(orchestrator))
             .dispatch("execute_commands", in.toString());
         assertTrue(out, out.startsWith("OK"));
     }

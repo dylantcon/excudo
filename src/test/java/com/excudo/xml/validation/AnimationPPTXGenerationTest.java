@@ -213,7 +213,7 @@ public class AnimationPPTXGenerationTest {
         Element nvPr = doc.createElementNS(P_NS, "p:nvPr");
         nvGrpSpPr.appendChild(nvPr);
 
-        Element grpSpPr = doc.createElementNS(A_NS, "a:grpSpPr");
+        Element grpSpPr = doc.createElementNS(P_NS, "p:grpSpPr"); // PresentationML, as the schema has it
         spTree.appendChild(grpSpPr);
 
         Element xfrm = doc.createElementNS(A_NS, "a:xfrm");

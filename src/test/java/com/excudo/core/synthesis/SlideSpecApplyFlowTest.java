@@ -137,7 +137,7 @@ public class SlideSpecApplyFlowTest {
         orch.createSlide(1, "Source", "slideLayout7");
         orch.createSlide(2, "Target", "slideLayout7");
         CommandFactory cf = new CommandFactory(orch);
-        ToolDispatcher dispatcher = new ToolDispatcher(orch, cf, new com.excudo.test.utils.UndoRedoCheckingInvoker(orch));
+        ToolDispatcher dispatcher = new ToolDispatcher(orch, cf, new com.excudo.test.utils.CheckingInvoker(orch));
         String created = dispatcher.dispatch("create_code_box",
             "{\"slideNumber\":1,\"code\":\"int x = 1;\",\"language\":\"java\"}");
         assertTrue("Code box creation must succeed: " + created,
@@ -158,7 +158,7 @@ public class SlideSpecApplyFlowTest {
         orch.createSlide(1, "Source", "slideLayout7");
         orch.createSlide(2, "Target", "slideLayout7");
         CommandFactory cf = new CommandFactory(orch);
-        ToolDispatcher dispatcher = new ToolDispatcher(orch, cf, new com.excudo.test.utils.UndoRedoCheckingInvoker(orch));
+        ToolDispatcher dispatcher = new ToolDispatcher(orch, cf, new com.excudo.test.utils.CheckingInvoker(orch));
         String created = dispatcher.dispatch("create_diagram",
             "{\"slideNumber\":1,\"mermaid\":\"graph TD\\n  A --> B\"}");
         assertFalse("Diagram creation must succeed: " + created,
@@ -280,7 +280,7 @@ public class SlideSpecApplyFlowTest {
 
         RunSlideScriptCommand cmd = new RunSlideScriptCommand(
             targetSlide, json, orch, null);
-        CommandInvoker invoker = new com.excudo.test.utils.UndoRedoCheckingInvoker(orch);
+        CommandInvoker invoker = new com.excudo.test.utils.CheckingInvoker(orch);
         invoker.executeCommand(cmd);
         return cmd;
     }

@@ -33,7 +33,7 @@ public class ShapeUnitsTest {
         PPTXOrchestratorImpl orchestrator = new PPTXOrchestratorImpl();
         orchestrator.initialize(PresentationScaffolder.scaffoldDocument("excudo"));
         orchestrator.createSlide(1, "Units", "slideLayout7");
-        ToolDispatcher dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator));
+        ToolDispatcher dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new com.excudo.test.utils.CheckingInvoker(orchestrator));
 
         String out = run(dispatcher, "[{\"type\":\"add-shape\",\"slideNumber\":1,\"shapeType\":\"RECTANGLE\","
             + "\"x\":838200,\"y\":\"1in\",\"width\":4000000,\"height\":\"72pt\"}]");

@@ -97,7 +97,7 @@ public class AgenticLLMServiceTest {
         // 30 lookup rounds > the 25-round budget; with 8 free, only 22 count
         LookupThenTextClient client = new LookupThenTextClient(30);
         StubPPTXOrchestrator stub = new StubPPTXOrchestrator();
-        AgenticLLMService service = new AgenticLLMService(client, stub, new CommandFactory(stub), new com.excudo.test.utils.UndoRedoCheckingInvoker(stub));
+        AgenticLLMService service = new AgenticLLMService(client, stub, new CommandFactory(stub), new com.excudo.test.utils.CheckingInvoker(stub));
 
         String result = service.processRequest("Add a fade");
 
@@ -110,7 +110,7 @@ public class AgenticLLMServiceTest {
     void freeLookupRoundsAreCapped() {
         LookupThenTextClient client = new LookupThenTextClient(1000);
         StubPPTXOrchestrator stub = new StubPPTXOrchestrator();
-        AgenticLLMService service = new AgenticLLMService(client, stub, new CommandFactory(stub), new com.excudo.test.utils.UndoRedoCheckingInvoker(stub));
+        AgenticLLMService service = new AgenticLLMService(client, stub, new CommandFactory(stub), new com.excudo.test.utils.CheckingInvoker(stub));
 
         service.processRequest("Add a fade");
 

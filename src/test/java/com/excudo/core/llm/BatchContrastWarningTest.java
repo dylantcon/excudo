@@ -53,7 +53,7 @@ public class BatchContrastWarningTest {
         PPTXOrchestratorImpl orchestrator = new PPTXOrchestratorImpl();
         orchestrator.initialize(PresentationScaffolder.scaffoldDocument(theme));
         orchestrator.createSlide(1, "Contrast", "slideLayout7");
-        return new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator));
+        return new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new com.excudo.test.utils.CheckingInvoker(orchestrator));
     }
 
     private static String textBox(String extra) {

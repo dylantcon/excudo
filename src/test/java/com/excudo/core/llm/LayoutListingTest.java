@@ -21,7 +21,7 @@ public class LayoutListingTest {
     public void eachPlaceholderIsListedOnceWithItsIdx() throws Exception {
         PPTXOrchestratorImpl orchestrator = new PPTXOrchestratorImpl();
         orchestrator.initialize(PresentationScaffolder.scaffoldDocument("excudo"));
-        String out = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator))
+        String out = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new com.excudo.test.utils.CheckingInvoker(orchestrator))
             .dispatch("get_available_layouts", "{}");
 
         String comparison = out.substring(out.indexOf("slideLayout5 - Comparison"), out.indexOf("slideLayout6"));
