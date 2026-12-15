@@ -126,7 +126,8 @@ public class CompositeEntranceFactoryTest {
         List<Element> elements = createEntranceElements(factory, AnimationType.SWIVEL);
 
         Element widthAnim = elements.get(2);
-        String fmla = widthAnim.getAttribute("fmla");
+        // On the first keyframe, as PowerPoint writes it; the schema doesn't allow it on p:anim
+        String fmla = ((org.w3c.dom.Element) widthAnim.getElementsByTagNameNS("*", "tav").item(0)).getAttribute("fmla");
         assertTrue("SWIVEL should have sin formula on ppt_w anim",
                    fmla.contains("sin") && fmla.contains("pi"));
     }

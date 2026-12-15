@@ -139,10 +139,6 @@ public class CompositeEntranceFactory extends AbstractAnimationFactory {
         Element anim = document.createElementNS(PRESENTATION_NS, "p:anim");
         anim.setAttribute("calcmode", "lin");
         anim.setAttribute("valueType", "num");
-        if (formula != null) {
-            anim.setAttribute("from", fromVal);
-            anim.setAttribute("to", toVal);
-        }
 
         Element cBhvr = createCommonBehavior(document, binding, "0", duration);
         anim.appendChild(cBhvr);
@@ -154,14 +150,14 @@ public class CompositeEntranceFactory extends AbstractAnimationFactory {
         attrName.setTextContent(attrNameValue);
         attrNameLst.appendChild(attrName);
 
-        if (formula != null) {
-            anim.setAttribute("fmla", formula);
-        }
-
-        // Add timing value list with from/to
+        // Timing value list with from/to. A formula goes on the first keyframe,
+        // as PowerPoint writes it (p:tav tm="0" fmla="..."): on p:anim the
+        // schema doesn't allow it
         Element tavLst = document.createElementNS(PRESENTATION_NS, "p:tavLst");
         anim.appendChild(tavLst);
-        tavLst.appendChild(createTimingValue(document, "0", fromVal));
+        Element first = createTimingValue(document, "0", fromVal);
+        if (formula != null) first.setAttribute("fmla", formula);
+        tavLst.appendChild(first);
         tavLst.appendChild(createTimingValue(document, "100000", toVal));
 
         return anim;
