@@ -99,6 +99,8 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
         .required(false)
         .build();
 
+    static final Parameter<Double> ROTATION = Parameter.ofDouble("rotation")
+        .description("Rotation in degrees, clockwise (e.g. -12)").required(false).build();
     static final Parameter<String> ANCHOR =
         Parameter.ofString("anchor", SetBodyPropsCommand::normalizeAnchor)
             .description("Vertical alignment of the text: top, middle or bottom. "
@@ -139,7 +141,8 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Add a shape to a slide")
         .llmEnabled(true)
-        .llmDescription("Add a new shape to a slide.")
+        .llmDescription("Add a new shape to a slide: any preset (list_shape_types), with fill, "
+            + "outline (colour, width, dash), corner radius, rotation and text.")
         .parameter(SLIDE)
         .parameter(SHAPE_TYPE)
         .parameter(TEXT)
@@ -151,6 +154,10 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
         .parameter(LINE_COLOR)
         .parameter(FILL_ALPHA)
         .parameter(LINE_ALPHA)
+        .parameter(com.excudo.core.commands.OutlineOptions.LINE_WIDTH)
+        .parameter(com.excudo.core.commands.OutlineOptions.LINE_DASH)
+        .parameter(com.excudo.core.commands.OutlineOptions.CORNER_RADIUS)
+        .parameter(ROTATION)
         .parameter(ALIGN)
         .parameter(ANCHOR)
         .parameter(FONT_FAMILY)
@@ -222,6 +229,12 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
         p.opt(UNDERLINE).ifPresent(v -> font.put("underline", "true".equalsIgnoreCase(v) || "1".equals(v)));
         if (!font.isEmpty()) command.setFontProperties(font);
         p.opt(ANCHOR).ifPresent(command::setAnchor);
+        com.excudo.core.commands.OutlineOptions outline = com.excudo.core.commands.OutlineOptions.from(p);
+        if (outline.headEnd() != null || outline.tailEnd() != null) {
+            throw new IllegalArgumentException("arrowheads belong to lines: use add-connector");
+        }
+        if (!outline.isEmpty()) command.outline = outline;
+        command.rotationDegrees = p.opt(ROTATION).filter(d -> d != 0).orElse(null);
         return command;
     }
 
@@ -231,6 +244,12 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
     public void setFontProperties(java.util.Map<String, Object> fontProperties) {
         this.fontProperties = fontProperties;
     }
+
+    /** Rotation in degrees, applied once the shape exists; null for upright. */
+    private Double rotationDegrees;
+
+    /** Outline width/dash and corner radius, applied once the shape exists; null for none. */
+    private com.excudo.core.commands.OutlineOptions outline;
 
     /** Vertical text alignment (t, ctr, b); null keeps the shape's default. */
     private String anchor;
@@ -374,6 +393,24 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
                         executed = false;
                         throw new CommandExecutionException(getDescription(), "execute",
                             "Failed to set the text's anchor: " + anchored.getMessage());
+                    }
+                }
+
+                if (outline != null || rotationDegrees != null) {
+                    try {
+                        if (outline != null) outline.applyTo(orchestrator, slideNumber, createdSpid);
+                        if (rotationDegrees != null) {
+                            ExecutionResult<Void> rotated = orchestrator.updateShapeGeometry(slideNumber, createdSpid,
+                                new ShapeGeometry(geometry.getX(), geometry.getY(), geometry.getWidth(),
+                                    geometry.getHeight(), (int) Math.round(rotationDegrees * 60000)));
+                            if (!rotated.isSuccess()) throw new IllegalStateException(rotated.getMessage());
+                        }
+                    } catch (RuntimeException e) {
+                        orchestrator.removeShape(slideNumber, createdSpid);
+                        createdSpid = null;
+                        executed = false;
+                        throw new CommandExecutionException(getDescription(), "execute",
+                            "Failed to set the outline or rotation: " + e.getMessage());
                     }
                 }
 

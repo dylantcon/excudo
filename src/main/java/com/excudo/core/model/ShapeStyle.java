@@ -12,12 +12,30 @@ public final class ShapeStyle {
     private final ShapeFill fill;        // null = no direct fill (theme decides)
     private final ShapeLine line;        // null = no direct line (theme decides)
     private final ThemeStyleRef themeStyle; // null = generate default
+    /** The preset geometry's adjust values (a:avLst gd), such as a rounded
+     *  rectangle's corner ("adj"). Empty = the preset's defaults. */
+    private final java.util.SortedMap<String, Long> adjustments;
 
     private ShapeStyle(ShapeFill fill, ShapeLine line, ThemeStyleRef themeStyle) {
+        this(fill, line, themeStyle, null);
+    }
+
+    private ShapeStyle(ShapeFill fill, ShapeLine line, ThemeStyleRef themeStyle,
+                       java.util.Map<String, Long> adjustments) {
         this.fill = fill;
         this.line = line;
         this.themeStyle = themeStyle;
+        this.adjustments = adjustments == null || adjustments.isEmpty()
+            ? java.util.Collections.emptySortedMap()
+            : java.util.Collections.unmodifiableSortedMap(new java.util.TreeMap<>(adjustments));
     }
+
+    /** A copy with these preset adjust values (replacing any it had). */
+    public ShapeStyle withAdjustments(java.util.Map<String, Long> adjustments) {
+        return new ShapeStyle(fill, line, themeStyle, adjustments);
+    }
+
+    public java.util.SortedMap<String, Long> getAdjustments() { return adjustments; }
 
     /** Default shape style -- theme-based accent1 fill/line, no direct overrides. */
     public static ShapeStyle defaultStyle() {
@@ -58,11 +76,12 @@ public final class ShapeStyle {
         if (!(o instanceof ShapeStyle that)) return false;
         return java.util.Objects.equals(fill, that.fill)
             && java.util.Objects.equals(line, that.line)
-            && java.util.Objects.equals(themeStyle, that.themeStyle);
+            && java.util.Objects.equals(themeStyle, that.themeStyle)
+            && adjustments.equals(that.adjustments);
     }
 
     @Override
     public int hashCode() {
-        return java.util.Objects.hash(fill, line, themeStyle);
+        return java.util.Objects.hash(fill, line, themeStyle, adjustments);
     }
 }

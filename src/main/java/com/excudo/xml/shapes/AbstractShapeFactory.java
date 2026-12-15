@@ -147,7 +147,11 @@ public abstract class AbstractShapeFactory implements ShapeFactory {
      */
     protected final Element createTransform(Document document, ShapeGeometry geometry) {
         Element xfrm = document.createElementNS(XMLConstants.DRAWING_NS, "a:xfrm");
-        
+        // A cloned shape's angle and flips arrive in its geometry
+        if (geometry.getRotation() != 0) xfrm.setAttribute("rot", String.valueOf(geometry.getRotation()));
+        if (geometry.isFlipH()) xfrm.setAttribute("flipH", "1");
+        if (geometry.isFlipV()) xfrm.setAttribute("flipV", "1");
+
         // Offset (position)
         Element off = document.createElementNS(XMLConstants.DRAWING_NS, "a:off");
         off.setAttribute("x", String.valueOf(geometry.getX()));

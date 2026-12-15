@@ -793,6 +793,33 @@ public class ShapeOrchestrationManager {
         });
     }
 
+    public ExecutionResult<Void> updateShapeLine(int slideNumber, int spid, com.excudo.core.model.ShapeLine line) {
+        return performShapeXMLOperation(slideNumber, "UpdateShapeLine", (document, writer) -> {
+            com.excudo.xml.builders.ShapeStyleXMLWriter.replaceLine(document, shapeElement(writer, spid), line);
+            return null;
+        });
+    }
+
+    public ExecutionResult<Void> updateShapeAdjustments(int slideNumber, int spid,
+            java.util.Map<String, Long> adjustments) {
+        return performShapeXMLOperation(slideNumber, "UpdateShapeAdjustments", (document, writer) -> {
+            org.w3c.dom.Element spPr = null;
+            for (org.w3c.dom.Node n = shapeElement(writer, spid).getFirstChild(); n != null; n = n.getNextSibling()) {
+                if (n instanceof org.w3c.dom.Element el && "spPr".equals(el.getLocalName())) spPr = el;
+            }
+            if (spPr == null) throw new IllegalStateException("SPID " + spid + " has no shape properties");
+            com.excudo.xml.builders.ShapeStyleXMLWriter.writeAdjustments(document, spPr, adjustments);
+            return null;
+        });
+    }
+
+    private static org.w3c.dom.Element shapeElement(com.excudo.xml.writers.SlideXMLWriter writer, int spid)
+            throws Exception {
+        org.w3c.dom.Element shape = writer.findShapeBySpid(spid);
+        if (shape == null) throw new IllegalArgumentException("Shape with SPID " + spid + " not found");
+        return shape;
+    }
+
     /**
      * Duplicate a shape within the same slide.
      *

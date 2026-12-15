@@ -302,15 +302,23 @@ public final class CommandSpecJson {
             if (l.getWidthEMU() != null) o.addProperty("widthEMU", l.getWidthEMU());
             if (l.getColor()    != null) o.add("color", ctx.serialize(l.getColor(), TextColor.class));
             if (l.getDashStyle()!= null) o.addProperty("dashStyle", l.getDashStyle());
+            if (l.getAlphaPercent() != null) o.addProperty("alpha", l.getAlphaPercent());
+            if (l.isNone())              o.addProperty("none", true);
+            if (l.getHeadEnd()  != null) o.addProperty("headEnd", l.getHeadEnd());
+            if (l.getTailEnd()  != null) o.addProperty("tailEnd", l.getTailEnd());
             return o;
         }
         @Override
         public ShapeLine deserialize(JsonElement el, Type t, JsonDeserializationContext ctx) {
             JsonObject o = el.getAsJsonObject();
+            if (o.has("none") && o.get("none").getAsBoolean()) return ShapeLine.noLine();
             Integer w = o.has("widthEMU") ? o.get("widthEMU").getAsInt() : null;
             TextColor c = o.has("color") ? ctx.deserialize(o.get("color"), TextColor.class) : null;
             String d = o.has("dashStyle") ? o.get("dashStyle").getAsString() : null;
-            return ShapeLine.of(w != null ? w : 0, c, d);
+            return ShapeLine.inherited().withWidthEMU(w).withColor(c).withDashStyle(d)
+                .withAlphaPercent(o.has("alpha") ? o.get("alpha").getAsInt() : null)
+                .withEnds(o.has("headEnd") ? o.get("headEnd").getAsString() : null,
+                          o.has("tailEnd") ? o.get("tailEnd").getAsString() : null);
         }
     }
 
@@ -352,6 +360,11 @@ public final class CommandSpecJson {
             if (s.getFill() != null)       o.add("fill",       ctx.serialize(s.getFill(), ShapeFill.class));
             if (s.getLine() != null)       o.add("line",       ctx.serialize(s.getLine(), ShapeLine.class));
             if (s.getThemeStyle() != null) o.add("themeStyle", ctx.serialize(s.getThemeStyle(), ThemeStyleRef.class));
+            if (!s.getAdjustments().isEmpty()) {
+                JsonObject adj = new JsonObject();
+                s.getAdjustments().forEach(adj::addProperty);
+                o.add("adjust", adj);
+            }
             return o;
         }
         @Override
@@ -361,7 +374,12 @@ public final class CommandSpecJson {
             ShapeLine line = o.has("line") ? ctx.deserialize(o.get("line"), ShapeLine.class) : null;
             ThemeStyleRef ref = o.has("themeStyle")
                 ? ctx.deserialize(o.get("themeStyle"), ThemeStyleRef.class) : null;
-            return ShapeStyle.of(fill, line, ref);
+            java.util.Map<String, Long> adjust = new java.util.TreeMap<>();
+            if (o.has("adjust")) {
+                o.getAsJsonObject("adjust").entrySet()
+                    .forEach(e -> adjust.put(e.getKey(), e.getValue().getAsLong()));
+            }
+            return ShapeStyle.of(fill, line, ref).withAdjustments(adjust);
         }
     }
 

@@ -182,7 +182,8 @@ public class SetStyleCommandTest {
 
         cmd.undo();
 
-        assertTrue(removeCalled[0]);
+        // Restored in place: removing it first lost its stacking place and animations
+        assertFalse(removeCalled[0]);
         assertSame(fakeElement, restoredElement[0]);
         assertFalse(cmd.isExecuted());
         assertFalse(cmd.canUndo());

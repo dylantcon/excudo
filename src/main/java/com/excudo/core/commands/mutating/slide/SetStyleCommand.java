@@ -41,9 +41,16 @@ public class SetStyleCommand implements Command {
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Set fill and line style on an existing shape")
         .llmEnabled(true)
-        .llmDescription("Set fill and line style on a shape.")
+        .llmDescription("Set a shape's fill and outline: colours, opacity, outline width and dash, "
+            + "arrowheads (lines and connectors), and a rounded rectangle's corner radius. "
+            + "Anything not given stays as it is.")
         .parameter(SLIDE).parameter(SPID)
         .parameter(FILL_COLOR).parameter(LINE_COLOR).parameter(FILL_ALPHA).parameter(LINE_ALPHA)
+        .parameter(com.excudo.core.commands.OutlineOptions.LINE_WIDTH)
+        .parameter(com.excudo.core.commands.OutlineOptions.LINE_DASH)
+        .parameter(com.excudo.core.commands.OutlineOptions.HEAD_END)
+        .parameter(com.excudo.core.commands.OutlineOptions.TAIL_END)
+        .parameter(com.excudo.core.commands.OutlineOptions.CORNER_RADIUS)
         .example("set-style 1 3 --fill-color FF5733")
         .example("set-style 1 3 --fill-color accent2 --line-color dk1")
         .build();
@@ -55,14 +62,16 @@ public class SetStyleCommand implements Command {
             com.excudo.core.commands.ShapeCommandFactory.parseShapeStyle(
                 p.opt(FILL_COLOR).orElse(null), p.opt(LINE_COLOR).orElse(null),
                 p.opt(FILL_ALPHA).orElse(null), p.opt(LINE_ALPHA).orElse(null));
-        if (style == null) style = com.excudo.core.model.ShapeStyle.defaultStyle();
-        return new SetStyleCommand(p.get(SLIDE), p.get(SPID), style, ctx.orchestrator());
+        com.excudo.core.commands.OutlineOptions outline = com.excudo.core.commands.OutlineOptions.from(p);
+        if (style == null && outline.isEmpty()) style = com.excudo.core.model.ShapeStyle.defaultStyle();
+        return new SetStyleCommand(p.get(SLIDE), p.get(SPID), style, outline, ctx.orchestrator());
     }
 
 
     private final int slideNumber;
     private final int spid;
-    private final ShapeStyle style;
+    private final ShapeStyle style; // null = colours untouched
+    private final com.excudo.core.commands.OutlineOptions outline;
     private final PPTXOrchestrator orchestrator;
     private boolean executed = false;
     private org.w3c.dom.Element capturedElement = null;
@@ -75,6 +84,12 @@ public class SetStyleCommand implements Command {
      */
     public SetStyleCommand(int slideNumber, int spid, ShapeStyle style,
                            PPTXOrchestrator orchestrator) {
+        this(slideNumber, spid, style, null, orchestrator);
+    }
+
+    public SetStyleCommand(int slideNumber, int spid, ShapeStyle style,
+                           com.excudo.core.commands.OutlineOptions outline,
+                           PPTXOrchestrator orchestrator) {
         if (orchestrator == null) {
             throw new IllegalArgumentException("PPTXOrchestrator cannot be null");
         }
@@ -84,12 +99,13 @@ public class SetStyleCommand implements Command {
         if (spid <= 0) {
             throw new IllegalArgumentException("SPID must be positive");
         }
-        if (style == null) {
+        if (style == null && (outline == null || outline.isEmpty())) {
             throw new IllegalArgumentException("ShapeStyle cannot be null");
         }
         this.slideNumber = slideNumber;
         this.spid = spid;
         this.style = style;
+        this.outline = outline;
         this.orchestrator = orchestrator;
     }
 
@@ -108,12 +124,23 @@ public class SetStyleCommand implements Command {
         }
         capturedElement = captureResult.getData().orElse(null);
 
-        ExecutionResult<Void> result =
-            orchestrator.updateShapeStyle(slideNumber, spid, style);
-        if (!result.isSuccess()) {
-            capturedElement = null;
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Failed to update shape style: " + result.getMessage());
+        if (style != null) {
+            ExecutionResult<Void> result =
+                orchestrator.updateShapeStyle(slideNumber, spid, style);
+            if (!result.isSuccess()) {
+                capturedElement = null;
+                throw new CommandExecutionException(getDescription(), "execute",
+                    "Failed to update shape style: " + result.getMessage());
+            }
+        }
+        if (outline != null && !outline.isEmpty()) {
+            try {
+                outline.applyTo(orchestrator, slideNumber, spid);
+            } catch (RuntimeException e) {
+                restoreCaptured();
+                capturedElement = null;
+                throw new CommandExecutionException(getDescription(), "execute", e.getMessage());
+            }
         }
 
         executed = true;
@@ -130,21 +157,19 @@ public class SetStyleCommand implements Command {
                 "No captured state available for undo");
         }
 
-        ExecutionResult<Void> removeResult = orchestrator.removeShape(slideNumber, spid);
-        if (!removeResult.isSuccess()) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "Failed to remove styled shape during undo: " + removeResult.getMessage());
-        }
+        restoreCaptured();
+        executed = false;
+        capturedElement = null;
+    }
 
+    /** Put the shape back as it was captured. */
+    private void restoreCaptured() {
         ExecutionResult<Void> restoreResult =
             orchestrator.restoreShape(slideNumber, capturedElement);
         if (!restoreResult.isSuccess()) {
             throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
                 "Failed to restore shape: " + restoreResult.getMessage());
         }
-
-        executed = false;
-        capturedElement = null;
     }
 
     @Override

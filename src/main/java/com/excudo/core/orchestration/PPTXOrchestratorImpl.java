@@ -685,6 +685,18 @@ public class PPTXOrchestratorImpl implements PPTXOrchestrator {
     }
 
     @Override
+    public ExecutionResult<Void> updateShapeLine(int slideNumber, int spid,
+            com.excudo.core.model.ShapeLine line) {
+        return shapeOrchestrationManager.updateShapeLine(slideNumber, spid, line);
+    }
+
+    @Override
+    public ExecutionResult<Void> updateShapeAdjustments(int slideNumber, int spid,
+            java.util.Map<String, Long> adjustments) {
+        return shapeOrchestrationManager.updateShapeAdjustments(slideNumber, spid, adjustments);
+    }
+
+    @Override
     public ExecutionResult<Integer> duplicateShape(int slideNumber, int spid,
             long offsetX, long offsetY) {
         return shapeOrchestrationManager.duplicateShape(slideNumber, spid, offsetX, offsetY);

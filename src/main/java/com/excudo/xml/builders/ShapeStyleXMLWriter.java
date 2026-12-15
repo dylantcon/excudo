@@ -4,6 +4,7 @@ import com.excudo.core.model.*;
 import com.excudo.core.utils.XMLConstants;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
+import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
 /**
@@ -50,6 +51,7 @@ public final class ShapeStyleXMLWriter {
             }
             writeFill(doc, spPr, style.getFill());
             writeLine(doc, spPr, style.getLine());
+            if (!style.getAdjustments().isEmpty()) writeAdjustments(doc, spPr, style.getAdjustments());
         }
 
         // Replace any pre-existing p:style siblings (idempotent re-style). Without this,
@@ -109,11 +111,11 @@ public final class ShapeStyleXMLWriter {
             case SOLID -> {
                 Element solidFill = doc.createElementNS(XMLConstants.DRAWING_NS, "a:solidFill");
                 appendColorElement(doc, solidFill, fill.getColor(), fill.getAlphaPercent());
-                spPr.appendChild(solidFill);
+                spPr.insertBefore(solidFill, firstOf(spPr, AFTER_FILL));
             }
             case NO_FILL -> {
                 Element noFill = doc.createElementNS(XMLConstants.DRAWING_NS, "a:noFill");
-                spPr.appendChild(noFill);
+                spPr.insertBefore(noFill, firstOf(spPr, AFTER_FILL));
             }
             case GRADIENT -> {
                 // Future: gradient stop list + angle
@@ -124,15 +126,18 @@ public final class ShapeStyleXMLWriter {
     /**
      * Write line element into spPr.
      */
-    static void writeLine(Document doc, Element spPr, ShapeLine line) {
+    public static void writeLine(Document doc, Element spPr, ShapeLine line) {
         if (line == null) return;
 
+        // Children in CT_LineProperties order: fill, dash, join, head, tail
         Element ln = doc.createElementNS(XMLConstants.DRAWING_NS, "a:ln");
-        if (line.getWidthEMU() != null) {
+        if (line.getWidthEMU() != null && line.getWidthEMU() > 0) {
             ln.setAttribute("w", String.valueOf(line.getWidthEMU()));
         }
 
-        if (line.getColor() != null) {
+        if (line.isNone()) {
+            ln.appendChild(doc.createElementNS(XMLConstants.DRAWING_NS, "a:noFill"));
+        } else if (line.getColor() != null) {
             Element solidFill = doc.createElementNS(XMLConstants.DRAWING_NS, "a:solidFill");
             appendColorElement(doc, solidFill, line.getColor(), line.getAlphaPercent());
             ln.appendChild(solidFill);
@@ -144,7 +149,72 @@ public final class ShapeStyleXMLWriter {
             ln.appendChild(prstDash);
         }
 
-        spPr.appendChild(ln);
+        for (String[] end : new String[][] {{"a:headEnd", line.getHeadEnd()}, {"a:tailEnd", line.getTailEnd()}}) {
+            if (end[1] == null) continue;
+            Element el = doc.createElementNS(XMLConstants.DRAWING_NS, end[0]);
+            el.setAttribute("type", end[1]);
+            ln.appendChild(el);
+        }
+
+        spPr.insertBefore(ln, firstOf(spPr, AFTER_LINE));
+    }
+
+    /** What follows the fill, and the line, in CT_ShapeProperties. */
+    private static final java.util.Set<String> AFTER_LINE =
+        java.util.Set.of("effectLst", "effectDag", "scene3d", "sp3d", "extLst");
+    private static final java.util.Set<String> AFTER_FILL;
+    static {
+        java.util.Set<String> s = new java.util.HashSet<>(AFTER_LINE);
+        s.add("ln");
+        AFTER_FILL = java.util.Set.copyOf(s);
+    }
+
+    /** The first child with one of these local names, or null to append. */
+    private static Node firstOf(Element parent, java.util.Set<String> names) {
+        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof Element el) {
+                String local = el.getLocalName() != null ? el.getLocalName() : el.getTagName().replaceFirst(".*:", "");
+                if (names.contains(local)) return n;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Set the preset geometry's adjust values (a:avLst), keeping any others
+     * it has. Custom geometry has no presets to adjust, so it's refused.
+     */
+    public static void writeAdjustments(Document doc, Element spPr, java.util.Map<String, Long> adjustments) {
+        Element prstGeom = findChild(spPr, "a:prstGeom");
+        if (prstGeom == null) throw new IllegalStateException("only a preset shape has adjust values");
+        Element avLst = findChild(prstGeom, "a:avLst");
+        if (avLst == null) {
+            avLst = doc.createElementNS(XMLConstants.DRAWING_NS, "a:avLst");
+            prstGeom.insertBefore(avLst, prstGeom.getFirstChild());
+        }
+        for (var e : adjustments.entrySet()) {
+            Element gd = null;
+            for (Node n = avLst.getFirstChild(); n != null; n = n.getNextSibling()) {
+                if (n instanceof Element el && e.getKey().equals(el.getAttribute("name"))) gd = el;
+            }
+            if (gd == null) {
+                gd = doc.createElementNS(XMLConstants.DRAWING_NS, "a:gd");
+                gd.setAttribute("name", e.getKey());
+                avLst.appendChild(gd);
+            }
+            gd.setAttribute("fmla", "val " + e.getValue());
+        }
+    }
+
+    /**
+     * Replace a shape's outline with {@code line}, leaving its fill and its
+     * theme style reference alone (set-style's colour path rewrites p:style).
+     */
+    public static void replaceLine(Document doc, Element shapeElem, ShapeLine line) {
+        Element spPr = findChild(shapeElem, "p:spPr");
+        if (spPr == null) throw new IllegalStateException("shape has no spPr");
+        removeChildrenByTagName(spPr, "a:ln");
+        writeLine(doc, spPr, line);
     }
 
     /**

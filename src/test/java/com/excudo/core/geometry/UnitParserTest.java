@@ -50,7 +50,7 @@ public class UnitParserTest {
 
     @Test(expected = IllegalArgumentException.class)
     public void testInvalidSuffix() {
-        UnitParser.parseToEmu("100cm");
+        UnitParser.parseToEmu("100ft");
     }
 
     @Test(expected = IllegalArgumentException.class)

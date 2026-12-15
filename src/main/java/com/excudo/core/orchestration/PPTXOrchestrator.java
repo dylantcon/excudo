@@ -385,6 +385,12 @@ public interface PPTXOrchestrator {
      */
     ExecutionResult<Void> updateShapeStyle(int slideNumber, int spid, ShapeStyle style);
 
+    /** Replace a shape's outline (a:ln), leaving its fill and theme style alone. */
+    ExecutionResult<Void> updateShapeLine(int slideNumber, int spid, com.excudo.core.model.ShapeLine line);
+
+    /** Set preset geometry adjust values (e.g. a rounded rectangle's "adj"), keeping the rest. */
+    ExecutionResult<Void> updateShapeAdjustments(int slideNumber, int spid, java.util.Map<String, Long> adjustments);
+
     /**
      * Duplicate a shape within the same slide, offsetting the clone's position.
      *

@@ -253,6 +253,18 @@ public class StubPPTXOrchestrator implements PPTXOrchestrator {
     }
 
     @Override
+    public ExecutionResult<Void> updateShapeLine(int slideNumber, int spid,
+                                                 com.excudo.core.model.ShapeLine line) {
+        return null;
+    }
+
+    @Override
+    public ExecutionResult<Void> updateShapeAdjustments(int slideNumber, int spid,
+                                                        java.util.Map<String, Long> adjustments) {
+        return null;
+    }
+
+    @Override
     public ExecutionResult<Integer> duplicateShape(int slideNumber, int spid,
                                                    long offsetX, long offsetY) {
         return null;

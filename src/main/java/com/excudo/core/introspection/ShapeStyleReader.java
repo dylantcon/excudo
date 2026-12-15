@@ -71,7 +71,24 @@ public final class ShapeStyleReader {
         ShapeLine line = readLine(spEl);
         ThemeStyleRef themeRef = readThemeStyleRef(spEl, shape.isTextBox());
 
-        return ShapeStyle.of(fill, line, themeRef);
+        return ShapeStyle.of(fill, line, themeRef).withAdjustments(readAdjustments(spEl));
+    }
+
+    /** The preset geometry's adjust values: a:prstGeom/a:avLst/a:gd fmla="val N". */
+    private java.util.Map<String, Long> readAdjustments(Element spEl) {
+        java.util.Map<String, Long> adjust = new java.util.TreeMap<>();
+        Element spPr = firstDmlChild(spEl, "spPr", PML_NS);
+        Element prstGeom = spPr != null ? firstDmlChild(spPr, "prstGeom", DML_NS) : null;
+        Element avLst = prstGeom != null ? firstDmlChild(prstGeom, "avLst", DML_NS) : null;
+        if (avLst == null) return adjust;
+        for (org.w3c.dom.Node n = avLst.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof Element gd && "gd".equals(gd.getLocalName())) {
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("val\\s+(-?\\d+)")
+                    .matcher(gd.getAttribute("fmla"));
+                if (m.matches()) adjust.put(gd.getAttribute("name"), Long.parseLong(m.group(1)));
+            }
+        }
+        return adjust;
     }
 
     // ========== Fill ==========
@@ -119,12 +136,18 @@ public final class ShapeStyleReader {
             ? prstDash.getAttribute("val")
             : "solid"; // absence of prstDash == solid per OOXML
 
-        // The writer requires width + color to emit a "solid"-style
-        // line; when either is missing we still return the partial
-        // information we can extract. ShapeLine.of accepts the same
-        // shape of input regardless of completeness.
-        int w = widthEMU != null ? widthEMU : 0;
-        return ShapeLine.of(w, color, dash);
+        // Partial lines are fine: an unset part is inherited from the theme.
+        // A missing width stays unset (writing w="0" made a hairline), and
+        // a:noFill is no outline, not an inherited one.
+        if (firstDmlChild(ln, "noFill", DML_NS) != null) return ShapeLine.noLine();
+        return ShapeLine.inherited().withWidthEMU(widthEMU).withColor(color).withDashStyle(dash)
+            .withAlphaPercent(solidFill != null ? readAlphaPercent(solidFill) : null)
+            .withEnds(endType(ln, "headEnd"), endType(ln, "tailEnd"));
+    }
+
+    private String endType(Element ln, String name) {
+        Element end = firstDmlChild(ln, name, DML_NS);
+        return end != null && end.hasAttribute("type") ? end.getAttribute("type") : null;
     }
 
     // ========== ThemeStyleRef ==========

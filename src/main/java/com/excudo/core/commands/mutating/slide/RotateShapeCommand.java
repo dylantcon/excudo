@@ -2,6 +2,11 @@ package com.excudo.core.commands.mutating.slide;
 
 import com.excudo.core.commands.meta.UndoCommand;
 import com.excudo.core.commands.Command;
+import com.excudo.core.commands.CommandClassRegistry;
+import com.excudo.core.commands.CommandContext;
+import com.excudo.core.parsing.CommandParameters;
+import com.excudo.core.parsing.CommandSchema;
+import com.excudo.core.parsing.Parameter;
 import com.excudo.core.commands.CommandExecutionException;
 
 import com.excudo.core.model.ShapeGeometry;
@@ -21,6 +26,29 @@ import com.excudo.core.results.ExecutionResult;
  * layer, so CommandSpec records stay at the user-intent abstraction.
  */
 public class RotateShapeCommand implements Command {
+
+    static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
+        .slideNumber().description("Slide number").llmName("slideNumber").required().build();
+    static final Parameter<Integer> SPID = Parameter.ofInt("spid")
+        .spid().description("Shape ID").llmName("targetSpid").required().build();
+    static final Parameter<Double> DEGREES = Parameter.ofDouble("degrees")
+        .description("Rotation in degrees, clockwise; 0 is upright, negative turns anticlockwise")
+        .required().build();
+
+    public static final CommandSchema SCHEMA = CommandSchema.builder()
+        .description("Rotate a shape to an angle about its centre")
+        .llmEnabled(true)
+        .llmDescription("Rotate a shape to an angle (degrees clockwise) about its centre. "
+            + "Sets the angle; it doesn't add to the current one.")
+        .parameter(SLIDE).parameter(SPID).parameter(DEGREES)
+        .example("rotate-shape 1 5 -12")
+        .build();
+
+    public static final String NAME = CommandClassRegistry.nameOf(RotateShapeCommand.class);
+
+    public static Command fromParameters(CommandParameters p, CommandContext ctx) {
+        return new RotateShapeCommand(p.get(SLIDE), p.get(SPID), p.get(DEGREES), ctx.orchestrator());
+    }
 
     private final int slideNumber;
     private final int spid;
