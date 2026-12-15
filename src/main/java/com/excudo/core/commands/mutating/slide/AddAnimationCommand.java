@@ -340,12 +340,29 @@ public class AddAnimationCommand implements Command {
             params.put(AnimationBinding.PARAM_CHAR_START, String.valueOf(binding.getCharStart()));
             params.put(AnimationBinding.PARAM_CHAR_END, String.valueOf(binding.getCharEnd()));
         }
+        // No constructor slot for these either; an effect read from a file
+        // has no durationMs param, so without them a clone lost its
+        // duration, delay and motion path
+        params = new HashMap<>(params);
+        if (binding.getMotionPath() != null && !params.containsKey(AnimationBinding.PARAM_MOTION_PATH)) {
+            params.put(AnimationBinding.PARAM_MOTION_PATH, binding.getMotionPath());
+        }
+        if (!params.containsKey(AnimationBinding.PARAM_DURATION_MS) && isWholeNumber(binding.getDuration())) {
+            params.put(AnimationBinding.PARAM_DURATION_MS, binding.getDuration());
+        }
+        if (!params.containsKey(AnimationBinding.PARAM_DELAY_MS) && isWholeNumber(binding.getDelay())) {
+            params.put(AnimationBinding.PARAM_DELAY_MS, binding.getDelay());
+        }
         Integer pStart = binding.getParagraphStart();
         Integer pEnd   = binding.getParagraphEnd();
         return new AddAnimationCommand(slideNumber, binding.getTargetSpid(), type, direction,
             trigger, animGroup, orchestrator, groupIdManager, params, pStart, pEnd);
     }
     
+    private static boolean isWholeNumber(String s) {
+        return s != null && s.matches("\\d+");
+    }
+
     /**
      * Derive the animation group from the trigger value.
      * Maps CLI trigger values to proper animation group values.

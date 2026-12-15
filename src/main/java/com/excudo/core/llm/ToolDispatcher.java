@@ -1171,6 +1171,7 @@ public class ToolDispatcher {
                             ? String.valueOf(binding.getTimingNodeId()) : "?");
                         sb.append(" | Target SPID ").append(binding.getTargetSpid());
                         sb.append(" | ").append(binding.getAnimationType());
+                        if (binding.isExitAnimation()) sb.append(" (exit)");
                         sb.append(" | ").append(binding.getAnimationGroup());
                         if (startsOnSlideOpen(slideNumber, binding.getTimingNodeId())) {
                             sb.append(" (starts when the slide opens)");

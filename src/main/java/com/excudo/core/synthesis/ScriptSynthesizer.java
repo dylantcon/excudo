@@ -624,10 +624,16 @@ public final class ScriptSynthesizer {
 
     private static void emitAnimationAdds(SlideStateDiff diff, int slideNumber,
             CommandScript.Builder builder, Map<Integer, CommandSpec> addShapeBySpid) {
+        CommandSpec previous = null;
         for (SlideStateDiff.AnimationAdded added : diff.animationsAdded()) {
             AnimationBinding b = added.binding();
             CommandSpec.AddAnimationSpec spec = new CommandSpec.AddAnimationSpec(slideNumber, b);
             builder.add(spec);
+            // In timeline order: a with-previous effect joins whichever click
+            // is last when it's added, so out of order it lands in the wrong
+            // click. The topo-sort alone releases them in shape order.
+            if (previous != null) builder.dependsOn(spec, previous);
+            previous = spec;
             // Edge: if the animation targets a newly-added shape, it
             // must run after that shape's AddShapeSpec. Baseline shapes
             // are already present, so no edge needed for them.

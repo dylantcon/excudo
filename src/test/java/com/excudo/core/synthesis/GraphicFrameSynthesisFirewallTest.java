@@ -111,11 +111,13 @@ public class GraphicFrameSynthesisFirewallTest {
      * (one PLACEHOLDER-typed content placeholder the projector doesn't
      * match, two snip-corner text boxes, two hexagons, one plain text
      * box), title Move/Rename/SetText, six more SetTextSpec, the slide
-     * transition, and two fade animations on the text box.
+     * transition, and three animations on the text box: two fades and a
+     * looping motion path (read since the parser learned animMotion-only
+     * effects; before, it was silently dropped).
      */
     private static List<String> nonTableSpecMultiset(File deck, int slide) {
         return List.of(
-            "AddAnimationSpec", "AddAnimationSpec",
+            "AddAnimationSpec", "AddAnimationSpec", "AddAnimationSpec",
             "AddShapeSpec", "AddShapeSpec", "AddShapeSpec",
             "AddShapeSpec", "AddShapeSpec", "AddShapeSpec",
             "MoveSpec", "RenameShapeSpec",

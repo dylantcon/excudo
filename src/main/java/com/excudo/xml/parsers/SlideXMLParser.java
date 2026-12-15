@@ -620,6 +620,18 @@ public class SlideXMLParser {
       spidStr = (String) xpath.evaluate(".//p:spTgt/@spid", animScaleElement, XPathConstants.STRING);
     }
     
+    if (targetElement == null) {
+      // Effects with none of those: spin and teeter (animRot only), motion
+      // paths (animMotion only). Unread, they vanished from listings, clones
+      // and undo.
+      Element other = (Element) xpath.evaluate(
+          ".//*[self::p:animRot or self::p:animMotion or self::p:animClr][.//p:spTgt/@spid]",
+          parElement, XPathConstants.NODE);
+      if (other != null) {
+        targetElement = other;
+        spidStr = (String) xpath.evaluate(".//p:spTgt/@spid", other, XPathConstants.STRING);
+      }
+    }
     if (spidStr.isEmpty() || targetElement == null) {
       return null; // No animation elements with valid spid found
     }
@@ -705,6 +717,12 @@ public class SlideXMLParser {
     }
 
     extractEffectParams(parElement, animType, builder);
+
+    if (animType.isMotionPath()) {
+      // Unread, a cloned path became the type's default path
+      String path = (String) xpath.evaluate(".//p:animMotion/@path", parElement, XPathConstants.STRING);
+      if (!path.isBlank()) builder.motionPath(path);
+    }
 
     // Set the correct transition type based on presetClass attribute
     if ("exit".equals(presetClass)) {
@@ -1152,6 +1170,15 @@ public class SlideXMLParser {
     try {
       int id = Integer.parseInt(presetID.trim());
       String cls = (presetClass != null) ? presetClass.trim().toLowerCase() : "entr";
+
+      // Motion paths: the path itself is read from p:animMotion
+      if ("path".equals(cls)) {
+        switch (id) {
+          case 42: return AnimationType.MOTION_LINEAR;
+          case 37: return AnimationType.MOTION_ARC;
+          default: return AnimationType.MOTION_CUSTOM;
+        }
+      }
 
       // Emphasis animations have their own ID space
       if ("emph".equals(cls)) {
