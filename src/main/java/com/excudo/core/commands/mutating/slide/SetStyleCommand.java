@@ -25,11 +25,13 @@ public class SetStyleCommand implements Command {
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
     static final Parameter<Integer> SPID = Parameter.ofInt("spid")
         .spid().description("Shape ID").llmName("targetSpid").required().build();
-    static final Parameter<String> FILL_COLOR = Parameter.ofString("fill-color")
-        .description("Fill color: hex (FF0000) or scheme name (accent1)")
+    static final Parameter<String> FILL_COLOR = Parameter.ofString("fill-color",
+            com.excudo.core.commands.ShapeCommandFactory::normalizeColorOrNone)
+        .description("Fill color: hex (FF0000), scheme name (accent1), or none for no fill")
         .llmName("fillColor").required(false).build();
-    static final Parameter<String> LINE_COLOR = Parameter.ofString("line-color")
-        .description("Line/border color: hex (FF0000) or scheme name (accent1)")
+    static final Parameter<String> LINE_COLOR = Parameter.ofString("line-color",
+            com.excudo.core.commands.ShapeCommandFactory::normalizeColorOrNone)
+        .description("Line/border color: hex (FF0000), scheme name (accent1), or none for no outline")
         .llmName("lineColor").required(false).build();
     static final Parameter<Integer> FILL_ALPHA = Parameter.ofInt("fill-alpha")
         .description("Fill opacity 0-100 (percent)")

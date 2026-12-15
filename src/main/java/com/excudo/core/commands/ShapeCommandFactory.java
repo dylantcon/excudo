@@ -52,14 +52,18 @@ public final class ShapeCommandFactory {
         ShapeFill fill = null;
         ShapeLine line = null;
 
-        if (fillColor != null && !fillColor.isEmpty()) {
+        if (NONE.equals(fillColor)) {
+            fill = ShapeFill.noFill();
+        } else if (fillColor != null && !fillColor.isEmpty()) {
             fill = isSchemeColor(fillColor)
                 ? ShapeFill.scheme(fillColor)
                 : ShapeFill.solid(fillColor);
             if (fillAlphaPercent != null) fill = fill.withAlphaPercent(fillAlphaPercent);
         }
 
-        if (lineColor != null && !lineColor.isEmpty()) {
+        if (NONE.equals(lineColor)) {
+            line = ShapeLine.noLine();
+        } else if (lineColor != null && !lineColor.isEmpty()) {
             TextColor lc = isSchemeColor(lineColor)
                 ? TextColor.scheme(lineColor)
                 : TextColor.hex(lineColor);
@@ -80,6 +84,16 @@ public final class ShapeCommandFactory {
      * or a theme colour name. Anything else used to be written as-is
      * ({@code <a:srgbClr val="red"/>}), which PowerPoint has to repair.
      */
+    /** A fill or line colour that may also be "none" (or "transparent"): no fill, no outline. */
+    public static final String NONE = "none";
+
+    public static String normalizeColorOrNone(String raw) {
+        if (raw != null && (raw.trim().equalsIgnoreCase(NONE) || raw.trim().equalsIgnoreCase("transparent"))) {
+            return NONE;
+        }
+        return normalizeColor(raw);
+    }
+
     public static String normalizeColor(String raw) {
         if (raw == null || raw.isBlank()) return null;
         String v = raw.trim();

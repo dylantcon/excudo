@@ -74,14 +74,14 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
     static final Parameter<Long> HEIGHT = Parameter.ofUnit("height")
         .description("Height: EMU (914400 = 1in), or with a unit: 72pt, 1in, 914400emu; a bare number under 10000 is points").required().build();
 
-    static final Parameter<String> FILL_COLOR = Parameter.ofString("fill-color", ShapeCommandFactory::normalizeColor)
-        .description("Fill color: hex (FF0000) or scheme name (accent1)")
+    static final Parameter<String> FILL_COLOR = Parameter.ofString("fill-color", ShapeCommandFactory::normalizeColorOrNone)
+        .description("Fill color: hex (FF0000), scheme name (accent1), or none for no fill")
         .llmName("fillColor")
         .required(false)
         .build();
 
-    static final Parameter<String> LINE_COLOR = Parameter.ofString("line-color", ShapeCommandFactory::normalizeColor)
-        .description("Line color: hex (000000) or scheme name (dk1)")
+    static final Parameter<String> LINE_COLOR = Parameter.ofString("line-color", ShapeCommandFactory::normalizeColorOrNone)
+        .description("Line color: hex (000000), scheme name (dk1), or none for no outline")
         .llmName("lineColor")
         .required(false)
         .build();

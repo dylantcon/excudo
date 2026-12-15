@@ -57,6 +57,24 @@ public class ShapeOutlineTest {
     }
 
     @Test
+    public void noFillAndNoOutline() {
+        int bare = add("\"shapeType\":\"RECTANGLE\",\"x\":\"1in\",\"y\":\"1in\",\"width\":\"2in\",\"height\":\"1in\","
+            + "\"text\":\"687\",\"fillColor\":\"none\",\"lineColor\":\"transparent\"");
+        Element spPr = child(shape(bare), "spPr");
+        String xml = serialize(spPr);
+        assertTrue("no fill: " + xml, hasChild(spPr, "noFill"));
+        assertTrue("no outline: " + xml, hasChild(child(spPr, "ln"), "noFill"));
+        assertFalse("no colour called none: " + xml, xml.contains("val=\"none\""));
+
+        int other = add("\"shapeType\":\"RECTANGLE\",\"x\":\"4in\",\"y\":\"1in\",\"width\":\"2in\",\"height\":\"1in\"");
+        ok("{\"type\":\"set-style\",\"slideNumber\":1,\"targetSpid\":" + other + ",\"fillColor\":\"none\"}");
+        assertTrue(hasChild(child(shape(other), "spPr"), "noFill"));
+        String bad = ShapeUnitsTest.run(dispatcher, "[{\"type\":\"set-style\",\"slideNumber\":1,\"targetSpid\":"
+            + other + ",\"fillColor\":\"red\"}]");
+        assertTrue("set-style checks its colours like add-shape: " + bad, bad.contains("Unrecognised colour"));
+    }
+
+    @Test
     public void setStyleChangesOnlyWhatItIsGiven() {
         int tile = add("\"shapeType\":\"RECTANGLE\",\"x\":\"1in\",\"y\":\"1in\",\"width\":\"2in\",\"height\":\"1in\","
             + "\"fillColor\":\"161B22\",\"lineColor\":\"58A6FF\"");
@@ -151,6 +169,13 @@ public class ShapeOutlineTest {
         NodeList sps = orchestrator.getContext().get().getDocument().getSlideDocument(slide)
             .getElementsByTagNameNS("*", "sp");
         return (Element) sps.item(sps.getLength() - 1);
+    }
+
+    private static boolean hasChild(Element parent, String localName) {
+        for (org.w3c.dom.Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (localName.equals(n.getLocalName())) return true;
+        }
+        return false;
     }
 
     /** The first descendant with this local name. */
