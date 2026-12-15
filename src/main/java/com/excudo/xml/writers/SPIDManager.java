@@ -261,9 +261,26 @@ public class SPIDManager {
      * counts as issued. Static for writers that have no session manager.
      */
     public static int nextSpidOnSlide(Document slide) {
-        int spid = Math.max(maxSpidInUse(slide), issuedSpidHighWater(slide)) + 1;
+        // A redo is issued the ids its first run was (IssuedIds)
+        String again = com.excudo.core.utils.IssuedIds.replayed("spid", id -> !inUse(slide, Integer.parseInt(id)));
+        int spid = again != null ? Integer.parseInt(again)
+            : Math.max(maxSpidInUse(slide), issuedSpidHighWater(slide)) + 1;
         recordIssuedSpid(slide, spid);
+        com.excudo.core.utils.IssuedIds.issued("spid", String.valueOf(spid));
         return spid;
+    }
+
+    private static boolean inUse(Document slide, int spid) {
+        String id = String.valueOf(spid);
+        NodeList ids = slide.getElementsByTagNameNS("*", "cNvPr");
+        for (int i = 0; i < ids.getLength(); i++) {
+            if (id.equals(((Element) ids.item(i)).getAttribute("id"))) return true;
+        }
+        NodeList targets = slide.getElementsByTagNameNS("*", "spTgt");
+        for (int i = 0; i < targets.getLength(); i++) {
+            if (id.equals(((Element) targets.item(i)).getAttribute("spid"))) return true;
+        }
+        return false;
     }
 
     /** Count an id chosen some other way (e.g. a group's id) as issued on this slide. */
@@ -299,6 +316,16 @@ public class SPIDManager {
         logger.debug("Registered SPID " + spid + " for '" + shapeName + "' on slide " + slideNumber);
     }
     
+    /**
+     * Forget what the registry holds for a slide number, before a new slide is
+     * built there. The registry isn't kept in step when slides are deleted or
+     * moved, so a slide made again at a number (a redo of create-slide) found
+     * its placeholders' ids "taken" and numbered them differently.
+     */
+    public void forgetSlide(int slideNumber) {
+        globalSpidRegistry.entrySet().removeIf(e -> e.getValue().slideNumber == slideNumber);
+    }
+
     /**
      * Get all SPIDs for a specific slide
      */

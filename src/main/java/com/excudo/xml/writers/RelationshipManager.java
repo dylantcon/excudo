@@ -347,6 +347,20 @@ public class RelationshipManager {
     return reservedRIdManager.getRIdForSlidePosition(slidePosition);
   }
 
+  private static boolean hasRelationshipId(Document rels, String id) {
+    if (rels == null) return false;
+    NodeList all = rels.getElementsByTagNameNS("*", "Relationship");
+    for (int i = 0; i < all.getLength(); i++) {
+      if (id.equals(((Element) all.item(i)).getAttribute("Id"))) return true;
+    }
+    return false;
+  }
+
+  /** Number a relationships file being written afresh from rId1. */
+  public void restartLocalRelationshipIds(String relsFilePath) {
+    perFileRelationshipCounters.put(relsFilePath, new AtomicInteger(1));
+  }
+
   public String allocateLocalRelationshipId(String relsFilePath) {
     AtomicInteger counter = perFileRelationshipCounters.get(relsFilePath);
     if (counter == null) {
@@ -362,8 +376,16 @@ public class RelationshipManager {
           relsFilePath, k -> new AtomicInteger(1));
     }
 
+    String kind = "rId:" + relsFilePath;
+    Document current = pptxDocument != null ? pptxDocument.getXmlPart(relsFilePath) : null;
+    String again = com.excudo.core.utils.IssuedIds.replayed(kind, id -> !hasRelationshipId(current, id));
+    if (again != null) {
+      com.excudo.core.utils.IssuedIds.issued(kind, again);
+      return again;
+    }
     int idNumber = counter.getAndIncrement();
     String candidateId = XMLConstants.RID_PREFIX + idNumber;
+    com.excudo.core.utils.IssuedIds.issued(kind, candidateId);
 
     logger.debug("Allocated local " + candidateId + " for " + relsFilePath);
     return candidateId;

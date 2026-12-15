@@ -85,15 +85,13 @@ public class AnimationOrchestrationManager {
                 document = parser.parseSlideDocument(slideFile);
             }
 
-            // Create SlideXMLWriter with optional GroupIdManager
-            com.excudo.xml.writers.SlideXMLWriter writer;
-            if (groupIdManager != null) {
-                writer = new com.excudo.xml.writers.SlideXMLWriter(
-                    document, context.getSpidManager(), groupIdManager);
-            } else {
-                writer = new com.excudo.xml.writers.SlideXMLWriter(
-                    document, context.getSpidManager());
-            }
+            // Build-group ids come from the slide (one more than its highest
+            // grpId), not the session's counter: that counter ran on across
+            // slides and never went back on undo, so a redone effect got a
+            // different grpId than it first had. The parameter is kept for
+            // callers but no longer decides the ids.
+            com.excudo.xml.writers.SlideXMLWriter writer = new com.excudo.xml.writers.SlideXMLWriter(
+                document, context.getSpidManager());
 
             // Apply animation based on type
             if (animationBinding.getAnimationType().isMotionPath()) {

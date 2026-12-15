@@ -93,6 +93,10 @@ public class RunSlideScriptCommand implements Command {
             throw new CommandExecutionException(getDescription(), "execute",
                 "Command has already been executed");
         }
+        // A redo runs it again: report this run, not the sum of both
+        runtimeWarnings.clear();
+        skippedSpecCount = 0;
+        appliedSpecCount = 0;
         List<CommandSpec> specs;
         try {
             specs = CommandSpecJson.fromJsonArray(scriptJson);

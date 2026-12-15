@@ -69,7 +69,10 @@ public class SlideCreator {
     final boolean hasTitle = layoutHasTitle;
 
     int result = pipeline.executeInsertion(insertPosition, null,
-        (slideNum) -> docBuilder.createBlankSlideDocument(slideTitle, slideNum, hasTitle));
+        (slideNum) -> {
+          spidManager.forgetSlide(slideNum);
+          return docBuilder.createBlankSlideDocument(slideTitle, slideNum, hasTitle);
+        });
 
     logger.info("Blank slide insertion complete");
     return result;
@@ -99,6 +102,7 @@ public class SlideCreator {
 
     int result = pipeline.executeInsertion(insertPosition, layoutId,
         (slideNum) -> {
+          spidManager.forgetSlide(slideNum);
           if (resolvedLayout != null) {
             return docBuilder.createSlideWithLayoutDocument(slideTitle, slideNum, resolvedLayout);
           } else {

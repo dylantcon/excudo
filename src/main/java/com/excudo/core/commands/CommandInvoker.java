@@ -22,6 +22,8 @@ public class CommandInvoker {
     
     private final Stack<Command> executedCommands = new Stack<>();
     private final Stack<Command> undoneCommands = new Stack<>();
+    /** Ids each command was issued, so a redo is issued them again (IssuedIds). */
+    private final java.util.Map<Command, java.util.Map<String, java.util.List<String>>> issuedIds = new java.util.WeakHashMap<>();
     private final int maxHistorySize;
     private int savePointSize = 0;
     private static final ComponentLogger logger = Logger.getLogger("SPID");
@@ -60,7 +62,8 @@ public class CommandInvoker {
         
         try {
             logger.debug("INVOKER EXECUTE: About to call command.execute()");
-            command.execute();
+            var ids = com.excudo.core.utils.IssuedIds.recording(command::execute);
+            if (!ids.isEmpty()) issuedIds.put(command, ids);
             logger.debug("INVOKER EXECUTE: command.execute() completed, checking isExecuted()");
             logger.debug("INVOKER EXECUTE: command.isExecuted()=" + command.isExecuted());
             
@@ -185,7 +188,8 @@ public class CommandInvoker {
         Command command = undoneCommands.pop();
         
         try {
-            command.execute();
+            com.excudo.core.utils.IssuedIds.replaying(
+                issuedIds.getOrDefault(command, java.util.Map.of()), command::execute);
             executedCommands.push(command);
             return true;
             

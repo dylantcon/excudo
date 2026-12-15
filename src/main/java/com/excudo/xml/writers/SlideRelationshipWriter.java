@@ -53,6 +53,8 @@ public class SlideRelationshipWriter {
       File relsFile = pathResolver.getSlideRelationshipFile(slideNumber);
       String relsFilePath = pathResolver.getRelativePathFromExtractedDir(relsFile);
 
+      // A new file: its ids start again at rId1, whatever a slide once here used
+      manager.restartLocalRelationshipIds(relsFilePath);
       String layoutRId = manager.allocateLocalRelationshipId(relsFilePath);
       String finalLayoutTarget = layoutTarget != null ? layoutTarget : XMLConstants.DEFAULT_SLIDE_LAYOUT_TARGET;
       Element layoutRel = manager.createRelationshipElementPublic(relsDoc, layoutRId,
