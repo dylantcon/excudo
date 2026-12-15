@@ -88,7 +88,16 @@ public final class TextBodyJsonParser {
         if (map.containsKey("b") && isTrue(map.get("b"))) builder.bold(true);
         if (map.containsKey("i") && isTrue(map.get("i"))) builder.italic(true);
         if (map.containsKey("u")) builder.underline(String.valueOf(map.get("u")));
-        if (map.containsKey("sz")) builder.fontSize(((Number) map.get("sz")).intValue());
+        if (map.containsKey("sz")) {
+            // Points, as set-text documents it; OOXML (and TextRun) count
+            // hundredths, so 16 was written as sz="16", a 0.16pt run the schema
+            // rejects (its minimum is 100)
+            double pt = ((Number) map.get("sz")).doubleValue();
+            if (pt < 1 || pt > 4000) {
+                throw new IllegalArgumentException("sz is a size in points, 1 to 4000, not " + map.get("sz"));
+            }
+            builder.fontSize((int) Math.round(pt * 100));
+        }
         if (map.containsKey("color")) builder.hexColor(String.valueOf(map.get("color")));
         if (map.containsKey("schemeColor")) builder.schemeColor(String.valueOf(map.get("schemeColor")));
         if (map.containsKey("font")) builder.fontFamily(String.valueOf(map.get("font")));
