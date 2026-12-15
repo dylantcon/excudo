@@ -193,12 +193,16 @@ public class SlideOrchestrationManager {
             }
             logger.debug("Removed slide relationship: {}", removedRId);
 
+            // The slide's own notes, named in its relationships; the registry
+            // isn't shifted when a slide is inserted, so it could name another
+            // slide's notes, which were then deleted with this one
+            int notesSequentialNumber = notesNumberFromRels(pptxDoc, slideNumber);
+
             // 2. Remove slide from PPTXDocument map
             pptxDoc.removeSlideDocument(slideNumber);
 
             // 3a. Remove notes slide from PPTXDocument and update registry
             com.excudo.utils.NotesSlideRegistry notesRegistry = context.getNotesSlideRegistry();
-            int notesSequentialNumber = notesRegistry.getNotesNumberForSlide(slideNumber);
             if (notesSequentialNumber != -1) {
                 deleteNotesSlideFiles(notesSequentialNumber, slideNumber);
                 notesRegistry.removeMapping(notesSequentialNumber);
@@ -570,6 +574,21 @@ public class SlideOrchestrationManager {
         } catch (Exception e) {
             logger.warn("Failed to rebuild slide Content_Types: {}", e.getMessage());
         }
+    }
+
+    /** The number of the notes slide this slide's relationships point at, or -1. */
+    private static int notesNumberFromRels(PPTXDocument pptxDoc, int slideNumber) {
+        org.w3c.dom.Document rels = pptxDoc.getXmlPart("ppt/slides/_rels/slide" + slideNumber + ".xml.rels");
+        if (rels == null) return -1;
+        org.w3c.dom.NodeList all = rels.getElementsByTagNameNS("*", "Relationship");
+        for (int i = 0; i < all.getLength(); i++) {
+            org.w3c.dom.Element r = (org.w3c.dom.Element) all.item(i);
+            if (!r.getAttribute("Type").endsWith("/notesSlide")) continue;
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("notesSlide(\\d+)\\.xml$")
+                .matcher(r.getAttribute("Target"));
+            if (m.find()) return Integer.parseInt(m.group(1));
+        }
+        return -1;
     }
 
     /**
