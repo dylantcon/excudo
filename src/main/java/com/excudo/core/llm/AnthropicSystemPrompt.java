@@ -114,7 +114,7 @@ public class AnthropicSystemPrompt {
         - delete: slideNumber(int)
         - copy: sourceSlide(int), targetPosition(int)
 
-        EMUs: 1 inch = 914400. Slide = 9144000 x 6858000.
+        EMUs: 1 inch = 914400. A 16:9 slide is 12192000 x 6858000; a 4:3 one 9144000 x 6858000.
 
         Text supports markdown: **bold**, *italic*, - bullets, 1. numbered lists.
         Indent bullets 2 spaces per nesting level. Use \\n for line breaks.

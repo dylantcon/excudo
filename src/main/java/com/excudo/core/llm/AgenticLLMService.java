@@ -623,7 +623,9 @@ public class AgenticLLMService {
             sb.append("\n").append(LLMToolDefinitions.getDeferredToolSummary()).append("\n");
         }
 
-        sb.append("COORDINATES: 914400 EMU = 1 inch. Slide = 9144000 x 6858000 EMU.");
+        com.excudo.core.model.SlideSize size = com.excudo.core.model.SlideSize.of(orchestrator == null ? null
+            : orchestrator.getContext().map(c -> c.getDocument()).orElse(null));
+        sb.append("COORDINATES: 914400 EMU = 1 inch. Slide = ").append(size.describe()).append(".");
 
         if (conversation != null) {
             String reference = conversation.referencePromptSection();

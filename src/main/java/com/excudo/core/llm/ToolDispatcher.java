@@ -230,6 +230,8 @@ public class ToolDispatcher {
             ContextService.PresentationContext ctx = getContextService().getPresentationContext();
             StringBuilder sb = new StringBuilder();
             sb.append("Slides: ").append(ctx.getSlideNumbers().size()).append("\n");
+            sb.append("Slide size: ").append(com.excudo.core.model.SlideSize.of(
+                orchestrator.getContext().map(c -> c.getDocument()).orElse(null)).describe()).append("\n");
             sb.append("Slide numbers: ").append(ctx.getSlideNumbers()).append("\n");
             // Include layout descriptions inline so the model can pick layouts
             // without needing a separate get_available_layouts call
@@ -2105,7 +2107,9 @@ public class ToolDispatcher {
             var registry = slideCtx.getSlideData().getShapeRegistry();
             List<SlideShape> shapes = registry.getAllShapes();
 
-            LayoutValidator validator = new LayoutValidator();
+            com.excudo.core.model.SlideSize size = com.excudo.core.model.SlideSize.of(
+                orchestrator.getContext().map(c -> c.getDocument()).orElse(null));
+            LayoutValidator validator = new LayoutValidator(size.width(), size.height());
             List<LayoutIssue> issues = new ArrayList<>(validator.validate(shapes, registry));
             issues.addAll(com.excudo.core.introspection.ContrastChecker.check(
                 orchestrator.getContext().get().getDocument(), slideNumber, shapes, orchestrator.getClrMap()));

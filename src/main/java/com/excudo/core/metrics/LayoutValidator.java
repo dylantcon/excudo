@@ -13,15 +13,23 @@ import java.util.List;
  */
 public final class LayoutValidator {
 
-    private static final long SLIDE_WIDTH = ArrangeEngine.SLIDE_WIDTH;
-    private static final long SLIDE_HEIGHT = ArrangeEngine.SLIDE_HEIGHT;
+    private final long SLIDE_WIDTH;
+    private final long SLIDE_HEIGHT;
+
+    /** For a 16:9 slide. */
+    public LayoutValidator() {
+        this(ArrangeEngine.SLIDE_WIDTH, ArrangeEngine.SLIDE_HEIGHT);
+    }
+
+    /** For a slide this size, in EMU: off-slide checks used 16:9 whatever the deck's size. */
+    public LayoutValidator(long slideWidth, long slideHeight) {
+        this.SLIDE_WIDTH = slideWidth;
+        this.SLIDE_HEIGHT = slideHeight;
+        this.collisionDetector = new SATCollisionDetector();
+    }
     private static final int MIN_READABLE_FONT_SIZE = 800; // 8pt in hundredths
 
     private final SATCollisionDetector collisionDetector;
-
-    public LayoutValidator() {
-        this.collisionDetector = new SATCollisionDetector();
-    }
 
     /**
      * Validate all shapes on a slide and return detected issues.
