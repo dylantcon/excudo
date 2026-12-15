@@ -318,7 +318,14 @@ public sealed interface CommandSpec permits
     record CreateGroupSpec(
             int slideNumber,
             List<Integer> childSpids,
-            String groupName) implements CommandSpec {
+            String groupName,
+            Integer sourceSpidHint) implements CommandSpec {
+
+        /** Without the source group's SPID: nothing later in the script can refer to it. */
+        public CreateGroupSpec(int slideNumber, List<Integer> childSpids, String groupName) {
+            this(slideNumber, childSpids, groupName, null);
+        }
+
         public CreateGroupSpec {
             validateSlide(slideNumber);
             Objects.requireNonNull(childSpids, "childSpids");

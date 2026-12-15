@@ -167,6 +167,13 @@ public class RunSlideScriptCommand implements Command {
                     if (allocated != null && source != null) {
                         spidMap.put(source, allocated);
                     }
+                } else if (rewritten instanceof CommandSpec.CreateGroupSpec groupSpec
+                        && cmd instanceof GroupShapesCommand groupCmd) {
+                    Integer allocated = groupCmd.getGroupSpid();
+                    Integer source = groupSpec.sourceSpidHint();
+                    if (allocated != null && source != null) {
+                        spidMap.put(source, allocated);
+                    }
                 } else if (rewritten instanceof CommandSpec.AddPictureSpec picSpec
                         && cmd instanceof com.excudo.core.commands.mutating.slide.AddPictureCommand picCmd) {
                     Integer allocated = picCmd.getCreatedSpid();

@@ -172,6 +172,6 @@ public final class SpecRewriter {
             }
         }
         if (!anyChanged) return s;
-        return new CommandSpec.CreateGroupSpec(s.slideNumber(), newChildren, s.groupName());
+        return new CommandSpec.CreateGroupSpec(s.slideNumber(), newChildren, s.groupName(), s.sourceSpidHint());
     }
 }

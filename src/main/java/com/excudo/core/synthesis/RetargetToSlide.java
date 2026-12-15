@@ -53,7 +53,7 @@ public final class RetargetToSlide {
                 targetSlide, s.transitionType(), s.speed(), s.autoAdvanceMs());
             case CommandSpec.ClearTransitionSpec s -> new CommandSpec.ClearTransitionSpec(targetSlide);
             case CommandSpec.CreateGroupSpec s   -> new CommandSpec.CreateGroupSpec(
-                targetSlide, s.childSpids(), s.groupName());
+                targetSlide, s.childSpids(), s.groupName(), s.sourceSpidHint());
             case CommandSpec.UngroupSpec s       -> new CommandSpec.UngroupSpec(
                 targetSlide, s.groupSpid());
             case CommandSpec.AddToGroupSpec s    -> new CommandSpec.AddToGroupSpec(

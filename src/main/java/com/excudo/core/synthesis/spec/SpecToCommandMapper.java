@@ -81,7 +81,7 @@ public final class SpecToCommandMapper {
                                                         s.autoAdvanceMs(), orchestrator);
             case CommandSpec.ClearTransitionSpec s -> new ClearTransitionCommand(s.slideNumber(), orchestrator);
             case CommandSpec.CreateGroupSpec s   -> new GroupShapesCommand(s.slideNumber(),
-                                                        s.childSpids(), orchestrator);
+                                                        s.childSpids(), orchestrator).withName(s.groupName());
             case CommandSpec.UngroupSpec s       -> new UngroupCommand(s.slideNumber(), s.groupSpid(), orchestrator);
             case CommandSpec.AddToGroupSpec s    -> new com.excudo.core.commands.mutating.slide.AddToGroupCommand(
                                                         s.slideNumber(), s.groupSpid(), s.childSpid(), orchestrator);

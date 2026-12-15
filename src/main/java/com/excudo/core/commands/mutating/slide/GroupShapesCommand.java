@@ -57,6 +57,13 @@ public class GroupShapesCommand implements Command, com.excudo.core.commands.Cre
     private final PPTXOrchestrator orchestrator;
     private boolean executed = false;
     private Integer groupSpid = null;
+    private String name;
+
+    /** Name the group once it's made, as a cloned group had it. */
+    public GroupShapesCommand withName(String name) {
+        this.name = name;
+        return this;
+    }
 
     public GroupShapesCommand(int slideNumber, List<Integer> spids, PPTXOrchestrator orchestrator) {
         if (orchestrator == null) {
@@ -86,6 +93,9 @@ public class GroupShapesCommand implements Command, com.excudo.core.commands.Cre
         }
 
         groupSpid = result.getData().orElse(null);
+        if (groupSpid != null && name != null) {
+            orchestrator.updateShapeName(slideNumber, groupSpid, name);
+        }
         if (groupSpid == null) {
             throw new CommandExecutionException(getDescription(), "execute",
                 "Group operation succeeded but no group SPID was returned");

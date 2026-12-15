@@ -105,11 +105,12 @@ public final class ScriptSynthesizer {
         emitConnectorAdds(deferredConnectors, slideNumber, builder, addShapeBySpid);
         emitShapeRemovals(diff, slideNumber, builder, warnings);
         emitShapeModifications(diff, slideNumber, builder, warnings);
+        // Groups before animations: an effect on a group needs the group made
+        emitGroupDeltas(diff, slideNumber, builder, addShapeBySpid, consumedSpids);
         emitAnimationAdds(diff, slideNumber, builder, addShapeBySpid);
         emitAnimationRemovals(diff, slideNumber, builder, warnings);
         emitAnimationTimingChanges(diff, slideNumber, builder, warnings);
         emitTransitionChange(diff, slideNumber, builder);
-        emitGroupDeltas(diff, slideNumber, builder, addShapeBySpid, consumedSpids);
 
         return new Result(builder.build(), java.util.List.copyOf(warnings));
     }
@@ -704,9 +705,14 @@ public final class ScriptSynthesizer {
                 // New group with its initial children. Emit CreateGroupSpec
                 // and wire edges to each child's AddShapeSpec (children must
                 // exist before they can be grouped).
+                String name = null;
+                for (SlideStateDiff.ShapeAdded a : diff.added()) {
+                    if (a.shape().spid() == gd.groupSpid()) name = a.shape().name();
+                }
                 CommandSpec.CreateGroupSpec create = new CommandSpec.CreateGroupSpec(
-                    slideNumber, gd.childrenAdded(), null);
+                    slideNumber, gd.childrenAdded(), name, gd.groupSpid());
                 builder.add(create);
+                addShapeBySpid.put(gd.groupSpid(), create);
                 for (int childSpid : gd.childrenAdded()) {
                     CommandSpec childAdd = addShapeBySpid.get(childSpid);
                     if (childAdd != null) builder.dependsOn(create, childAdd);
