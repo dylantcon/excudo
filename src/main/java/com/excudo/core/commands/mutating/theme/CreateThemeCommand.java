@@ -28,6 +28,10 @@ public class CreateThemeCommand implements Command {
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Create a new theme by duplicating an existing one")
+        .llmEnabled(true)
+        .llmDescription("Start a custom theme as a copy of an existing one (minimal, excudo, corporate, academic). "
+            + "Set its colours and fonts with edit-theme, then use it with apply-theme. Themes are kept "
+            + "between sessions, so it can be used again in other decks.")
         .parameter(ID).parameter(BASE_THEME).parameter(DISPLAY_NAME)
         .example("create-theme my-theme")
         .example("create-theme my-theme corporate \"My Custom Theme\"")
@@ -39,7 +43,7 @@ public class CreateThemeCommand implements Command {
         return new CreateThemeCommand(p.get(ID),
             p.opt(BASE_THEME).orElse(null),
             p.opt(DISPLAY_NAME).orElse(null),
-            ctx.requireDisplay());
+            ctx.displayOrSilent());
     }
 
 
@@ -70,15 +74,13 @@ public class CreateThemeCommand implements Command {
 
         try {
             if (ThemeLoader.exists(newId)) {
-                display.displayError("Theme '" + newId + "' already exists. Choose a different ID.");
-                executed = true;
-                return;
+                throw new CommandExecutionException(getDescription(), "execute",
+                        "Theme '" + newId + "' already exists: apply-theme it, or edit-theme to change it.");
             }
 
             if (!ThemeLoader.exists(baseThemeId)) {
-                display.displayError("Base theme '" + baseThemeId + "' not found. Available: " + ThemeLoader.getAvailableIds());
-                executed = true;
-                return;
+                throw new CommandExecutionException(getDescription(), "execute",
+                        "Base theme '" + baseThemeId + "' not found. Available: " + ThemeLoader.getAvailableIds());
             }
 
             ThemeDefinition base = ThemeLoader.get(baseThemeId);
@@ -96,6 +98,8 @@ public class CreateThemeCommand implements Command {
 
             executed = true;
 
+        } catch (CommandExecutionException e) {
+            throw e;
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute",
                     "Failed to create theme: " + e.getMessage(), e);

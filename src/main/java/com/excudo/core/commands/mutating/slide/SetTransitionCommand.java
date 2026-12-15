@@ -26,7 +26,9 @@ public class SetTransitionCommand implements Command {
     // wipe-left, push-down, dissolve, ...) -- folded into the key so the
     // factory body stays pure construction.
     static final Parameter<TransitionType> TYPE = Parameter.of("type", TransitionType::parseType)
-        .description("Transition type (fade, wipe-left, push-down, dissolve, etc.)")
+        .description("Transition type")
+        .validValues(java.util.Arrays.stream(com.excudo.core.model.TransitionType.values())
+            .map(com.excudo.core.model.TransitionType::getUserFriendlyName).toArray(String[]::new))
         .llmName("transitionType").required().build();
     static final Parameter<String> SPEED = Parameter.ofString("speed")
         .description("Transition speed")

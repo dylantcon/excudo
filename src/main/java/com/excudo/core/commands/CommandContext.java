@@ -50,6 +50,19 @@ public record CommandContext(PPTXOrchestrator orchestrator, Object displayAdapte
         return displayAdapter instanceof CommandDisplay d ? d : null;
     }
 
+    /**
+     * The display sink, or one that discards: for commands whose messages are
+     * only commentary, so they run where nobody is watching (MCP, tests).
+     */
+    public CommandDisplay displayOrSilent() {
+        if (displayAdapter instanceof CommandDisplay d) return d;
+        return new CommandDisplay() {
+            public void displayMessage(String message) {}
+            public void displayError(String message) {}
+            public void displaySuccess(String message) {}
+        };
+    }
+
     /** Display sink, required. */
     public CommandDisplay requireDisplay() {
         if (displayAdapter instanceof CommandDisplay d) return d;

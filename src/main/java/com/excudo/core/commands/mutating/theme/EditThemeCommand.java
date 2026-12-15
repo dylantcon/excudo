@@ -32,6 +32,12 @@ public class EditThemeCommand implements Command {
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Edit a custom theme property")
+        .llmEnabled(true)
+        .llmDescription("Set one colour or font of a custom theme (create-theme makes one). property: "
+            + "color.dk1 (main text on light, background on dark), color.lt1, color.dk2, color.lt2, "
+            + "color.accent1 to color.accent6, color.hlink, color.folHlink; majorFont (headings), minorFont (body); "
+            + "displayName. value: six hex digits for a colour, a font family name for a font. "
+            + "apply-theme afterwards to use it.")
         .parameter(THEME_ID).parameter(PROPERTY).parameter(VALUE)
         .example("edit-theme my-theme color.accent1 FF5733")
         .example("edit-theme my-theme majorFont Georgia")
@@ -41,7 +47,7 @@ public class EditThemeCommand implements Command {
 
     public static Command fromParameters(CommandParameters p, CommandContext ctx) {
         return new EditThemeCommand(p.get(THEME_ID), p.get(PROPERTY), p.get(VALUE),
-            ctx.requireDisplay());
+            ctx.displayOrSilent());
     }
 
 
@@ -78,15 +84,13 @@ public class EditThemeCommand implements Command {
 
         try {
             if (!ThemeLoader.exists(themeId)) {
-                display.displayError("Unknown theme: '" + themeId + "'. Available: " + ThemeLoader.getAvailableIds());
-                executed = true;
-                return;
+                throw new CommandExecutionException(getDescription(), "execute",
+                        "Unknown theme: '" + themeId + "'. Available: " + ThemeLoader.getAvailableIds());
             }
 
             if (!ThemeLoader.isCustomTheme(themeId)) {
-                display.displayError("Theme '" + themeId + "' is builtin. Use 'create-theme' to make a custom copy first.");
-                executed = true;
-                return;
+                throw new CommandExecutionException(getDescription(), "execute",
+                        "Theme '" + themeId + "' is builtin. Use 'create-theme' to make a custom copy first.");
             }
 
             ThemeDefinition theme = ThemeLoader.get(themeId);
@@ -96,14 +100,12 @@ public class EditThemeCommand implements Command {
                 String colorName = property.substring(6);
                 Map<String, String> colors = new LinkedHashMap<>(theme.getColorScheme());
                 if (!colors.containsKey(colorName)) {
-                    display.displayError("Unknown color name: '" + colorName + "'. Valid: " + colors.keySet());
-                    executed = true;
-                    return;
+                    throw new CommandExecutionException(getDescription(), "execute",
+                            "Unknown color name: '" + colorName + "'. Valid: " + colors.keySet());
                 }
                 if (!value.matches("[0-9A-Fa-f]{6}")) {
-                    display.displayError("Color value must be 6-digit hex (e.g., FF5733). Got: " + value);
-                    executed = true;
-                    return;
+                    throw new CommandExecutionException(getDescription(), "execute",
+                            "Color value must be 6-digit hex (e.g., FF5733). Got: " + value);
                 }
                 colors.put(colorName, value.toUpperCase());
                 builder.colorScheme(colors);
@@ -118,10 +120,9 @@ public class EditThemeCommand implements Command {
                 builder.displayName(value);
                 display.displaySuccess("Set " + themeId + " displayName = " + value);
             } else {
-                display.displayError("Unknown property: '" + property
+                throw new CommandExecutionException(getDescription(), "execute",
+                        "Unknown property: '" + property
                         + "'. Supported: color.<name>, majorFont, minorFont, displayName");
-                executed = true;
-                return;
             }
 
             ThemeDefinition updated = builder.build();
@@ -129,6 +130,8 @@ public class EditThemeCommand implements Command {
 
             executed = true;
 
+        } catch (CommandExecutionException e) {
+            throw e;
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute",
                     "Failed to edit theme: " + e.getMessage(), e);

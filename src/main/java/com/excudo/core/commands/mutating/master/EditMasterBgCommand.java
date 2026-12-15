@@ -25,6 +25,9 @@ public class EditMasterBgCommand implements Command {
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Edit the master-slide background fill")
+        .llmEnabled(true)
+        .llmDescription("Set the background of every slide that uses the master: a theme colour name "
+            + "(bg1, bg2, dk1, accent1...) or six hex digits.")
         .parameter(FILL_IDX).parameter(COLOR)
         .example("edit-master-bg accent1")
         .build();

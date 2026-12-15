@@ -29,7 +29,7 @@ public class DeleteThemeCommand implements Command {
     public static final String NAME = CommandClassRegistry.nameOf(DeleteThemeCommand.class);
 
     public static Command fromParameters(CommandParameters p, CommandContext ctx) {
-        return new DeleteThemeCommand(p.get(THEME_ID), ctx.requireDisplay());
+        return new DeleteThemeCommand(p.get(THEME_ID), ctx.displayOrSilent());
     }
 
 

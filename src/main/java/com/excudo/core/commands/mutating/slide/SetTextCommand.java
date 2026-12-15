@@ -23,15 +23,22 @@ import com.excudo.core.results.ExecutionResult;
 public class SetTextCommand implements Command {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
-        .slideNumber().description("Slide number").required().build();
+        .slideNumber().description("Slide number").llmName("slideNumber").required().build();
     static final Parameter<Integer> SPID = Parameter.ofInt("spid")
-        .spid().description("Shape ID").required().build();
+        .spid().description("Shape ID").llmName("targetSpid").required().build();
     // JSON body parsed straight into the typed TextBody by the key's parser.
     static final Parameter<TextBody> JSON = Parameter.of("json", TextBodyJsonParser::parse)
-        .description("JSON text body definition").required().variableLength(true).build();
+        .description("JSON array of paragraphs, each with its runs").llmName("paragraphs").required().variableLength(true).build();
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Set rich text body on a shape from JSON")
+        .llmEnabled(true)
+        .llmDescription("Replace a shape's text with paragraphs of differently formatted runs, for what "
+            + "markdown can't say: a colour, size or font per run, highlight, alignment, spacing. paragraphs is a "
+            + "JSON array: [{\"algn\":\"l\",\"runs\":[{\"text\":\"FAIL \",\"color\":\"F85149\",\"b\":true},"
+            + "{\"text\":\"Each_project_uses...\",\"color\":\"E6EDF3\",\"font\":\"Consolas\",\"sz\":16}]}]. "
+            + "Run keys: text, b, i, u, sz (points), color (hex) or schemeColor, font, highlight. Paragraph keys: "
+            + "runs, algn (l, ctr, r), lvl, bullet, spcBef, spcAft, lnSpc.")
         .parameter(SLIDE)
         .parameter(SPID)
         .parameter(JSON)

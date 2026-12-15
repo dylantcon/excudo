@@ -85,9 +85,13 @@ public class ThemeCRUDCommandsTest {
         // Create first
         new CreateThemeCommand("dup-test", "minimal", "First", display).execute();
         display.clear();
-        // Try duplicate
-        new CreateThemeCommand("dup-test", "minimal", "Second", display).execute();
-        assertTrue(display.hasError());
+        // Try duplicate: it fails, so a batch over MCP reports it rather than OK
+        try {
+            new CreateThemeCommand("dup-test", "minimal", "Second", display).execute();
+            fail("expected a duplicate id to fail");
+        } catch (com.excudo.core.commands.CommandExecutionException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("already exists"));
+        }
     }
 
     @Test
@@ -119,9 +123,12 @@ public class ThemeCRUDCommandsTest {
     @Test
     public void editTheme_refusesBuiltin() {
         EditThemeCommand cmd = new EditThemeCommand("minimal", "majorFont", "Arial", display);
-        cmd.execute();
-        assertTrue(display.hasError());
-        assertTrue(display.getLastError().contains("builtin"));
+        try {
+            cmd.execute();
+            fail("expected a builtin theme to be refused");
+        } catch (com.excudo.core.commands.CommandExecutionException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("builtin"));
+        }
     }
 
     @Test

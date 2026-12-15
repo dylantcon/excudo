@@ -26,6 +26,8 @@ public class MoveSlideCommand implements Command {
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Move a slide to a new position")
+        .llmEnabled(true)
+        .llmDescription("Move a slide to another position in the deck; the others shift to make room.")
         .parameter(FROM)
         .parameter(TO)
         .example("move-slide 3 1")

@@ -25,15 +25,18 @@ import java.util.Map;
 public class CopyStyleCommand implements Command {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
-        .slideNumber().description("Slide number").required().build();
+        .slideNumber().description("Slide number").llmName("slideNumber").required().build();
     static final Parameter<Integer> SOURCE = Parameter.ofInt("source")
-        .spid().description("SPID of the shape whose style will be copied").required().build();
+        .spid().description("SPID of the shape whose style will be copied").llmName("sourceSpid").required().build();
     static final Parameter<java.util.List<Integer>> TARGETS = Parameter.ofSpidList("targets")
-        .description("Comma-separated list of target SPIDs that will receive the copied style")
+        .description("Comma-separated list of target SPIDs that will receive the copied style").llmName("targetSpids")
         .required().build();
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Copy the visual style (fill, line) from one shape to one or more target shapes")
+        .llmEnabled(true)
+        .llmDescription("Give other shapes the fill and outline of one shape, like PowerPoint's Format Painter "
+            + "for shapes. targets: comma-separated SPIDs.")
         .parameter(SLIDE).parameter(SOURCE).parameter(TARGETS)
         .example("copy-style 1 --source 2 --targets 3,4,5")
         .build();
