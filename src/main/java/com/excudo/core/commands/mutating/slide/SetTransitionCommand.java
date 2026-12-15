@@ -80,6 +80,26 @@ public class SetTransitionCommand implements Command {
     private final PPTXOrchestrator orchestrator;
     private boolean executed = false;
     private Integer durationMs;
+    /** The slide's own transition before this one (a copy), or null if it had none. */
+    private org.w3c.dom.Element previous;
+
+    private org.w3c.dom.Document slideDocument() {
+        return orchestrator.getContext().map(c -> c.getDocument().getSlideDocument(slideNumber)).orElse(null);
+    }
+
+    /** A copy of the slide-level transition: a p:transition, or the mc:AlternateContent wrapping one. */
+    private org.w3c.dom.Element currentTransition() {
+        org.w3c.dom.Document slide = slideDocument();
+        if (slide == null || slide.getDocumentElement() == null) return null;
+        for (org.w3c.dom.Node n = slide.getDocumentElement().getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (!(n instanceof org.w3c.dom.Element e)) continue;
+            boolean plain = "transition".equals(e.getLocalName());
+            boolean wrapped = "AlternateContent".equals(e.getLocalName())
+                && e.getElementsByTagNameNS(com.excudo.core.utils.XMLConstants.PRESENTATION_NS, "transition").getLength() > 0;
+            if (plain || wrapped) return (org.w3c.dom.Element) e.cloneNode(true);
+        }
+        return null;
+    }
 
     /** Morph's length in ms; null for PowerPoint's default. */
     public SetTransitionCommand withDuration(Integer durationMs) {
@@ -105,6 +125,7 @@ public class SetTransitionCommand implements Command {
         if (executed) {
             throw new CommandExecutionException(getDescription(), "execute", "Already executed");
         }
+        previous = currentTransition();
         ExecutionResult<Void> result = orchestrator.setTransition(slideNumber, transitionType, speed, advanceTimeMs, durationMs);
         if (!result.isSuccess()) {
             throw new CommandExecutionException(getDescription(), "execute", result.getMessage());
@@ -120,6 +141,18 @@ public class SetTransitionCommand implements Command {
         ExecutionResult<Void> result = orchestrator.removeTransition(slideNumber);
         if (!result.isSuccess()) {
             throw new CommandExecutionException(getDescription(), "undo", result.getMessage());
+        }
+        // Put back the transition it replaced, not just none
+        if (previous != null) {
+            org.w3c.dom.Document slide = slideDocument();
+            org.w3c.dom.Element sld = slide.getDocumentElement();
+            org.w3c.dom.Node restored = slide.importNode(previous, true);
+            org.w3c.dom.Node timing = null;
+            for (org.w3c.dom.Node n = sld.getFirstChild(); n != null; n = n.getNextSibling()) {
+                if ("timing".equals(n.getLocalName())) timing = n;
+            }
+            sld.insertBefore(restored, timing);
+            orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slideNumber));
         }
         executed = false;
     }

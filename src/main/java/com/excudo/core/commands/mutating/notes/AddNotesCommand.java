@@ -67,6 +67,8 @@ public class AddNotesCommand implements Command {
                 .filter(d -> d != null && d.hasSlide(slideNumber))
                 .map(d -> com.excudo.xml.writers.SpeakerNotesWriter.getNotes(d, slideNumber))
                 .orElse(null);
+            snapshot = orchestrator.getContext().map(c -> c.getDocument())
+                .map(d -> com.excudo.core.model.PartSnapshot.of(d, AddNotesCommand::notesMayTouch)).orElse(null);
             ExecutionResult<Void> result = orchestrator.addNotes(slideNumber, notesText);
             if (result.isSuccess()) {
                 executed = true;
@@ -83,12 +85,27 @@ public class AddNotesCommand implements Command {
     @Override
     public void undo() {
         if (!executed) throw new CommandExecutionException(getDescription(), "undo", "Not executed");
-        // A slide that had no notes keeps its (now empty) notes slide
-        ExecutionResult<Void> result = orchestrator.addNotes(slideNumber, previousNotes == null ? "" : previousNotes);
-        if (!result.isSuccess()) {
-            throw new CommandExecutionException(getDescription(), "undo", "Failed: " + result.getMessage());
+        // Back to the parts as they were: a slide that had no notes loses its notes
+        // slide, and a deck that had no notes master loses the one made for it
+        if (snapshot != null) {
+            snapshot.restore();
+        } else {
+            ExecutionResult<Void> result = orchestrator.addNotes(slideNumber, previousNotes == null ? "" : previousNotes);
+            if (!result.isSuccess()) {
+                throw new CommandExecutionException(getDescription(), "undo", "Failed: " + result.getMessage());
+            }
         }
         executed = false;
+    }
+
+    private com.excudo.core.model.PartSnapshot snapshot;
+
+    /** Parts adding notes can create or change. */
+    private static boolean notesMayTouch(String part) {
+        return part.startsWith("ppt/notesSlides/") || part.startsWith("ppt/notesMasters/")
+            || part.startsWith("ppt/theme/") || part.startsWith("ppt/slides/_rels/")
+            || part.equals("ppt/presentation.xml") || part.equals("ppt/_rels/presentation.xml.rels")
+            || part.equals("[Content_Types].xml");
     }
 
     @Override

@@ -339,6 +339,20 @@ public class AnimationInjector implements TimingNodeIdGenerator {
         cleanupBuildListEntry(spid, grpId);
       }
 
+      // 8. The slide's last effect: drop p:timing whole. An empty main
+      // sequence (<p:childTnLst/>) breaks the schema, which wants at least
+      // one child, and a slide with no animations has no p:timing.
+      // Media (video, audio) and trigger sequences keep theirs.
+      boolean mainSeqEmpty = xpath.evaluate("//p:cTn[@nodeType='mainSeq']/p:childTnLst/*",
+          document, XPathConstants.NODE) == null;
+      boolean nothingElse = ((Number) xpath.evaluate("count(//p:timing//p:seq)", document, XPathConstants.NUMBER)).intValue() == 1
+          && xpath.evaluate("//p:timing//*[self::p:video or self::p:audio or self::p:cmd]",
+              document, XPathConstants.NODE) == null;
+      if (mainSeqEmpty && nothingElse) {
+        Element timing = (Element) xpath.evaluate("/p:sld/p:timing", document, XPathConstants.NODE);
+        if (timing != null) timing.getParentNode().removeChild(timing);
+      }
+
       return new AnimationRemovalResult(true, spid, presetClass, presetId,
           "Removed animation (presetID=" + presetId + ", presetClass=" + presetClass
           + ") targeting SPID " + spid);
