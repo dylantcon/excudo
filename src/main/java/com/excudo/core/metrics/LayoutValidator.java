@@ -142,16 +142,17 @@ public final class LayoutValidator {
     }
 
     /**
-     * Name of highlight-code's steps, which lie on their code box by design.
-     * Defined here, not in that command, because this package compiles
-     * before its.
+     * Names of shapes that lie on others by design: highlight-code's steps
+     * and count-up's frames. Defined here, not in those commands, because
+     * this package compiles before theirs.
      */
     public static final String CODE_HIGHLIGHT_TAG = "excudo:code_highlight";
+    public static final String COUNT_UP_TAG = "excudo:count_up";
 
-    private boolean isCodeHighlight(int topSpid) {
+    private boolean isOverlay(int topSpid) {
         SlideShape top = registry.getShape(topSpid);
         return top != null && top.getName() != null
-            && top.getName().startsWith(CODE_HIGHLIGHT_TAG);
+            && (top.getName().startsWith(CODE_HIGHLIGHT_TAG) || top.getName().startsWith(COUNT_UP_TAG));
     }
 
     /** Pairs that overlap by design. */
@@ -159,7 +160,7 @@ public final class LayoutValidator {
         if (registry == null) return false;
         if (a.getType() == SlideShape.ShapeType.GROUP || b.getType() == SlideShape.ShapeType.GROUP) return true;
         int ta = topOf(a), tb = topOf(b);
-        return ta == tb || isCodeHighlight(ta) || isCodeHighlight(tb);
+        return ta == tb || isOverlay(ta) || isOverlay(tb);
     }
 
     private void checkShapeOverlaps(List<SlideShape> shapes, List<LayoutIssue> issues) {

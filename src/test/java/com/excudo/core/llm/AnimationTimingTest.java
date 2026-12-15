@@ -18,8 +18,8 @@ import static org.junit.Assert.*;
 
 /**
  * Animation timing as PowerPoint's Effect Options set it (easing, repeat,
- * auto-reverse, by letter or word) and effect amounts (spin angle, scale,
- * colour). The XML expected here is what
+ * auto-reverse, by letter or word), effect amounts (spin angle, scale,
+ * colour), and numbers that count up. The XML expected here is what
  * PowerPoint itself writes for the same options.
  */
 public class AnimationTimingTest {
@@ -130,6 +130,63 @@ public class AnimationTimingTest {
         assertEquals(before.replace("slide 1", "slide 2"), after);
     }
 
+    @Test
+    public void aNumberCountsUpToItsValue() {
+        int n = text("**3,387**");
+        String out = run("{\"type\":\"count-up\",\"slideNumber\":1,\"targetSpid\":" + n + ",\"delayMs\":600}");
+        assertTrue(out, out.startsWith("OK") && out.contains("15 frames from 0 to 3,387"));
+
+        List<Element> shapes = topLevelShapes(1);
+        List<String> texts = new ArrayList<>();
+        for (Element s : shapes) texts.add(s.getTextContent());
+        int shape = texts.indexOf("3,387");
+        assertEquals("the frames lie under the number, so a still view shows its value",
+            shapes.size() - 1, shape);
+        assertEquals("0", texts.get(0));
+        assertTrue("eased out: the first step is the biggest", Integer.parseInt(texts.get(1).replace(",", "")) > 500);
+        assertEquals("the run keeps its bold", "1", attr(shapes.get(0), "rPr", "b"));
+        for (int i = 1; i < shape; i++) {
+            int prev = Integer.parseInt(texts.get(i - 1).replace(",", "")), cur = Integer.parseInt(texts.get(i).replace(",", ""));
+            assertTrue("rising " + texts, cur > prev);
+        }
+
+        String listed = animations(1);
+        String[] rows = listed.strip().split("\n");
+        assertEquals("in and out per frame, then the number: " + listed, 1 + 15 * 2 + 1, rows.length);
+        assertTrue(rows[1], rows[1].contains("starts when the slide opens") && rows[1].contains("delay 600ms"));
+        assertTrue(rows[2], rows[2].contains("(exit)") && rows[2].contains("delay 680ms"));
+        assertTrue(rows[rows.length - 1], rows[rows.length - 1].contains("SPID " + n) && rows[rows.length - 1].contains("delay 1800ms"));
+
+        String report = dispatcher.dispatch("validate_layout", "{\"slideNumber\":1}");
+        assertFalse(report, report.contains("SHAPE_OVERLAP"));
+    }
+
+    @Test
+    public void decimalsAndTextAroundTheNumberStay() {
+        int n = text("tests, 99.5% passing");
+        ok("{\"type\":\"count-up\",\"slideNumber\":1,\"targetSpid\":" + n + ",\"from\":90,\"frames\":4,\"easing\":\"linear\"}");
+        List<String> texts = new ArrayList<>();
+        for (Element s : topLevelShapes(1)) texts.add(s.getTextContent());
+        assertEquals(List.of("tests, 90.0% passing", "tests, 92.4% passing", "tests, 94.8% passing",
+            "tests, 97.1% passing", "tests, 99.5% passing"), texts);
+
+        assertTrue(fail("{\"type\":\"count-up\",\"slideNumber\":1,\"targetSpid\":" + text("no digits") + "}")
+            .contains("no number"));
+    }
+
+    @Test
+    public void undoTakesTheFramesAway() {
+        int n = text("687");
+        com.excudo.core.commands.mutating.slide.CountUpCommand count =
+            new com.excudo.core.commands.mutating.slide.CountUpCommand(1, n, 0, 1200, 0, 15, "ease-out",
+                "with-previous", orchestrator);
+        count.execute();
+        assertTrue(topLevelShapes(1).size() > 2);
+        count.undo();
+        assertEquals(1, topLevelShapes(1).size());
+        assertTrue(animations(1).contains("(none)"));
+    }
+
     // ========== Helpers ==========
 
     private int shape(String label) {
@@ -137,6 +194,10 @@ public class AnimationTimingTest {
             + "\"height\":\"1in\",\"text\":\"" + label + "\"}");
         assertTrue(out, out.startsWith("OK"));
         return Integer.parseInt(out.replaceAll("(?s).*spid (\\d+).*", "$1"));
+    }
+
+    private int text(String value) {
+        return shape(value);
     }
 
     private static String anim(int spid, String type, String extra) {
@@ -194,6 +255,15 @@ public class AnimationTimingTest {
             }
         }
         throw new AssertionError("no effect on " + spid);
+    }
+
+    private List<Element> topLevelShapes(int slide) {
+        Element tree = (Element) slide(slide).getElementsByTagNameNS("*", "spTree").item(0);
+        List<Element> out = new ArrayList<>();
+        for (org.w3c.dom.Node n = tree.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof Element e && "sp".equals(e.getLocalName())) out.add(e);
+        }
+        return out;
     }
 
     private static Element first(Element in, String local) {
