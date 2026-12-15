@@ -429,6 +429,19 @@ public class AnimationInjector implements TimingNodeIdGenerator {
           case "transparency":
             updateTransparency(targetCTn, value);
             break;
+          case "easing":
+            updateEasing(targetCTn, value);
+            break;
+          case "repeat":
+            updateRepeat(targetCTn, value);
+            break;
+          case "autoReverse":
+            if (!value.equalsIgnoreCase("true") && !value.equalsIgnoreCase("false")) {
+              throw new XMLParsingException("autoReverse must be true or false, got: " + value);
+            }
+            if (value.equalsIgnoreCase("true")) targetCTn.setAttribute("autoRev", "1");
+            else targetCTn.removeAttribute("autoRev");
+            break;
           default:
             throw new XMLParsingException("Unsupported animation property: " + key);
         }
@@ -436,6 +449,50 @@ public class AnimationInjector implements TimingNodeIdGenerator {
     } catch (XPathExpressionException e) {
       throw new XMLParsingException("Failed to update animation properties for id=" + timingNodeId, e);
     }
+  }
+
+  /**
+   * Speed curve on the effect's cTn, as add-animation's easing names it
+   * (linear, ease-in, ease-out, ease-in-out), or "custom:accel:decel" in
+   * percent, which undo uses to put back a curve PowerPoint wrote.
+   */
+  private void updateEasing(Element presetCTn, String value) throws XMLParsingException {
+    int accel, decel;
+    String v = value.trim().toLowerCase();
+    switch (v) {
+      case "linear" -> { accel = 0; decel = 0; }
+      case "ease-in" -> { accel = 100; decel = 0; }
+      case "ease-out" -> { accel = 0; decel = 100; }
+      case "ease-in-out" -> { accel = 50; decel = 50; }
+      default -> {
+        String[] parts = v.split(":");
+        if (parts.length != 3 || !parts[0].equals("custom")) {
+          throw new XMLParsingException("easing must be linear, ease-in, ease-out or ease-in-out, got: " + value);
+        }
+        accel = Integer.parseInt(parts[1]);
+        decel = Integer.parseInt(parts[2]);
+      }
+    }
+    if (accel > 0) presetCTn.setAttribute("accel", String.valueOf(accel * 1000)); else presetCTn.removeAttribute("accel");
+    if (decel > 0) presetCTn.setAttribute("decel", String.valueOf(decel * 1000)); else presetCTn.removeAttribute("decel");
+  }
+
+  /** How many times the effect plays: a count (1 = once), or until-end. */
+  private void updateRepeat(Element presetCTn, String value) throws XMLParsingException {
+    String v = value.trim().toLowerCase();
+    if (v.equals("until-end") || v.equals("indefinite") || v.equals("-1")) {
+      presetCTn.setAttribute("repeatCount", "indefinite");
+      return;
+    }
+    int times;
+    try {
+      times = Integer.parseInt(v);
+    } catch (NumberFormatException e) {
+      throw new XMLParsingException("repeat must be a number of times (1, 2, 3, ...) or until-end, got: " + value);
+    }
+    if (times < 1) throw new XMLParsingException("repeat must be at least 1, or until-end");
+    if (times == 1) presetCTn.removeAttribute("repeatCount");
+    else presetCTn.setAttribute("repeatCount", String.valueOf(times * 1000L));
   }
 
   /**

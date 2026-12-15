@@ -60,6 +60,28 @@ public class AnimationTimingTest {
     }
 
     @Test
+    public void anEffectsTimingChangesInPlace() {
+        int a = shape("A");
+        ok(anim(a, "wipe-left", "\"durationMs\":500"));
+        String id = presetCTn(a).getAttribute("id");
+        String update = "{\"type\":\"update-animation\",\"slideNumber\":1,\"timingNodeId\":" + id + ",";
+        ok(update + "\"property\":\"easing\",\"value\":\"ease-in-out\"}");
+        ok(update + "\"property\":\"repeat\",\"value\":\"until-end\"}");
+        ok(update + "\"property\":\"autoReverse\",\"value\":\"true\"}");
+        ok(update + "\"property\":\"presetSubtype\",\"value\":\"2\"}");
+        Element effect = presetCTn(a);
+        assertEquals(id, effect.getAttribute("id"));
+        assertEquals("50000", effect.getAttribute("accel"));
+        assertEquals("indefinite", effect.getAttribute("repeatCount"));
+        assertEquals("1", effect.getAttribute("autoRev"));
+        ok(update + "\"property\":\"easing\",\"value\":\"linear\"}");
+        ok(update + "\"property\":\"repeat\",\"value\":\"1\"}");
+        assertFalse(presetCTn(a).hasAttribute("accel"));
+        assertFalse(presetCTn(a).hasAttribute("repeatCount"));
+        assertTrue(fail(update + "\"property\":\"easing\",\"value\":\"bouncy\"}").contains("ease-in-out"));
+    }
+
+    @Test
     public void textPlaysByLetterOrWord() {
         int a = shape("Typed");
         ok(anim(a, "appear", "\"textBy\":\"letter\",\"textDelayMs\":40"));

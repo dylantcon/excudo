@@ -37,9 +37,10 @@ public class UpdateAnimationCommand implements Command {
         .description("Timing node ID (cTn id) of the animation to update: the 'id' column "
             + "of get_slide_animations / list-animations").required().build();
     static final Parameter<String> PROPERTY = Parameter.ofString("property")
-        .description("Property to update: duration (ms), delay (ms), transparency "
-            + "(percent see-through, transparency emphasis only), presetSubtype")
-        .validValues("duration", "delay", "transparency", "presetSubtype")
+        .description("Property to update: duration (ms), delay (ms), easing (linear, ease-in, "
+            + "ease-out, ease-in-out), repeat (a count, or until-end), autoReverse (true/false), "
+            + "transparency (percent see-through, transparency emphasis only), presetSubtype")
+        .validValues("duration", "delay", "easing", "repeat", "autoReverse", "transparency", "presetSubtype")
         .required().build();
     static final Parameter<String> VALUE = Parameter.ofString("value")
         .description("New value for the property").required().build();
@@ -47,8 +48,8 @@ public class UpdateAnimationCommand implements Command {
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Update properties of an existing animation")
         .llmEnabled(true)
-        .llmDescription("Edit one existing animation in place: its duration, delay, or (for "
-            + "the transparency emphasis) how transparent it makes the shape. Take the id from "
+        .llmDescription("Edit one existing animation in place: its duration, delay, easing, "
+            + "repeat or autoReverse, or (for the transparency emphasis) how transparent it makes the shape. Take the id from "
             + "get_slide_animations. To change the effect type or trigger, remove-animation "
             + "and add-animation instead.")
         .parameter(SLIDE)
@@ -57,6 +58,7 @@ public class UpdateAnimationCommand implements Command {
         .parameter(VALUE)
         .example("update-animation 1 15 duration 1000")
         .example("update-animation 1 15 transparency 50")
+        .example("update-animation 1 15 easing ease-out")
         .example("update-animation --slide 1 --timingNodeId 15 --property duration --value 1000")
         .build();
 
@@ -140,6 +142,21 @@ public class UpdateAnimationCommand implements Command {
      * Current value of the property, read from the parsed binding, or null
      * when it can't be read (presetSubtype isn't carried on the binding).
      */
+    /** The effect's presetSubtype as the slide has it, or null. */
+    private String presetSubtypeInXml() {
+        org.w3c.dom.Document slide = orchestrator.getContext()
+            .map(c -> c.getDocument().getSlideDocument(slideNumber)).orElse(null);
+        if (slide == null) return null;
+        org.w3c.dom.NodeList ctns = slide.getElementsByTagNameNS("*", "cTn");
+        for (int i = 0; i < ctns.getLength(); i++) {
+            org.w3c.dom.Element c = (org.w3c.dom.Element) ctns.item(i);
+            if (String.valueOf(timingNodeId).equals(c.getAttribute("id")) && c.hasAttribute("presetSubtype")) {
+                return c.getAttribute("presetSubtype");
+            }
+        }
+        return null;
+    }
+
     private String readCurrentValue() {
         try {
             for (AnimationBinding b : new SlideIntrospector(orchestrator).listAnimations(slideNumber)) {
@@ -148,6 +165,10 @@ public class UpdateAnimationCommand implements Command {
                     case "duration" -> b.getDuration();
                     case "delay" -> b.getDelay();
                     case "transparency" -> b.getEffectParam(AnimationBinding.PARAM_TRANSPARENCY, "25");
+                    case "easing" -> "custom:" + b.getAcceleration() + ":" + b.getDeceleration();
+                    case "repeat" -> b.getRepeatCount() == -1 ? "until-end" : String.valueOf(Math.max(1, b.getRepeatCount()));
+                    case "autoReverse" -> String.valueOf(b.isAutoReverse());
+                    case "presetSubtype" -> presetSubtypeInXml();
                     default -> null;
                 };
             }
