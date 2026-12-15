@@ -68,12 +68,27 @@ public final class MarkupCompatibilityUnwrapper {
         // Snapshot children first; we'll mutate the tree below.
         List<Element> kids = childElements(element);
         for (Element kid : kids) {
+            if (isAlternateContent(kid) && wrapsSlideTransition(element, kid)) {
+                // Kept whole: no shape walk reads it, and unwrapped in this
+                // live document it was saved as its Fallback (a Morph became a
+                // fade). TransitionReader and TransitionInjector read and
+                // write the wrapper themselves.
+                continue;
+            }
             if (isAlternateContent(kid)) {
                 replaceWithSelectedBranch(kid);
             } else {
                 unwrapElement(kid);
             }
         }
+    }
+
+    /** An AlternateContent directly under the slide root holding a p:transition. */
+    private static boolean wrapsSlideTransition(Element parent, Element altContent) {
+        if (parent != parent.getOwnerDocument().getDocumentElement()) return false;
+        NodeList transitions = altContent.getElementsByTagNameNS(
+            "http://schemas.openxmlformats.org/presentationml/2006/main", "transition");
+        return transitions.getLength() > 0;
     }
 
     private static boolean isAlternateContent(Element el) {

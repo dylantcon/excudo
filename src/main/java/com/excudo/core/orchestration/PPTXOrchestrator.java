@@ -494,6 +494,12 @@ public interface PPTXOrchestrator {
     ExecutionResult<Void> setTransition(int slideNumber, com.excudo.core.model.TransitionType transitionType,
                                         String speed, Integer advanceTimeMs);
 
+    /** With an explicit length in ms, which Morph takes (p14:dur); others ignore it. */
+    default ExecutionResult<Void> setTransition(int slideNumber, com.excudo.core.model.TransitionType transitionType,
+                                                String speed, Integer advanceTimeMs, Integer durationMs) {
+        return setTransition(slideNumber, transitionType, speed, advanceTimeMs);
+    }
+
     /**
      * Remove a transition from a slide.
      *

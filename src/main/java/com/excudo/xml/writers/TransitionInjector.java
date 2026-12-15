@@ -48,6 +48,11 @@ public final class TransitionInjector {
             throw new XMLParsingException("Slide document has no root element");
         }
 
+        if (type.isMorph()) {
+            insert(sld, morph(document, type, speed, advanceTimeMs, durationMs));
+            return;
+        }
+
         // Build p:transition element
         Element transition = document.createElementNS(P, "p:transition");
         transition.setAttribute("spd", speed != null ? speed : "med");
@@ -68,13 +73,55 @@ public final class TransitionInjector {
             transition.appendChild(typeEl);
         }
 
-        // Insert after p:clrMapOvr, before p:timing
+        insert(sld, transition);
+    }
+
+    /** After p:clrMapOvr, before p:timing. */
+    private static void insert(Element sld, Element transition) {
         Element timing = findChildElement(sld, "p:timing");
         if (timing != null) {
             sld.insertBefore(transition, timing);
         } else {
             sld.appendChild(transition);
         }
+    }
+
+    private static final String MC = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+    private static final String P14 = "http://schemas.microsoft.com/office/powerpoint/2010/main";
+    private static final String P159 = "http://schemas.microsoft.com/office/powerpoint/2015/09/main";
+    private static final String XMLNS = "http://www.w3.org/2000/xmlns/";
+
+    /**
+     * Morph as PowerPoint writes it: in an mc:AlternateContent whose Choice
+     * needs p159, with p14:dur for its length, and a fade for readers
+     * without Morph.
+     */
+    private static Element morph(Document document, TransitionType type, String speed,
+                                 Integer advanceTimeMs, Integer durationMs) {
+        Element ac = document.createElementNS(MC, "mc:AlternateContent");
+        ac.setAttributeNS(XMLNS, "xmlns:mc", MC);
+        Element choice = document.createElementNS(MC, "mc:Choice");
+        choice.setAttributeNS(XMLNS, "xmlns:p159", P159);
+        choice.setAttribute("Requires", "p159");
+        Element t = document.createElementNS(P, "p:transition");
+        t.setAttribute("spd", speed != null ? speed : "slow");
+        t.setAttributeNS(XMLNS, "xmlns:p14", P14);
+        t.setAttributeNS(P14, "p14:dur", String.valueOf(durationMs != null ? durationMs : 2000));
+        if (advanceTimeMs != null) t.setAttribute("advTm", String.valueOf(advanceTimeMs));
+        Element m = document.createElementNS(P159, "p159:morph");
+        m.setAttribute("option", type.getAttributeValue());
+        t.appendChild(m);
+        choice.appendChild(t);
+        ac.appendChild(choice);
+
+        Element fallback = document.createElementNS(MC, "mc:Fallback");
+        Element ft = document.createElementNS(P, "p:transition");
+        ft.setAttribute("spd", speed != null ? speed : "slow");
+        if (advanceTimeMs != null) ft.setAttribute("advTm", String.valueOf(advanceTimeMs));
+        ft.appendChild(document.createElementNS(P, "p:fade"));
+        fallback.appendChild(ft);
+        ac.appendChild(fallback);
+        return ac;
     }
 
     /**
@@ -84,10 +131,15 @@ public final class TransitionInjector {
         Element sld = document.getDocumentElement();
         if (sld == null) return;
 
+        // A transition PowerPoint wrapped in mc:AlternateContent goes with its wrapper
         NodeList transitions = sld.getElementsByTagNameNS(P, "transition");
-        for (int i = transitions.getLength() - 1; i >= 0; i--) {
-            sld.removeChild(transitions.item(i));
+        java.util.Set<org.w3c.dom.Node> tops = new java.util.LinkedHashSet<>();
+        for (int i = 0; i < transitions.getLength(); i++) {
+            org.w3c.dom.Node top = transitions.item(i);
+            while (top.getParentNode() != null && top.getParentNode() != sld) top = top.getParentNode();
+            if (top.getParentNode() == sld) tops.add(top);
         }
+        for (org.w3c.dom.Node top : tops) sld.removeChild(top);
     }
 
     /**

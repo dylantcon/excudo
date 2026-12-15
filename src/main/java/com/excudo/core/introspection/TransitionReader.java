@@ -82,10 +82,12 @@ public final class TransitionReader {
         Element root = dom.getDocumentElement();
         if (root == null) return null;
         Element transitionEl = firstChildElement(root, "transition");
+        if (transitionEl == null) transitionEl = wrappedTransition(root);
         if (transitionEl == null) return null;
 
         String speed = transitionEl.hasAttribute("spd") ? transitionEl.getAttribute("spd") : null;
         Integer dur = parseIntOrNull(transitionEl.getAttribute("dur"));
+        if (dur == null) dur = parseIntOrNull(transitionEl.getAttributeNS(P14_NS, "dur"));
         Integer advTm = parseIntOrNull(transitionEl.getAttribute("advTm"));
 
         // Find the first child element of <p:transition> -- that's the
@@ -112,7 +114,7 @@ public final class TransitionReader {
     /** Reverse-lookup from OOXML element+attribute to {@link TransitionType}.
      *  Returns null when no enum value matches the observed shape. */
     private TransitionType matchType(Element kindEl) {
-        String elName = "p:" + kindEl.getLocalName();
+        String elName = (P159_NS.equals(kindEl.getNamespaceURI()) ? "p159:" : "p:") + kindEl.getLocalName();
         TransitionType fallback = null;
         for (TransitionType t : TransitionType.values()) {
             if (!elName.equals(t.getXmlElementName())) continue;
@@ -173,6 +175,36 @@ public final class TransitionReader {
         }
         return String.join("/", stack);
     }
+
+    /**
+     * A transition PowerPoint wrapped in mc:AlternateContent (Morph and other
+     * 2010+ transitions): the Choice's if it's one we know, else the
+     * Fallback's, which only uses the base set.
+     */
+    private Element wrappedTransition(Element root) {
+        for (Node n = root.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (!(n instanceof Element ac) || !MC_NS.equals(ac.getNamespaceURI())
+                    || !"AlternateContent".equals(ac.getLocalName())) continue;
+            Element fallback = null;
+            for (Node b = ac.getFirstChild(); b != null; b = b.getNextSibling()) {
+                if (!(b instanceof Element branch)) continue;
+                Element t = firstChildElement(branch, "transition");
+                if (t == null) continue;
+                if ("Choice".equals(branch.getLocalName())) {
+                    Element kind = firstElementChild(t);
+                    if (kind == null || matchType(kind) != null) return t;
+                } else if ("Fallback".equals(branch.getLocalName())) {
+                    fallback = t;
+                }
+            }
+            if (fallback != null) return fallback;
+        }
+        return null;
+    }
+
+    private static final String MC_NS = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+    private static final String P14_NS = "http://schemas.microsoft.com/office/powerpoint/2010/main";
+    private static final String P159_NS = "http://schemas.microsoft.com/office/powerpoint/2015/09/main";
 
     private static Element firstChildElement(Element parent, String localName) {
         NodeList kids = parent.getChildNodes();

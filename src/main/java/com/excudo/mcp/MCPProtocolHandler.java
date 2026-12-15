@@ -58,7 +58,8 @@ public class MCPProtocolHandler {
             + "degrees, scalePercent or color; fill-color-change and line-color-change recolour a "
             + "shape. animationType draw reveals a line or arrow from its start; travel moves a shape to "
             + "another (toSpid) or along a connector or around a shape (alongSpid). count-up makes a "
-            + "number count to the value its shape shows.",
+            + "number count to the value its shape shows. set-transition morph glides shapes with the "
+            + "same name from the slide before into place.",
         "8. Sizes and positions take units (\"1in\", \"72pt\"); a bare number is EMU when it's "
             + "10000 or more (914400 EMU = 1 inch), and points below that.",
         "9. Changes stay in memory until a save command; a save that fails fails its batch.");

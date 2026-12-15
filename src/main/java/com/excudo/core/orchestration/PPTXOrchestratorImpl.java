@@ -1008,6 +1008,12 @@ public class PPTXOrchestratorImpl implements PPTXOrchestrator {
     @Override
     public ExecutionResult<Void> setTransition(int slideNumber, com.excudo.core.model.TransitionType transitionType,
                                                 String speed, Integer advanceTimeMs) {
+        return setTransition(slideNumber, transitionType, speed, advanceTimeMs, null);
+    }
+
+    @Override
+    public ExecutionResult<Void> setTransition(int slideNumber, com.excudo.core.model.TransitionType transitionType,
+                                                String speed, Integer advanceTimeMs, Integer durationMs) {
         if (currentContext == null) {
             return ExecutionResult.failure("SetTransition", "No orchestration context available");
         }
@@ -1026,7 +1032,8 @@ public class PPTXOrchestratorImpl implements PPTXOrchestrator {
                 doc = com.excudo.core.utils.XMLFactoryProvider.parseDocument(slideFile);
             }
 
-            com.excudo.xml.writers.TransitionInjector.setTransition(doc, transitionType, speed, advanceTimeMs, null);
+            com.excudo.xml.writers.TransitionInjector.setTransition(doc, transitionType, speed, advanceTimeMs,
+                transitionType.isMorph() ? durationMs : null);
 
             if (usePptxDoc) {
                 pptxDoc.markSlideDirty(slideNumber);

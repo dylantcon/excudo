@@ -39,23 +39,38 @@ public class SetTransitionCommand implements Command {
         .llmName("advanceMs")
         .required(false).build();
 
+    static final Parameter<Integer> DURATION = Parameter.ofInt("duration")
+        .description("For morph: how long it takes, in milliseconds (default 2000)")
+        .llmName("durationMs").required(false).build();
+
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Set a slide transition effect")
         .llmEnabled(true)
-        .llmDescription("Set slide transition effect.")
+        .llmDescription("Set slide transition effect. morph animates from the slide before: shapes with "
+            + "the same name on both slides move, resize and recolour into place, so give them the same "
+            + "name (rename-shape); a cloned slide (run_slide_script) keeps the names.")
         .parameter(SLIDE)
         .parameter(TYPE)
         .parameter(SPEED)
         .parameter(ADVANCE)
+        .parameter(DURATION)
         .example("set-transition 1 fade")
         .example("set-transition 3 wipe-left --speed slow --advance 5000")
+        .example("set-transition 4 morph --duration 1000")
         .build();
 
     public static final String NAME = CommandClassRegistry.nameOf(SetTransitionCommand.class);
 
     public static Command fromParameters(CommandParameters p, CommandContext ctx) {
+        if (p.opt(DURATION).isPresent() && !p.get(TYPE).isMorph()) {
+            throw new IllegalArgumentException("durationMs is for morph; other transitions take speed (slow, med, fast)");
+        }
+        if (p.opt(DURATION).isPresent() && p.get(DURATION) <= 0) {
+            throw new IllegalArgumentException("durationMs must be above 0");
+        }
         return new SetTransitionCommand(p.get(SLIDE), p.get(TYPE),
-            p.opt(SPEED).orElse(null), p.opt(ADVANCE).orElse(null), ctx.orchestrator());
+            p.opt(SPEED).orElse(null), p.opt(ADVANCE).orElse(null), ctx.orchestrator())
+            .withDuration(p.opt(DURATION).orElse(null));
     }
 
     private final int slideNumber;
@@ -64,6 +79,13 @@ public class SetTransitionCommand implements Command {
     private final Integer advanceTimeMs;
     private final PPTXOrchestrator orchestrator;
     private boolean executed = false;
+    private Integer durationMs;
+
+    /** Morph's length in ms; null for PowerPoint's default. */
+    public SetTransitionCommand withDuration(Integer durationMs) {
+        this.durationMs = durationMs;
+        return this;
+    }
 
     public SetTransitionCommand(int slideNumber, TransitionType transitionType,
                                 String speed, Integer advanceTimeMs,
@@ -83,7 +105,7 @@ public class SetTransitionCommand implements Command {
         if (executed) {
             throw new CommandExecutionException(getDescription(), "execute", "Already executed");
         }
-        ExecutionResult<Void> result = orchestrator.setTransition(slideNumber, transitionType, speed, advanceTimeMs);
+        ExecutionResult<Void> result = orchestrator.setTransition(slideNumber, transitionType, speed, advanceTimeMs, durationMs);
         if (!result.isSuccess()) {
             throw new CommandExecutionException(getDescription(), "execute", result.getMessage());
         }

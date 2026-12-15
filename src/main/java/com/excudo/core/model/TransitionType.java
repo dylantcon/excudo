@@ -115,7 +115,22 @@ public enum TransitionType {
             "4-spoke wheel transition."),
 
     WHEEL_8("wheel-8", "p:wheel", "spokes", "8",
-            "8-spoke wheel transition.");
+            "8-spoke wheel transition."),
+
+    MORPH("morph", "p159:morph", "option", "byObject",
+          "Morph: shapes on this slide and the one before with the same name glide, resize, turn and "
+          + "recolour into their new places; others fade. Name matching shapes the same on both slides."),
+
+    MORPH_BY_WORD("morph-by-word", "p159:morph", "option", "byWord",
+                  "Morph that also moves matching words of text to their new places."),
+
+    MORPH_BY_CHAR("morph-by-char", "p159:morph", "option", "byChar",
+                  "Morph that also moves matching letters of text to their new places.");
+
+    /** PowerPoint 2016+ (p159) transitions, written in an mc:AlternateContent with a fade fallback. */
+    public boolean isMorph() {
+        return xmlElementName != null && xmlElementName.startsWith("p159:");
+    }
 
     private final String userFriendlyName;
     private final String xmlElementName;
