@@ -90,7 +90,8 @@ public final class SpecToCommandMapper {
             case CommandSpec.CreateCodeBoxSpec s -> new com.excudo.core.commands.mutating.slide.CreateCodeBoxCommand(
                                                         s.slideNumber(), s.code(), s.language(),
                                                         s.x(), s.y(), s.width(), s.height(),
-                                                        s.lineNumberColor(), orchestrator);
+                                                        s.lineNumberColor(), orchestrator)
+                                                        .withOptions(s.options());
             case CommandSpec.CreateDiagramSpec s -> new com.excudo.core.commands.mutating.slide.CreateMermaidDiagramCommand(
                                                         s.slideNumber(), s.mermaidSource(),
                                                         s.x(), s.y(), s.width(), s.height(),

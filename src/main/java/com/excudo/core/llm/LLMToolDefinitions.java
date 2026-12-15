@@ -162,7 +162,8 @@ public class LLMToolDefinitions {
 
         tools.add(new ToolDefinition(
             "create_code_box",
-            "Syntax-highlighted code box with line numbers and dark background. Width and height auto-size from content (longest line + line count) by default; pass explicit width/height EMU to fill a layout column or reserve space for future content. Pass lineNumberColor to recolor the gutter to match a theme accent.",
+            "Syntax-highlighted code box with line numbers and dark background. Width and height auto-size from content (longest line + line count) by default; pass explicit width/height EMU to fill a layout column or reserve space for future content. Pass lineNumberColor to recolor the gutter to match a theme accent. "
+            + "To walk through the code click by click, use highlight-code (execute_commands) on the box's group SPID.",
             "{\"type\":\"object\",\"properties\":"
             + "{\"slideNumber\":{\"type\":\"integer\"},"
             + "\"code\":{\"type\":\"string\"},"
@@ -171,7 +172,10 @@ public class LLMToolDefinitions {
             + "\"y\":{\"type\":\"integer\",\"description\":\"Y position in EMU; default 1825625\"},"
             + "\"width\":{\"type\":\"integer\",\"description\":\"Optional total width in EMU. Default: auto-sized from longest code line + line-number gutter. Pass explicitly to fill a layout column when content is short.\"},"
             + "\"height\":{\"type\":\"integer\",\"description\":\"Optional height in EMU. Default: auto-sized from line count.\"},"
-            + "\"lineNumberColor\":{\"type\":\"string\",\"description\":\"Optional hex color (no leading #) for the line-number gutter. Default: 858585 (dim gray).\"}"
+            + "\"lineNumberColor\":{\"type\":\"string\",\"description\":\"Optional hex color (no leading #) for the line-number gutter. Default: the style's muted gray.\"},"
+            + "\"style\":{\"type\":\"string\",\"enum\":[\"zenburn\",\"github-dark\"],\"description\":\"Colours. zenburn (default) on a grey panel; github-dark in a rounded, bordered frame.\"},"
+            + "\"fontSize\":{\"type\":\"integer\",\"description\":\"Code size in points, default 12. The box grows to fit.\"},"
+            + "\"title\":{\"type\":\"string\",\"description\":\"File path shown in a strip across the top, with three dots, in a rounded frame.\"}"
             + "},\"required\":[\"slideNumber\",\"code\"]}"
         ));
 

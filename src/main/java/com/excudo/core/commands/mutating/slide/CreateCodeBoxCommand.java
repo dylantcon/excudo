@@ -55,8 +55,6 @@ public class CreateCodeBoxCommand implements Command {
     private static final int    FONT_SIZE_CODE  = 1200;          // 12pt in hundredths
     private static final int    INSET_EMU       = 45720;         // ~0.05" padding
     private static final long   FALLBACK_CHAR_W = 76200L;        // ~0.6" / char at 12pt
-    private static final long   FALLBACK_LINE_H = 182880L;       // 12pt * 1.2 spacing
-    private static final String COLOR_BG        = "3F3F3F";
 
     /**
      * Sentinel prefix for the group's {@code cNvPr/@name}. Lets the
@@ -74,11 +72,66 @@ public class CreateCodeBoxCommand implements Command {
         return GROUP_TAG_PREFIX + (language != null ? language : "text");
     }
 
+    /** The tag with the box's style and size after the language: {@code csharp|style=github-dark|size=16}. */
+    public static String tagFor(String language, Options options) {
+        StringBuilder tag = new StringBuilder(tagFor(language));
+        if (options.style() != null) tag.append("|style=").append(options.style());
+        if (options.fontSizePt() != null) tag.append("|size=").append(options.fontSizePt());
+        return tag.toString();
+    }
+
     /** Extract the language back out of a tag-shaped name, or null if
      *  the name doesn't carry the prefix. */
     public static String languageFromTag(String name) {
         if (name == null || !name.startsWith(GROUP_TAG_PREFIX)) return null;
-        return name.substring(GROUP_TAG_PREFIX.length());
+        String rest = name.substring(GROUP_TAG_PREFIX.length());
+        int bar = rest.indexOf('|');
+        return bar < 0 ? rest : rest.substring(0, bar);
+    }
+
+    /** The style and size a tag records; the title is the Title child's text. */
+    public static Options optionsFromTag(String name, String title) {
+        String style = null;
+        Integer size = null;
+        if (name != null) {
+            for (String part : name.split("\\|")) {
+                if (part.startsWith("style=")) style = part.substring(6);
+                if (part.startsWith("size=")) size = Integer.valueOf(part.substring(5));
+            }
+        }
+        return new Options(style, size, title);
+    }
+
+    /**
+     * How a box looks: a palette (zenburn, the default, or github-dark), a
+     * font size in points (12 by default), and a title strip naming the file.
+     * A title or the github-dark style puts the box in a rounded frame.
+     * Null means the default throughout.
+     */
+    public record Options(String style, Integer fontSizePt, String title) {
+        public static final Options DEFAULT = new Options(null, null, null);
+
+        public Options {
+            if (style != null) style = CompoundShapeTools.Palette.named(style).name();
+            if (fontSizePt != null && (fontSizePt < 6 || fontSizePt > 48)) {
+                throw new IllegalArgumentException("fontSize must be 6 to 48 points");
+            }
+            if (title != null && title.isBlank()) title = null;
+        }
+
+        boolean framed() {
+            return title != null || "github-dark".equals(style);
+        }
+    }
+
+    /** Height of the title strip, 28px. */
+    public static final long STRIP_EMU = 266700;
+    /** Text inset inside the gutter and code panels. */
+    public static final long PANEL_INSET_EMU = INSET_EMU;
+
+    /** Where PowerPoint puts each code line: single-spaced lines pitch at 1.2 times the size. */
+    public static long linePitchEmu(int fontSizeHundredths) {
+        return Math.round(fontSizeHundredths / 100.0 * 1.2 * 12700);
     }
 
     private final int slideNumber;
@@ -90,7 +143,40 @@ public class CreateCodeBoxCommand implements Command {
     private final Long requestedHeightOrNull;
     /** Hex color (no leading #) for the line-number gutter. Null = default dim gray. */
     private final String lineNumberColor;
+    private Options options = Options.DEFAULT;
+    private final List<String> warnings = new ArrayList<>();
+
+    /** Problems with the box as made, for the agent; empty when there are none. */
+    public List<String> getWarnings() {
+        return List.copyOf(warnings);
+    }
+
+    private static String inches(long emu) {
+        return String.format("%.1f", emu / 914400.0);
+    }
+
+    private long slideWidth() {
+        try {
+            org.w3c.dom.Document pres = orchestrator.getContext()
+                .map(c -> c.getDocument().getXmlPart("ppt/presentation.xml")).orElse(null);
+            if (pres == null) return 0;
+            org.w3c.dom.NodeList sz = pres.getElementsByTagNameNS("*", "sldSz");
+            return sz.getLength() == 0 ? 0 : Long.parseLong(((org.w3c.dom.Element) sz.item(0)).getAttribute("cx"));
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
     private final PPTXOrchestrator orchestrator;
+
+    /** Style, size and title; call before execute. */
+    public CreateCodeBoxCommand withOptions(Options options) {
+        this.options = options != null ? options : Options.DEFAULT;
+        return this;
+    }
+
+    public Options getOptions() {
+        return options;
+    }
 
     // State captured during execute() for both result-shape reporting
     // and undo. Children are tracked in allocation order; undo()
@@ -138,24 +224,28 @@ public class CreateCodeBoxCommand implements Command {
             String[] lines = code.split("\n");
             this.lineCount = lines.length;
 
+            CompoundShapeTools.Palette palette = CompoundShapeTools.Palette.named(options.style());
+            int fontSize = options.fontSizePt() != null ? options.fontSizePt() * 100 : FONT_SIZE_CODE;
+            boolean framed = options.framed();
             FontData monoFont = resolveMonoFont();
 
             // Line-number gutter: width sized to the longest line label.
             String widestLineNum = String.valueOf(lines.length);
+            long charW = FALLBACK_CHAR_W * fontSize / FONT_SIZE_CODE;
             long lineNumTextWidth = monoFont != null
-                ? monoFont.measureStringWidthEmu(widestLineNum, FONT_SIZE_CODE)
-                : widestLineNum.length() * FALLBACK_CHAR_W;
+                ? monoFont.measureStringWidthEmu(widestLineNum, fontSize)
+                : widestLineNum.length() * charW;
             long lineNumWidth = lineNumTextWidth + 2L * INSET_EMU;
 
             // Code panel: width sized to the longest source line.
             long longestCodeLine = 0;
             for (String line : lines) {
                 long w = monoFont != null
-                    ? monoFont.measureStringWidthEmu(line, FONT_SIZE_CODE)
-                    : line.length() * FALLBACK_CHAR_W;
+                    ? monoFont.measureStringWidthEmu(line, fontSize)
+                    : line.length() * charW;
                 longestCodeLine = Math.max(longestCodeLine, w);
             }
-            long autoCodeWidth   = longestCodeLine + 2L * INSET_EMU;
+            long autoCodeWidth   = longestCodeLine + 3L * INSET_EMU;
             long autoTotalWidth  = lineNumWidth + autoCodeWidth;
 
             // Honor explicit width when caller supplies one. Fall back
@@ -169,15 +259,29 @@ public class CreateCodeBoxCommand implements Command {
                 ? requestedTotalWidth
                 : autoTotalWidth;
             long codeWidth = totalWidth - lineNumWidth;
+            if (totalWidth < autoTotalWidth) {
+                warnings.add("The longest line needs " + inches(autoTotalWidth) + " in but the box is "
+                    + inches(totalWidth) + " in wide, so long lines wrap and push the lines after them down; "
+                    + "highlight-code would then miss its lines. Shorten the lines or use a smaller fontSize.");
+            }
+            long slideWidth = slideWidth();
+            if (slideWidth > 0 && requestedX + totalWidth > slideWidth) {
+                warnings.add("The box runs " + inches(requestedX + totalWidth - slideWidth) + " in off the right of "
+                    + "the slide. Shorten the lines, use a smaller fontSize, or move it left.");
+            }
 
-            long lineHeightEmu = monoFont != null
-                ? monoFont.calculateLineHeightEmu(FONT_SIZE_CODE)
-                : FALLBACK_LINE_H;
-            long autoHeight = (long) lines.length * lineHeightEmu + 2L * INSET_EMU;
+            // PowerPoint's pitch, not the font's own line height, so the box
+            // fits the lines and highlight-code can find each one
+            long lineHeightEmu = linePitchEmu(fontSize);
+            long strip = framed ? STRIP_EMU : 0;
+            long autoHeight = strip + (long) lines.length * lineHeightEmu + 2L * INSET_EMU;
             long height = requestedHeightOrNull != null ? requestedHeightOrNull : autoHeight;
+            long contentTop = requestedY + strip;
+            long contentHeight = height - strip;
 
-            ShapeStyle darkStyle = ShapeStyle.of(
-                ShapeFill.solid(COLOR_BG), null, ThemeStyleRef.NONE);
+            ShapeStyle panelStyle = framed
+                ? ShapeStyle.of(ShapeFill.noFill(), com.excudo.core.model.ShapeLine.noLine(), ThemeStyleRef.NONE)
+                : ShapeStyle.of(ShapeFill.solid(palette.background()), null, ThemeStyleRef.NONE);
             BodyProperties bodyProps = BodyProperties.builder()
                 .wrap("square")
                 .autofit(AutofitType.NONE)
@@ -187,25 +291,29 @@ public class CreateCodeBoxCommand implements Command {
                 .bottomInset(INSET_EMU)
                 .build();
 
+            List<Integer> members = new ArrayList<>();
+            if (framed) members.addAll(addFrame(totalWidth, height, palette, fontSize));
+
             // ---- line-number panel
             TextBody lineNumBody = CompoundShapeTools.buildLineNumberBody(
-                lines.length, bodyProps, lineNumberColor);
+                lines.length, bodyProps, lineNumberColor, palette, fontSize);
             ShapeGeometry lineNumGeom = new ShapeGeometry(
-                requestedX, requestedY, lineNumWidth, height);
-            int lineNumSpid = addShapeOrFail(lineNumGeom, "LineNumbers", darkStyle);
+                requestedX, contentTop, lineNumWidth, contentHeight);
+            int lineNumSpid = addShapeOrFail(lineNumGeom, "LineNumbers", panelStyle);
             setTextBodyOrFail(lineNumSpid, lineNumBody, "line-number");
+            members.add(lineNumSpid);
 
             // ---- code panel
             TextBody codeBody = CompoundShapeTools.buildCodeBody(
-                lines, language, bodyProps);
+                lines, language, bodyProps, palette, fontSize);
             ShapeGeometry codeGeom = new ShapeGeometry(
-                requestedX + lineNumWidth, requestedY, codeWidth, height);
-            int codeSpid = addShapeOrFail(codeGeom, "Code", darkStyle);
+                requestedX + lineNumWidth, contentTop, codeWidth, contentHeight);
+            int codeSpid = addShapeOrFail(codeGeom, "Code", panelStyle);
             setTextBodyOrFail(codeSpid, codeBody, "code");
+            members.add(codeSpid);
 
             // ---- group -- partial-success acceptable here, see comment below
-            ExecutionResult<Integer> groupResult = orchestrator.groupShapes(
-                slideNumber, List.of(lineNumSpid, codeSpid));
+            ExecutionResult<Integer> groupResult = orchestrator.groupShapes(slideNumber, members);
             if (groupResult != null && groupResult.getData().isPresent()) {
                 this.groupSpid = groupResult.getData().get();
                 // Tag the group so synthesize_slide_script can recognise
@@ -215,7 +323,7 @@ public class CreateCodeBoxCommand implements Command {
                 // un-tagged group still works as a code box, it just
                 // won't round-trip through the synthesizer.
                 try {
-                    orchestrator.updateShapeName(slideNumber, groupSpid, tagFor(language));
+                    orchestrator.updateShapeName(slideNumber, groupSpid, tagFor(language, options));
                 } catch (Exception e) {
                     java.util.logging.Logger.getLogger(CreateCodeBoxCommand.class.getName())
                         .warning("Failed to tag code box group " + groupSpid
@@ -237,9 +345,63 @@ public class CreateCodeBoxCommand implements Command {
         }
     }
 
+    /**
+     * The rounded frame, three dots and the file path along the top strip.
+     * Returns their SPIDs, back to front.
+     */
+    private List<Integer> addFrame(long width, long height, CompoundShapeTools.Palette palette, int fontSize) {
+        List<Integer> spids = new ArrayList<>();
+        ShapeStyle frameStyle = ShapeStyle.of(ShapeFill.solid(palette.background()),
+            palette.border() != null
+                ? com.excudo.core.model.ShapeLine.solid(9525, com.excudo.core.model.TextColor.hex(palette.border()))
+                : com.excudo.core.model.ShapeLine.noLine(),
+            ThemeStyleRef.NONE);
+        int frame = addShapeOrFail(SlideShape.ShapeType.ROUNDED_RECTANGLE,
+            new ShapeGeometry(requestedX, requestedY, width, height), "Frame", frameStyle);
+        long radius = 76200; // 8px
+        check(orchestrator.updateShapeAdjustments(slideNumber, frame,
+            java.util.Map.of("adj", Math.min(50000, radius * 100000 / Math.min(width, height)))), "frame corners");
+        spids.add(frame);
+
+        long dot = 76200, gap = 57150, dotY = requestedY + (STRIP_EMU - dot) / 2;
+        for (int i = 0; i < 3; i++) {
+            spids.add(addShapeOrFail(SlideShape.ShapeType.ELLIPSE,
+                new ShapeGeometry(requestedX + 114300 + i * (dot + gap), dotY, dot, dot), "Dot " + (i + 1),
+                ShapeStyle.of(ShapeFill.solid("484F58"), com.excudo.core.model.ShapeLine.noLine(), ThemeStyleRef.NONE)));
+        }
+
+        if (options.title() != null) {
+            long titleX = requestedX + 114300 + 3 * (dot + gap) + gap;
+            int title = addShapeOrFail(SlideShape.ShapeType.RECTANGLE,
+                new ShapeGeometry(titleX, requestedY, requestedX + width - titleX - INSET_EMU, STRIP_EMU), "Title",
+                ShapeStyle.textBox());
+            BodyProperties strip = BodyProperties.builder().wrap("none").autofit(AutofitType.NONE)
+                .leftInset(0).rightInset(0).topInset(0).bottomInset(0).verticalAlignment("ctr").build();
+            setTextBodyOrFail(title, TextBody.builder().bodyProperties(strip)
+                .addParagraph(com.excudo.core.model.TextParagraph.builder().alignment("l")
+                    .addRun(com.excudo.core.model.TextRun.builder(options.title())
+                        .fontSize(Math.round(fontSize * 0.7f)).fontFamily(FONT_MONO).hexColor(palette.muted()).build())
+                    .build())
+                .build(), "title");
+            spids.add(title);
+        }
+        return spids;
+    }
+
+    private void check(ExecutionResult<?> r, String what) {
+        if (r == null || !r.isSuccess()) {
+            throw new CommandExecutionException(getDescription(), "execute",
+                "Failed to set the " + what + (r != null ? ": " + r.getMessage() : ""));
+        }
+    }
+
     private int addShapeOrFail(ShapeGeometry geom, String name, ShapeStyle style) {
+        return addShapeOrFail(SlideShape.ShapeType.RECTANGLE, geom, name, style);
+    }
+
+    private int addShapeOrFail(SlideShape.ShapeType type, ShapeGeometry geom, String name, ShapeStyle style) {
         ExecutionResult<Integer> r = orchestrator.addShape(
-            slideNumber, SlideShape.ShapeType.RECTANGLE, geom, "", name, style);
+            slideNumber, type, geom, "", name, style);
         if (r == null || r.getData().isEmpty()) {
             throw new CommandExecutionException(getDescription(), "execute",
                 "Failed to create " + name + " panel"

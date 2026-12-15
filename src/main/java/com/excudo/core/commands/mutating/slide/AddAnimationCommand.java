@@ -850,4 +850,12 @@ public class AddAnimationCommand implements Command {
     public String getAddedAnimationId() {
         return addedAnimationId;
     }
+
+    /**
+     * The effect's timing node id once executed: the id get_slide_animations
+     * lists and withAnimationId takes. Null before execute.
+     */
+    public Integer getTimingNodeId() {
+        return undoTimingNodeId;
+    }
 }

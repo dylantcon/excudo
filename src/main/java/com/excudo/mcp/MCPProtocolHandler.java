@@ -51,7 +51,9 @@ public class MCPProtocolHandler {
             + "differs.",
         "5. Stacking works as in PowerPoint: get_slide_shapes lists shapes back to front, a new "
             + "shape goes on top, and reorder-shape moves one front, back, forward or backward.",
-        "6. Text takes markdown: **bold**, *italic*, lines starting \"- \" for bullets.",
+        "6. Text takes markdown: **bold**, *italic*, lines starting \"- \" for bullets. For a colour or "
+            + "font per run, use set-text. To walk through code, make it with create_code_box, then one "
+            + "highlight-code per click.",
         "7. Sizes and positions take units (\"1in\", \"72pt\"); a bare number is EMU when it's "
             + "10000 or more (914400 EMU = 1 inch), and points below that.",
         "8. Changes stay in memory until a save command; a save that fails fails its batch.");

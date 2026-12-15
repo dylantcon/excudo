@@ -160,12 +160,16 @@ public final class ScriptSynthesizer {
             CommandScript.Builder builder, Set<Integer> consumedSpids,
             java.util.List<String> warnings) {
         ShapeSnapshot codePanel = null;
+        String title = null;
         java.util.List<Integer> childSpids = new java.util.ArrayList<>();
         for (SlideStateDiff.ShapeAdded a : diff.added()) {
             ShapeSnapshot child = a.shape();
             if (child.parentGroupSpid() != null && child.parentGroupSpid() == s.spid()) {
                 childSpids.add(child.spid());
                 if ("Code".equals(child.name())) codePanel = child;
+                if ("Title".equals(child.name()) && child.textBody() != null) {
+                    title = extractPlainCode(child.textBody()).strip();
+                }
             }
         }
 
@@ -183,7 +187,8 @@ public final class ScriptSynthesizer {
             slideNumber, language, code,
             s.geometry().getX(), s.geometry().getY(),
             s.geometry().getWidth(), s.geometry().getHeight(),
-            lineNumberColor, s.spid());
+            lineNumberColor, s.spid(),
+            com.excudo.core.commands.mutating.slide.CreateCodeBoxCommand.optionsFromTag(s.name(), title));
         builder.add(spec);
 
         // Consume the group and every child of the group; emitGroupDeltas

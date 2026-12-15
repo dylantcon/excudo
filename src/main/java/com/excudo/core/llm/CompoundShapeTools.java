@@ -45,6 +45,41 @@ public final class CompoundShapeTools {
 
     private CompoundShapeTools() {}
 
+    /**
+     * A code box's colours: its background, border (null for none), the
+     * gutter and title text, and one colour per token type.
+     */
+    public record Palette(String name, String background, String border, String muted,
+                          java.util.function.Function<String, String> tokens) {
+
+        /** The original look: Zenburn on a grey panel. */
+        public static final Palette ZENBURN = new Palette("zenburn", "3F3F3F", null, COLOR_LINE_NUM,
+            CompoundShapeTools::tokenColor);
+
+        /** GitHub's dark theme (Primer), on its raised surface. */
+        public static final Palette GITHUB_DARK = new Palette("github-dark", "161B22", "30363D", "8B949E",
+            type -> type == null ? "E6EDF3" : switch (type) {
+                case "keyword", "boolean", "operator" -> "FF7B72";
+                case "string", "triple-quoted-string", "char", "attr-value", "regex" -> "A5D6FF";
+                case "comment", "prolog", "doctype" -> "8B949E";
+                case "number", "constant", "attr-name", "property" -> "79C0FF";
+                case "function", "method" -> "D2A8FF";
+                case "class-name", "generics", "namespace", "builtin", "annotation", "type" -> "FFA657";
+                case "tag", "selector" -> "7EE787";
+                default -> "E6EDF3";
+            });
+
+        public static Palette named(String name) {
+            if (name == null || name.isBlank() || name.equalsIgnoreCase("zenburn")) return ZENBURN;
+            if (name.equalsIgnoreCase("github-dark")) return GITHUB_DARK;
+            throw new IllegalArgumentException("Unknown code style '" + name + "'. Use zenburn or github-dark");
+        }
+
+        public String token(String type) {
+            return tokens.apply(type);
+        }
+    }
+
     // ------------------------------------------------------------------
     // Code body builders
     // ------------------------------------------------------------------
@@ -60,14 +95,20 @@ public final class CompoundShapeTools {
      */
     public static TextBody buildLineNumberBody(int lineCount, BodyProperties bodyProps,
                                                String overrideColor) {
+        return buildLineNumberBody(lineCount, bodyProps, overrideColor, Palette.ZENBURN, FONT_SIZE_CODE);
+    }
+
+    /** The gutter in a palette and size (hundredths of a point). */
+    public static TextBody buildLineNumberBody(int lineCount, BodyProperties bodyProps,
+                                               String overrideColor, Palette palette, int fontSize) {
         String color = overrideColor != null && !overrideColor.isBlank()
-            ? overrideColor : COLOR_LINE_NUM;
+            ? overrideColor : palette.muted();
         TextBody.Builder builder = TextBody.builder().bodyProperties(bodyProps);
         for (int i = 1; i <= lineCount; i++) {
-            builder.addParagraph(TextParagraph.builder()
+            builder.addParagraph(fixedPitch(TextParagraph.builder())
                 .alignment("r")
                 .addRun(TextRun.builder(String.valueOf(i))
-                    .fontSize(FONT_SIZE_CODE)
+                    .fontSize(fontSize)
                     .fontFamily(FONT_MONO)
                     .hexColor(color)
                     .build())
@@ -77,29 +118,44 @@ public final class CompoundShapeTools {
     }
 
     public static TextBody buildCodeBody(String[] lines, String language, BodyProperties bodyProps) {
+        return buildCodeBody(lines, language, bodyProps, Palette.ZENBURN, FONT_SIZE_CODE);
+    }
+
+    /** The code, syntax-coloured in a palette, at a size (hundredths of a point). */
+    public static TextBody buildCodeBody(String[] lines, String language, BodyProperties bodyProps,
+                                         Palette palette, int fontSize) {
         TextBody.Builder builder = TextBody.builder().bodyProperties(bodyProps);
         List<List<Token>> tokenizedLines = CodeTokenizer.tokenize(
             String.join("\n", lines), language);
         for (List<Token> lineTokens : tokenizedLines) {
-            TextParagraph.Builder paraBuilder = TextParagraph.builder();
+            TextParagraph.Builder paraBuilder = fixedPitch(TextParagraph.builder()).alignment("l");
             if (lineTokens.isEmpty()) {
                 paraBuilder.addRun(TextRun.builder(" ")
-                    .fontSize(FONT_SIZE_CODE)
+                    .fontSize(fontSize)
                     .fontFamily(FONT_MONO)
-                    .hexColor(COLOR_DEFAULT)
+                    .hexColor(palette.token(null))
                     .build());
             } else {
                 for (Token token : lineTokens) {
                     paraBuilder.addRun(TextRun.builder(token.text())
-                        .fontSize(FONT_SIZE_CODE)
+                        .fontSize(fontSize)
                         .fontFamily(FONT_MONO)
-                        .hexColor(tokenColor(token.type()))
+                        .hexColor(palette.token(token.type()))
                         .build());
                 }
             }
             builder.addParagraph(paraBuilder.build());
         }
         return builder.build();
+    }
+
+    /**
+     * Single spacing and no space between paragraphs, whatever the theme says,
+     * so line n sits at a known height: PowerPoint pitches single-spaced lines
+     * at 1.2 times the font size (see TextMeasurer.SINGLE_LINE_PITCH).
+     */
+    private static TextParagraph.Builder fixedPitch(TextParagraph.Builder paragraph) {
+        return paragraph.lineSpacing(100000).spaceBefore(0).spaceAfter(0);
     }
 
     static String tokenColor(String type) {

@@ -397,7 +397,8 @@ public sealed interface CommandSpec permits
             Long width,
             Long height,
             String lineNumberColor,
-            Integer sourceSpidHint) implements CommandSpec {
+            Integer sourceSpidHint,
+            com.excudo.core.commands.mutating.slide.CreateCodeBoxCommand.Options options) implements CommandSpec {
         public CreateCodeBoxSpec {
             validateSlide(slideNumber);
             Objects.requireNonNull(code, "code");
@@ -405,6 +406,12 @@ public sealed interface CommandSpec permits
                 throw new IllegalArgumentException("code cannot be empty");
             }
             if (language == null || language.isBlank()) language = "text";
+        }
+
+        /** In the default style, size and no title. */
+        public CreateCodeBoxSpec(int slideNumber, String language, String code, long x, long y,
+                Long width, Long height, String lineNumberColor, Integer sourceSpidHint) {
+            this(slideNumber, language, code, x, y, width, height, lineNumberColor, sourceSpidHint, null);
         }
     }
 

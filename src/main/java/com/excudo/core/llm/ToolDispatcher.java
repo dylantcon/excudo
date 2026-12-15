@@ -921,11 +921,14 @@ public class ToolDispatcher {
             Long widthOrNull = input.has("width") ? JsonHelper.getLong(input, "width", 0L) : null;
             Long heightOrNull = input.has("height") ? JsonHelper.getLong(input, "height", 0L) : null;
             String lineNumberColor = JsonHelper.getString(input, "lineNumberColor");
+            Integer fontSize = input.has("fontSize") ? JsonHelper.getInt(input, "fontSize", 12) : null;
 
             com.excudo.core.commands.mutating.slide.CreateCodeBoxCommand cmd =
                 new com.excudo.core.commands.mutating.slide.CreateCodeBoxCommand(
                     slideNumber, code, language, x, y, widthOrNull, heightOrNull,
-                    lineNumberColor, orchestrator);
+                    lineNumberColor, orchestrator)
+                .withOptions(new com.excudo.core.commands.mutating.slide.CreateCodeBoxCommand.Options(
+                    JsonHelper.getString(input, "style"), fontSize, JsonHelper.getString(input, "title")));
             try {
                 commandInvoker.executeCommand(cmd);
             } catch (com.excudo.core.commands.CommandExecutionException e) {
@@ -936,10 +939,13 @@ public class ToolDispatcher {
             String langDesc = cmd.getLanguage();
             int lineCount = cmd.getLineCount();
             if (groupSpid != null) {
-                return "Created code box on slide " + slideNumber
+                StringBuilder made = new StringBuilder("Created code box on slide " + slideNumber
                     + " (group SPID " + groupSpid + ")."
                     + " Language: " + langDesc + ", " + lineCount + " lines."
-                    + " Use SPID " + groupSpid + " to move or resize the entire code box.";
+                    + " Use SPID " + groupSpid + " to move or resize the entire code box,"
+                    + " and as targetSpid for highlight-code.");
+                for (String w : cmd.getWarnings()) made.append("\nWARNING: ").append(w);
+                return made.toString();
             }
             // Grouping failed but the panels exist as siblings.
             java.util.List<Integer> spids = cmd.getAllocatedSpids();
@@ -2061,10 +2067,11 @@ public class ToolDispatcher {
         int slideNumber = getToolInputInt(toolInput, "slideNumber");
         try {
             ContextService.SlideContext slideCtx = getContextService().getSlideContext(slideNumber);
-            List<SlideShape> shapes = slideCtx.getSlideData().getShapeRegistry().getAllShapes();
+            var registry = slideCtx.getSlideData().getShapeRegistry();
+            List<SlideShape> shapes = registry.getAllShapes();
 
             LayoutValidator validator = new LayoutValidator();
-            List<LayoutIssue> issues = new ArrayList<>(validator.validate(shapes));
+            List<LayoutIssue> issues = new ArrayList<>(validator.validate(shapes, registry));
             issues.addAll(com.excudo.core.introspection.ContrastChecker.check(
                 orchestrator.getContext().get().getDocument(), slideNumber, shapes, orchestrator.getClrMap()));
 

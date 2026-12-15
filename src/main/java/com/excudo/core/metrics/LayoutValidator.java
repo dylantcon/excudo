@@ -30,6 +30,16 @@ public final class LayoutValidator {
      * @return list of layout issues (empty = valid)
      */
     public List<LayoutIssue> validate(List<SlideShape> shapes) {
+        return validate(shapes, null);
+    }
+
+    /**
+     * As {@link #validate(List)}, knowing the slide's grouping: a group isn't
+     * reported as overlapping its own members, shapes grouped together were
+     * composed to overlap, and a code highlight lies over its code on purpose.
+     */
+    public List<LayoutIssue> validate(List<SlideShape> shapes, com.excudo.core.model.ShapeRegistry registry) {
+        this.registry = registry;
         List<LayoutIssue> issues = new ArrayList<>();
 
         for (SlideShape shape : shapes) {
@@ -120,6 +130,38 @@ public final class LayoutValidator {
         }
     }
 
+    private com.excudo.core.model.ShapeRegistry registry;
+
+    /** The outermost group a shape is in, or the shape itself. */
+    private int topOf(SlideShape shape) {
+        int spid = shape.getSpid();
+        for (int guard = 0; guard < 16 && registry.getParentSpid(spid) != -1; guard++) {
+            spid = registry.getParentSpid(spid);
+        }
+        return spid;
+    }
+
+    /**
+     * Name of highlight-code's steps, which lie on their code box by design.
+     * Defined here, not in that command, because this package compiles
+     * before its.
+     */
+    public static final String CODE_HIGHLIGHT_TAG = "excudo:code_highlight";
+
+    private boolean isCodeHighlight(int topSpid) {
+        SlideShape top = registry.getShape(topSpid);
+        return top != null && top.getName() != null
+            && top.getName().startsWith(CODE_HIGHLIGHT_TAG);
+    }
+
+    /** Pairs that overlap by design. */
+    private boolean composed(SlideShape a, SlideShape b) {
+        if (registry == null) return false;
+        if (a.getType() == SlideShape.ShapeType.GROUP || b.getType() == SlideShape.ShapeType.GROUP) return true;
+        int ta = topOf(a), tb = topOf(b);
+        return ta == tb || isCodeHighlight(ta) || isCodeHighlight(tb);
+    }
+
     private void checkShapeOverlaps(List<SlideShape> shapes, List<LayoutIssue> issues) {
         for (int i = 0; i < shapes.size(); i++) {
             SlideShape a = shapes.get(i);
@@ -128,6 +170,7 @@ public final class LayoutValidator {
             for (int j = i + 1; j < shapes.size(); j++) {
                 SlideShape b = shapes.get(j);
                 if (b.getGeometry() == null) continue;
+                if (composed(a, b)) continue;
 
                 if (collisionDetector.areShapesColliding(a, b)) {
                     issues.add(new LayoutIssue(
