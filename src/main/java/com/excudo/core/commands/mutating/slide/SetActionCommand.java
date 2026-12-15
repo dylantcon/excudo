@@ -99,7 +99,6 @@ public class SetActionCommand implements Command {
         if (!executed) throw new CommandExecutionException(getDescription(), "undo", "Not executed");
         if (!canUndo()) throw new CommandExecutionException(getDescription(), "undo", "Cannot undo");
         try {
-            orchestrator.removeShape(slideNumber, spid);
             orchestrator.restoreShape(slideNumber, originalShapeElement);
             executed = false;
         } catch (Exception e) {

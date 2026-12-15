@@ -125,12 +125,6 @@ public class CopyStyleCommand implements Command {
             int targetSpid = reverseOrder.get(i);
             org.w3c.dom.Element original = capturedElements.get(targetSpid);
 
-            ExecutionResult<Void> removeResult = orchestrator.removeShape(slideNumber, targetSpid);
-            if (!removeResult.isSuccess()) {
-                throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                    "Failed to remove restyled shape SPID " + targetSpid + ": " + removeResult.getMessage());
-            }
-
             ExecutionResult<Void> restoreResult = orchestrator.restoreShape(slideNumber, original);
             if (!restoreResult.isSuccess()) {
                 throw new CommandExecutionException(getDescription(), UndoCommand.NAME,

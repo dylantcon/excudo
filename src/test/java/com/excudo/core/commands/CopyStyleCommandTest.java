@@ -205,7 +205,7 @@ public class CopyStyleCommandTest {
 
         cmd.undo();
 
-        assertEquals(2, removeCount[0], "Each target should be removed once");
+        assertEquals(0, removeCount[0], "Targets are restored in place, not removed and re-added");
         assertSame(elem10, restored.get(10), "Original element for SPID 10 should be restored");
         assertSame(elem20, restored.get(20), "Original element for SPID 20 should be restored");
         assertFalse(cmd.isExecuted());

@@ -137,12 +137,6 @@ public class SetFontCommand implements Command {
                 "No captured state available for undo");
         }
 
-        ExecutionResult<Void> removeResult = orchestrator.removeShape(slideNumber, spid);
-        if (!removeResult.isSuccess()) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "Failed to remove modified shape during undo: " + removeResult.getMessage());
-        }
-
         ExecutionResult<Void> restoreResult =
             orchestrator.restoreShape(slideNumber, capturedElement);
         if (!restoreResult.isSuccess()) {

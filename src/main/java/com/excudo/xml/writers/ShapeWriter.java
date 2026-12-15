@@ -488,9 +488,21 @@ public class ShapeWriter {
     }
   }
 
+  /** The shape's cNvPr id, or null. */
+  private static Integer idOf(Element shape) {
+    NodeList ids = shape.getElementsByTagNameNS("*", "cNvPr");
+    if (ids.getLength() == 0) return null;
+    try {
+      return Integer.valueOf(((Element) ids.item(0)).getAttribute("id"));
+    } catch (NumberFormatException e) {
+      return null;
+    }
+  }
+
   /**
-   * Restore a previously removed shape element back into the slide's spTree.
-   * Used for undo of remove-shape operations.
+   * Put a captured shape element back: in place of the shape with its id
+   * when that's still on the slide (undo of an edit), or at the top of the
+   * slide when it isn't (undo of remove-shape).
    */
   public void restoreShape(org.w3c.dom.Element clonedElement) throws XMLParsingException {
     try {
@@ -501,7 +513,14 @@ public class ShapeWriter {
       }
       // Import the node into this document (it was cloned from a potentially different parse)
       org.w3c.dom.Node imported = document.importNode(clonedElement, true);
-      spTree.appendChild(imported);
+      // A shape that's still here is replaced where it stands, keeping its
+      // place in the stack and in its group; only a removed one is appended.
+      Element current = idOf(clonedElement) != null ? findShapeBySpid(idOf(clonedElement)) : null;
+      if (current != null) {
+        current.getParentNode().replaceChild(imported, current);
+      } else {
+        spTree.appendChild(imported);
+      }
     } catch (XPathExpressionException e) {
       throw new XMLParsingException("Failed to restore shape element", e);
     }
