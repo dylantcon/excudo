@@ -36,7 +36,7 @@ public class CodeHighlightTest {
         orchestrator = new PPTXOrchestratorImpl();
         orchestrator.initialize(PresentationScaffolder.scaffoldDocument("excudo"));
         orchestrator.createSlide(1, "Code", "slideLayout7");
-        dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new com.excudo.test.utils.UndoRedoCheckingInvoker(orchestrator));
+        dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new com.excudo.test.utils.CheckingInvoker(orchestrator));
     }
 
     @Test
@@ -123,6 +123,17 @@ public class CodeHighlightTest {
         in.addProperty("width", 914400);
         String out = dispatcher.dispatch("create_code_box", in.toString());
         assertTrue(out, out.contains("WARNING: The longest line needs"));
+    }
+
+    @Test
+    public void aBoxThatRunsOffTheBottomSaysSo() {
+        JsonObject in = boxInput();
+        in.addProperty("y", "5in");
+        String out = dispatcher.dispatch("create_code_box", in.toString());
+        assertTrue(out, out.contains("off the bottom of the slide (8 lines)"));
+        JsonObject squeezed = boxInput();
+        squeezed.addProperty("height", "1in");
+        assertTrue(dispatcher.dispatch("create_code_box", squeezed.toString()).contains("the last lines fall outside it"));
     }
 
     @Test

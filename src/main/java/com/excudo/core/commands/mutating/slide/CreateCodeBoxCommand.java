@@ -276,6 +276,17 @@ public class CreateCodeBoxCommand implements Command {
             long strip = framed ? STRIP_EMU : 0;
             long autoHeight = strip + (long) lines.length * lineHeightEmu + 2L * INSET_EMU;
             long height = requestedHeightOrNull != null ? requestedHeightOrNull : autoHeight;
+            if (height < autoHeight) {
+                warnings.add(lines.length + " lines need " + inches(autoHeight) + " in but the box is "
+                    + inches(height) + " in tall: the last lines fall outside it. Leave height out, or use fewer lines.");
+            }
+            long slideHeight = com.excudo.core.model.SlideSize.of(
+                orchestrator.getContext().map(c -> c.getDocument()).orElse(null)).height();
+            if (requestedY + height > slideHeight) {
+                warnings.add("The box runs " + inches(requestedY + height - slideHeight) + " in off the bottom of "
+                    + "the slide (" + lines.length + " lines). Show fewer lines, eliding a stretch as a single "
+                    + "// ... line, use a smaller fontSize, or move it up.");
+            }
             long contentTop = requestedY + strip;
             long contentHeight = height - strip;
 
