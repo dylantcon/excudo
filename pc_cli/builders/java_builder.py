@@ -612,9 +612,10 @@ public class JavaFXTest extends Application {
                 if result.stdout:
                     print(result.stdout)
                 return False
-            elif verbose and result.stderr:
-                print(result.stderr)
             else:
+                # javac's notes go to stderr even on success; --verbose (as in CI) shows them
+                if verbose and result.stderr:
+                    print(result.stderr)
                 excluded_count = len(list(self.project_root.glob("src/test/java/**/view/**/*.java"))) if is_headless_mode else 0
                 if excluded_count > 0:
                     print(f"+ Test classes compiled successfully ({excluded_count} JavaFX tests excluded)")
