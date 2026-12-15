@@ -969,9 +969,13 @@ public class ToolDispatcher {
             } catch (com.excudo.core.commands.CommandExecutionException e) {
                 return "Script run FAILED on slide " + slideNumber + ": " + e.getMessage();
             }
-            return "Ran " + cmd.getAppliedSpecCount() + " spec"
-                + (cmd.getAppliedSpecCount() == 1 ? "" : "s")
-                + " on slide " + slideNumber + ". All successful (undoable).";
+            StringBuilder ran = new StringBuilder("Ran ").append(cmd.getAppliedSpecCount()).append(" spec")
+                .append(cmd.getAppliedSpecCount() == 1 ? "" : "s")
+                .append(" on slide ").append(slideNumber).append(". All successful (undoable).");
+            if (!cmd.getRuntimeWarnings().isEmpty()) {
+                for (String w : cmd.getRuntimeWarnings()) ran.append("\nWARNING: ").append(w);
+            }
+            return ran.toString();
         } catch (Exception e) {
             return "Error running script: " + e.getMessage();
         }

@@ -86,14 +86,14 @@ public class LLMToolDefinitions {
 
         tools.add(new ToolDefinition(
             "synthesize_slide_script",
-            "Reverse-engineer the minimum DAG of canonical commands that, applied to a "
-            + "slide's layout baseline, produces the slide's current state. Returns both a "
-            + "numbered human-readable summary and a JSON array of CommandSpecs. PAIR WITH "
-            + "run_slide_script for clone-with-overrides: synthesize slide S, edit specs by "
-            + "index (e.g., swap text/geometry/color on specs 3, 7, 11), send the modified "
-            + "JSON array to run_slide_script targeting a fresh slide. The invariants "
-            + "reproduce exactly -- only the overridden specs differ. This is the fastest "
-            + "way to compose a series of structurally-similar slides.",
+            "Use this to make more slides like one you've finished (same shapes, styling and "
+            + "animations, different text), rather than building each by hand. Returns the "
+            + "commands that turn the slide's layout into the slide as it is now: a numbered "
+            + "summary, then the same commands as a JSON array. Change the entries that should "
+            + "differ (text, a colour, a position), create a new slide with the same layout, "
+            + "and pass the array to run_slide_script for it. Everything you didn't change "
+            + "comes out exactly as on the original. Also a compact way to see how a slide "
+            + "was built.",
             "{\"type\":\"object\",\"properties\":{"
             + "\"slideNumber\":{\"type\":\"integer\",\"description\":\"Source slide to synthesize.\"}"
             + "},\"required\":[\"slideNumber\"]}"
@@ -101,11 +101,11 @@ public class LLMToolDefinitions {
 
         tools.add(new ToolDefinition(
             "run_slide_script",
-            "Apply a JSON array of CommandSpecs (from synthesize_slide_script, optionally "
-            + "edited) to a target slide. SPID remapping is automatic: AddShapeSpec allocates "
-            + "fresh SPIDs on the target slide, and downstream specs (animation targets, "
-            + "group children, reorder targets) are rewritten to match. Full rollback on any "
-            + "failing spec.",
+            "Build a slide from the JSON array synthesize_slide_script returned, after you've "
+            + "changed the entries that should differ. Target a new slide with the same layout "
+            + "as the original. Shape ids are reassigned on the new slide, and animations, "
+            + "groups and stacking follow them, so leave the ids in the array as they are. If "
+            + "any entry fails, the whole run is undone.",
             "{\"type\":\"object\",\"properties\":{"
             + "\"slideNumber\":{\"type\":\"integer\",\"description\":\"Target slide to apply the script to.\"},"
             + "\"script\":{\"type\":\"string\",\"description\":\"JSON array of CommandSpec objects.\"}"
