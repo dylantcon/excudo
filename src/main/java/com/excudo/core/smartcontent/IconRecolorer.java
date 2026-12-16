@@ -54,8 +54,13 @@ public final class IconRecolorer {
         byte[] png = IconColorizer.toPng(recoloured, IconColorizer.pixels(size[0]), IconColorizer.pixels(size[1]));
 
         // New parts, so other pictures sharing the old ones keep their colour
-        String base = "icon_slide" + slideNumber + "_" + spid + "_"
-            + (hex.startsWith("#") ? hex.substring(1) : hex).toUpperCase(Locale.ROOT) + "_" + System.nanoTime();
+        // Unique within the package by numbering, not a clock, so redo writes the same parts
+        String stem = "icon_slide" + slideNumber + "_" + spid + "_"
+            + (hex.startsWith("#") ? hex.substring(1) : hex).toUpperCase(Locale.ROOT);
+        String base = stem;
+        for (int n = 2; doc.hasPart("ppt/media/" + base + ".png") || doc.hasPart("ppt/media/" + base + ".svg"); n++) {
+            base = stem + "_" + n;
+        }
         String newPng = addMedia(doc, rels, slideNumber, base + ".png", "image/png", png);
         String newSvg = addMedia(doc, rels, slideNumber, base + ".svg", "image/svg+xml",
             recoloured.getBytes(StandardCharsets.UTF_8));

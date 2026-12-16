@@ -48,6 +48,8 @@ public class RecolorIconCommand implements Command {
     private final PPTXOrchestrator orchestrator;
     private boolean executed = false;
     /** The colour before this command ("#RRGGBB"); null if the icon was never coloured. */
+    private com.excudo.core.commands.ElementUndo picBefore;
+    private com.excudo.core.model.PartSnapshot partsBefore;
     private String previousColor;
 
     public RecolorIconCommand(int slideNumber, int spid, String color, PPTXOrchestrator orchestrator) {
@@ -61,6 +63,19 @@ public class RecolorIconCommand implements Command {
     @Override
     public void execute() {
         if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
+        // The picture and the parts recolouring adds (new images, their relationships and
+        // content type), as they were: undo puts them back instead of recolouring again,
+        // which made yet another pair of images
+        var ctx = orchestrator.getContext().orElse(null);
+        if (ctx != null) {
+            org.w3c.dom.Element pic = orchestrator.getShapeRegistry(slideNumber) == null ? null
+                : orchestrator.getShapeRegistry(slideNumber).getData().map(r -> r.getShape(spid))
+                    .map(com.excudo.core.model.SlideShape::getXmlElement).orElse(null);
+            picBefore = com.excudo.core.commands.ElementUndo.of(pic);
+            partsBefore = com.excudo.core.model.PartSnapshot.of(ctx.getDocument(),
+                n -> n.equals("[Content_Types].xml") || n.equals("ppt/slides/_rels/slide" + slideNumber + ".xml.rels")
+                    || n.startsWith("ppt/media/"));
+        }
         previousColor = apply(color);
         executed = true;
     }
@@ -68,7 +83,20 @@ public class RecolorIconCommand implements Command {
     @Override
     public void undo() {
         if (!canUndo()) throw new CommandExecutionException(getDescription(), "undo", "Nothing to undo");
-        apply(previousColor);
+        if (picBefore != null && partsBefore != null) {
+            picBefore.restore();
+            partsBefore.restore();
+            orchestrator.getContext().ifPresent(c -> {
+                c.getDocument().markSlideDirty(slideNumber);
+                try {
+                    c.getRelationshipManager().resyncReservedRIds();
+                } catch (Exception ignored) {
+                    // the rels are back as they were; resync is housekeeping
+                }
+            });
+        } else {
+            apply(previousColor);
+        }
         executed = false;
     }
 

@@ -238,6 +238,31 @@ public class SlideMasterOrchestrationManager {
                 cSld.insertBefore(bg, cSld.getFirstChild());
             }
 
+            // A hex colour is a solid background of its own (p:bgPr), as PowerPoint
+            // writes one; only a theme colour goes through the style reference
+            // (p:bgRef), whose a:schemeClr can't hold a hex value
+            if (!com.excudo.core.model.TextColor.isSchemeName(schemeColor)) {
+                String hex = schemeColor.startsWith("#") ? schemeColor.substring(1) : schemeColor;
+                if (!hex.matches("[0-9A-Fa-f]{6}")) {
+                    return ExecutionResult.failure("SetMasterBg",
+                        "'" + schemeColor + "' is neither six hex digits nor a theme colour name");
+                }
+                while (bg.hasChildNodes()) bg.removeChild(bg.getFirstChild());
+                Element bgPr = doc.createElementNS(PNS, "p:bgPr");
+                Element solid = doc.createElementNS(ANS, "a:solidFill");
+                Element srgb = doc.createElementNS(ANS, "a:srgbClr");
+                srgb.setAttribute("val", hex.toUpperCase(java.util.Locale.ROOT));
+                solid.appendChild(srgb);
+                bgPr.appendChild(solid);
+                bgPr.appendChild(doc.createElementNS(ANS, "a:effectLst"));
+                bg.appendChild(bgPr);
+                context.putXmlPart(MASTER_PART, doc);
+                invalidateMasterCache();
+                logger.info("Set master background to solid {}", hex);
+                return ExecutionResult.success("SetMasterBg", null);
+            }
+            schemeColor = com.excudo.core.model.TextColor.schemeName(schemeColor);
+
             // Find or create p:bgRef
             Element bgRef = findFirstElement(bg, PNS, "bgRef");
             if (bgRef == null) {

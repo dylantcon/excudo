@@ -69,6 +69,8 @@ public class EditMasterStyleCommand implements Command {
     private final Map<String, Object> updates;
     private final PPTXOrchestrator orchestrator;
     private boolean executed = false;
+    /** The style parts as they were, for undo. */
+    private com.excudo.core.commands.StylePartsUndo undoState;
 
     public EditMasterStyleCommand(String target, int level, Map<String, Object> updates,
                                   PPTXOrchestrator orchestrator) {
@@ -92,9 +94,11 @@ public class EditMasterStyleCommand implements Command {
         if (executed) {
             throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
         }
+        undoState = com.excudo.core.commands.StylePartsUndo.take(orchestrator);
 
         ExecutionResult<Void> result = orchestrator.editMasterStyle(target, level, updates);
         if (!result.isSuccess()) {
+            if (undoState != null) { undoState.restore(); undoState = null; }
             throw new CommandExecutionException(getDescription(), "execute", result.getMessage());
         }
 
@@ -103,13 +107,17 @@ public class EditMasterStyleCommand implements Command {
 
     @Override
     public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-            "Master style undo not yet implemented -- use show-master to verify changes");
+        if (!executed || undoState == null) {
+            throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "Nothing to undo");
+        }
+        undoState.restore();
+        undoState = null;
+        executed = false;
     }
 
     @Override
     public boolean canUndo() {
-        return false;
+        return executed && undoState != null;
     }
 
     @Override

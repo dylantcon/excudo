@@ -28,6 +28,8 @@ public class UpdateRunFormatCommand implements Command {
     private final int runIdx;
     private final TextRun newRun;
     private final PPTXOrchestrator orchestrator;
+    /** The shape's text body as it was, for undo. */
+    private com.excudo.core.commands.ElementUndo before;
     private boolean executed = false;
 
     public UpdateRunFormatCommand(int slideNumber, int spid, int paragraphIdx, int runIdx,
@@ -61,6 +63,10 @@ public class UpdateRunFormatCommand implements Command {
             throw new CommandExecutionException(getDescription(), "execute",
                 "Command has already been executed");
         }
+        org.w3c.dom.Element shape = orchestrator.getShapeRegistry(slideNumber).getData()
+            .map(reg -> reg.getShape(spid)).map(com.excudo.core.model.SlideShape::getXmlElement).orElse(null);
+        org.w3c.dom.NodeList bodies = shape == null ? null : shape.getElementsByTagNameNS("*", "txBody");
+        before = com.excudo.core.commands.ElementUndo.of(shape);
         ExecutionResult<Void> r = orchestrator.updateRunFormat(
             slideNumber, spid, paragraphIdx, runIdx, newRun);
         if (!r.isSuccess()) {
@@ -70,11 +76,16 @@ public class UpdateRunFormatCommand implements Command {
     }
 
     @Override public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-            "Undo not yet supported for per-run format updates");
+        if (!executed) throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "Nothing to undo");
+        if (before != null) {
+            before.restore();
+            orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slideNumber));
+        }
+        before = null;
+        executed = false;
     }
 
-    @Override public boolean canUndo() { return false; }
+    @Override public boolean canUndo() { return executed; }
     @Override public boolean isExecuted() { return executed; }
 
     @Override

@@ -24,6 +24,8 @@ public final class PartSnapshot {
     private final Predicate<String> covers;
     private final Set<String> names = new TreeSet<>();
     private final Map<String, Node> roots = new HashMap<>();
+    /** Media parts as they were (the bytes don't change in place; one removed since comes back). */
+    private final Map<String, MediaElement> media = new HashMap<>();
 
     private PartSnapshot(PPTXDocument document, Predicate<String> covers) {
         this.document = document;
@@ -34,6 +36,8 @@ public final class PartSnapshot {
             Document xml = document.getXmlPart(name);
             if (xml != null && xml.getDocumentElement() != null) {
                 roots.put(name, xml.getDocumentElement().cloneNode(true));
+            } else if (document.getMediaPart(name) != null) {
+                media.put(name, document.getMediaPart(name));
             }
         }
     }
@@ -45,6 +49,9 @@ public final class PartSnapshot {
 
     /** Put those parts back as they were and remove the ones added since. */
     public void restore() {
+        for (Map.Entry<String, MediaElement> m : media.entrySet()) {
+            if (document.getMediaPart(m.getKey()) == null) document.putMediaPart(m.getValue());
+        }
         for (String name : document.getPartNames()) {
             if (!covers.test(name) || names.contains(name)) continue;
             if (document.getXmlPart(name) != null) document.removeXmlPart(name);

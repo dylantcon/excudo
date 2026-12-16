@@ -391,7 +391,7 @@ public class SmartContentEnhancer {
             SlideXMLWriter writer = new SlideXMLWriter(document);
             
             // Generate unique name for decorative shape
-            String shapeName = "Decorative_" + shapeType.name().toLowerCase() + "_" + System.currentTimeMillis();
+            String shapeName = "Decorative_" + shapeType.name().toLowerCase();
             
             // Inject shape using ShapeFactory system (no hardcoded rect!)
             int spid = writer.injectBasicShapeWithSlideContext(
@@ -838,12 +838,11 @@ public class SmartContentEnhancer {
                 logger.info("Using " + extension.toUpperCase() + " image directly: " + sourceFileName);
             }
 
-            // Create unique media file name
-            // Unique within the package: icons placed in the same millisecond
-            // (one batch) shared a name, so the last one's image replaced the others'
+            // A media name unique within the package (the loop below numbers a taken
+            // one), from the deck's state alone: a clock in it made redo write a
+            // different file than the first run did
             String stem = "smartcontent_icon_slide" + slideNumber + "_" +
-                          iconAsset.getName().replaceAll("[^a-zA-Z0-9_]", "_") +
-                          "_" + System.currentTimeMillis();
+                          iconAsset.getName().replaceAll("[^a-zA-Z0-9_]", "_");
             String mediaFileName = stem + extension;
             for (int n = 2; pptxDocument != null && (pptxDocument.hasPart("ppt/media/" + mediaFileName)
                     || pptxDocument.hasPart("ppt/media/" + mediaFileName.replaceAll("\\.[A-Za-z]+$", ".svg"))); n++) {

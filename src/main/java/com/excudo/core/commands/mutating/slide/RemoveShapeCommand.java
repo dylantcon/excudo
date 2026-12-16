@@ -48,6 +48,9 @@ public class RemoveShapeCommand implements Command {
     private final PPTXOrchestrator orchestrator;
     private boolean executed = false;
     private org.w3c.dom.Element capturedElement = null;
+    /** Where it stood: its parent (the shape tree or a group) and the node after it, to go back there. */
+    private org.w3c.dom.Node capturedParent;
+    private org.w3c.dom.Node capturedNext;
     /** The slide's timeline before removal: removing a shape removes its animations too. */
     private org.w3c.dom.Element capturedTiming = null;
 
@@ -79,6 +82,11 @@ public class RemoveShapeCommand implements Command {
                 "Failed to capture shape for undo: " + captureResult.getMessage());
         }
         capturedElement = captureResult.getData().orElse(null);
+        var registry = orchestrator.getShapeRegistry(slideNumber);
+        org.w3c.dom.Element live = registry == null ? null : registry.getData()
+            .map(r -> r.getShape(spid)).map(com.excudo.core.model.SlideShape::getXmlElement).orElse(null);
+        capturedParent = live == null ? null : live.getParentNode();
+        capturedNext = live == null ? null : live.getNextSibling();
         org.w3c.dom.Element timing = timingOf(slideDom());
         capturedTiming = timing == null ? null : (org.w3c.dom.Element) timing.cloneNode(true);
 
@@ -107,6 +115,10 @@ public class RemoveShapeCommand implements Command {
             throw new CommandExecutionException(getDescription(), "undo",
                 "Failed to restore shape: " + restoreResult.getMessage());
         }
+        // restoreShape puts a removed shape on top of the slide; put it back where it
+        // stood instead, in its group and its place in the stack (undo runs last-first,
+        // so the node that followed it is still there)
+        putBackInPlace();
         restoreTiming();
 
         executed = false;
@@ -129,6 +141,24 @@ public class RemoveShapeCommand implements Command {
     }
 
     /** Put back the timeline as it was, animations of the removed shape included. */
+    private void putBackInPlace() {
+        if (capturedParent == null) return;
+        org.w3c.dom.Document slide = slideDom();
+        if (slide == null || capturedParent.getOwnerDocument() != slide) return;
+        org.w3c.dom.NodeList ids = slide.getElementsByTagNameNS("*", "cNvPr");
+        org.w3c.dom.Element restored = null;
+        for (int i = 0; i < ids.getLength(); i++) {
+            org.w3c.dom.Element id = (org.w3c.dom.Element) ids.item(i);
+            if (id.getAttribute("id").equals(Integer.toString(spid))) {
+                restored = (org.w3c.dom.Element) id.getParentNode().getParentNode();
+            }
+        }
+        if (restored == null) return;
+        boolean nextStillThere = capturedNext != null && capturedNext.getParentNode() == capturedParent;
+        capturedParent.insertBefore(restored, nextStillThere ? capturedNext : null);
+        orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slideNumber));
+    }
+
     private void restoreTiming() {
         if (capturedTiming == null) return;
         org.w3c.dom.Document dom = slideDom();

@@ -109,8 +109,10 @@ public class CopySlideCommand implements Command {
                 );
             }
             
-            // Track the created slide number for undo purposes
-            createdSlideNumber = targetPosition;
+            // Where the copy actually is, for undo: a position past the end puts it last,
+            // so the asked-for position could name a slide that doesn't exist
+            int slides = orchestrator.getContext().map(c -> c.getDocument().getSlideCount()).orElse(targetPosition);
+            createdSlideNumber = Math.min(targetPosition, slides);
             executed = true;
             
         } catch (Exception e) {

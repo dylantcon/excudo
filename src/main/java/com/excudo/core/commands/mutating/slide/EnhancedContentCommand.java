@@ -34,7 +34,7 @@ public class EnhancedContentCommand implements Command, com.excudo.core.commands
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
     static final Parameter<String> KEYWORD = Parameter.ofString("keyword")
         .description("Keyword for icon/graphic search")
-        .llmName("iconKeyword").required(false).build();
+        .llmName("iconKeyword").required().build();
     static final Parameter<String> STYLE = Parameter.ofString("style", EnhancedContentCommand::normalizeIconStyle)
         .description("Icon style: filled (default) or outline. Use one style for a deck's icons.")
         .required(false).build();
@@ -63,7 +63,7 @@ public class EnhancedContentCommand implements Command, com.excudo.core.commands
         .llmDescription("Add icon to a slide by keyword.")
         .parameter(SLIDE).parameter(KEYWORD).parameter(STYLE)
         .parameter(X).parameter(Y).parameter(WIDTH).parameter(HEIGHT).parameter(COLOR)
-        .example("enhanced-content 1")
+        .example("enhanced-content 1 rocket")
         .example("enhanced-content --slide 2 --keyword lock --color accent1")
         .example("enhanced-content --slide 2 --keyword cloud --style outline")
         .build();
@@ -91,6 +91,7 @@ public class EnhancedContentCommand implements Command, com.excudo.core.commands
     private final PPTXOrchestrator orchestrator;
     private boolean executed = false;
     private List<Integer> addedSpids = new ArrayList<>();
+    private com.excudo.core.model.PartSnapshot partsBefore;
     
     /**
      * Create an EnhancedContentCommand.
@@ -128,6 +129,11 @@ public class EnhancedContentCommand implements Command, com.excudo.core.commands
             throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
         }
         
+        // What the icon brings besides its shape (its image, relationship and content
+        // type), as it was, so undo leaves nothing behind
+        partsBefore = orchestrator.getContext().map(c -> com.excudo.core.model.PartSnapshot.of(c.getDocument(),
+            n -> n.equals("[Content_Types].xml") || n.equals("ppt/slides/_rels/slide" + slideNumber + ".xml.rels")
+                || n.startsWith("ppt/media/"))).orElse(null);
         try {
             logger.debug("Starting enhanced content injection for slide " + slideNumber + ", keyword: " + iconKeyword);
             // Call the orchestrator's enhanced content injection method
@@ -198,6 +204,17 @@ public class EnhancedContentCommand implements Command, com.excudo.core.commands
                     // Log warning but continue with other shapes
                     logger.warn("Failed to remove shape {} during undo: {}", spid, removeResult.getMessage());
                 }
+            }
+            if (partsBefore != null) {
+                partsBefore.restore();
+                partsBefore = null;
+                orchestrator.getContext().ifPresent(c -> {
+                    try {
+                        c.getRelationshipManager().resyncReservedRIds();
+                    } catch (Exception ignored) {
+                        // the rels are back as they were; resync is housekeeping
+                    }
+                });
             }
             executed = false;
             addedSpids.clear();

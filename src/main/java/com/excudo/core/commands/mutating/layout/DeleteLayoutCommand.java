@@ -45,6 +45,8 @@ public class DeleteLayoutCommand implements Command {
         return this;
     }
     private boolean executed = false;
+    /** The style parts as they were, for undo. */
+    private com.excudo.core.commands.StylePartsUndo undoState;
 
     public DeleteLayoutCommand(String layoutId, PPTXOrchestrator orchestrator) {
         if (orchestrator == null) {
@@ -62,9 +64,11 @@ public class DeleteLayoutCommand implements Command {
         if (executed) {
             throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
         }
+        undoState = com.excudo.core.commands.StylePartsUndo.take(orchestrator);
 
         ExecutionResult<Void> result = orchestrator.deleteLayout(layoutId);
         if (!result.isSuccess()) {
+            if (undoState != null) { undoState.restore(); undoState = null; }
             throw new CommandExecutionException(getDescription(), "execute",
                 result.getMessage());
         }
@@ -75,15 +79,17 @@ public class DeleteLayoutCommand implements Command {
 
     @Override
     public void undo() {
-        // Layout deletion undo would require storing the full layout XML + rels
-        // which is complex. For now, undo is not supported.
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-            "Layout deletion cannot be undone");
+        if (!executed || undoState == null) {
+            throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "Nothing to undo");
+        }
+        undoState.restore();
+        undoState = null;
+        executed = false;
     }
 
     @Override
     public boolean canUndo() {
-        return false;
+        return executed && undoState != null;
     }
 
     @Override

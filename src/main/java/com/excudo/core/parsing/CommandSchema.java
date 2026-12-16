@@ -116,6 +116,9 @@ public class CommandSchema {
     
     // ========== LLM SCHEMA GENERATION ==========
 
+    /** The usage examples from the command's help. */
+    public List<String> getExamples() { return examples; }
+
     public boolean isLlmEnabled() {
         return llmEnabled;
     }

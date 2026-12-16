@@ -56,6 +56,10 @@ public class AddToGroupCommand implements Command {
     private final int groupSpid;
     private final int childSpid;
     private final PPTXOrchestrator orchestrator;
+    private org.w3c.dom.Element childEl;
+    private org.w3c.dom.Node parentBefore;
+    private org.w3c.dom.Node nextBefore;
+    private com.excudo.core.commands.ElementUndo xfrmBefore;
     private boolean executed = false;
 
     public AddToGroupCommand(int slideNumber, int groupSpid, int childSpid,
@@ -81,6 +85,14 @@ public class AddToGroupCommand implements Command {
             throw new CommandExecutionException(getDescription(), "execute",
                 "Command has already been executed");
         }
+        // Where the child stood and how big it was there, to put it back exactly
+        childEl = orchestrator.getShapeRegistry(slideNumber) == null ? null : orchestrator.getShapeRegistry(slideNumber).getData()
+            .map(reg -> reg.getShape(childSpid)).map(com.excudo.core.model.SlideShape::getXmlElement).orElse(null);
+        parentBefore = childEl == null ? null : childEl.getParentNode();
+        nextBefore = childEl == null ? null : childEl.getNextSibling();
+        org.w3c.dom.NodeList xf = childEl == null ? null : childEl.getElementsByTagNameNS("*", "xfrm");
+        xfrmBefore = com.excudo.core.commands.ElementUndo.of(xf == null || xf.getLength() == 0
+            ? null : (org.w3c.dom.Element) xf.item(0));
         ExecutionResult<Void> r = orchestrator.addToGroup(slideNumber, groupSpid, childSpid);
         if (!r.isSuccess()) {
             throw new CommandExecutionException(getDescription(), "execute", r.getMessage());
@@ -94,9 +106,18 @@ public class AddToGroupCommand implements Command {
             throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
                 "Command has not been executed");
         }
-        ExecutionResult<Void> r = orchestrator.detachFromGroup(slideNumber, childSpid);
-        if (!r.isSuccess()) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME, r.getMessage());
+        // Back where it stood, at its size there: detaching moved it to the top
+        // of the slide instead of where it had been
+        if (childEl != null && parentBefore != null) {
+            if (xfrmBefore != null) xfrmBefore.restore();
+            boolean nextThere = nextBefore != null && nextBefore.getParentNode() == parentBefore;
+            parentBefore.insertBefore(childEl, nextThere ? nextBefore : null);
+            orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slideNumber));
+        } else {
+            ExecutionResult<Void> r = orchestrator.detachFromGroup(slideNumber, childSpid);
+            if (!r.isSuccess()) {
+                throw new CommandExecutionException(getDescription(), UndoCommand.NAME, r.getMessage());
+            }
         }
         executed = false;
     }

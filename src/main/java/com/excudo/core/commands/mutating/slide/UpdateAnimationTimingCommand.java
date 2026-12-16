@@ -32,6 +32,8 @@ public class UpdateAnimationTimingCommand implements Command {
     private final String newDuration;
     private final String newDelay;
     private final PPTXOrchestrator orchestrator;
+    /** The slide's p:timing as it was, for undo. */
+    private com.excudo.core.commands.ElementUndo before;
     private boolean executed = false;
 
     public UpdateAnimationTimingCommand(int slideNumber, int timingNodeId,
@@ -68,6 +70,11 @@ public class UpdateAnimationTimingCommand implements Command {
             executed = true;
             return;
         }
+        org.w3c.dom.Document slide = orchestrator.getContext().map(c -> c.getDocument())
+            .map(d -> d.getSlideDocument(slideNumber)).orElse(null);
+        org.w3c.dom.NodeList timing = slide == null ? null : slide.getElementsByTagNameNS("*", "timing");
+        before = com.excudo.core.commands.ElementUndo.of(timing == null || timing.getLength() == 0
+            ? null : (org.w3c.dom.Element) timing.item(0));
         ExecutionResult<Void> r = orchestrator.updateAnimation(slideNumber, timingNodeId, props);
         if (!r.isSuccess()) {
             throw new CommandExecutionException(getDescription(), "execute", r.getMessage());
@@ -76,11 +83,16 @@ public class UpdateAnimationTimingCommand implements Command {
     }
 
     @Override public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-            "Undo not yet supported for animation timing update");
+        if (!executed) throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "Nothing to undo");
+        if (before != null) {
+            before.restore();
+            orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slideNumber));
+        }
+        before = null;
+        executed = false;
     }
 
-    @Override public boolean canUndo() { return false; }
+    @Override public boolean canUndo() { return executed; }
     @Override public boolean isExecuted() { return executed; }
 
     @Override

@@ -10,9 +10,7 @@ import com.excudo.core.orchestration.PPTXOrchestrator;
 import com.excudo.core.parsing.CommandParameters;
 import com.excudo.core.parsing.CommandSchema;
 import com.excudo.core.parsing.Parameter;
-import com.excudo.core.results.ExecutionResult;
 import com.excudo.core.synthesis.CommandScript;
-import com.excudo.core.synthesis.ScriptRunner;
 import com.excudo.core.synthesis.ShapeSnapshot;
 import com.excudo.core.synthesis.SlideState;
 import com.excudo.core.synthesis.SlideStateBuilder;
@@ -34,11 +32,10 @@ import java.util.Set;
  *
  * <p>Built on top of the synthesizer's state infrastructure: the command
  * diffs (baseline &larr; current), inverts the resulting spec set into
- * removal specs, and hands them to {@link ScriptRunner}. Undo replays
- * the pre-clear state by emitting the add-specs implied by the
- * snapshot. "Clear-slide-content is a UX wrapper around
- * synthesize-then-invert-then-run," and that's literally what this
- * class does.
+ * removal specs, and runs them as commands, keeping each. Undo undoes
+ * those commands, newest first: each puts back exactly what it removed.
+ * (It used to rebuild the slide from a snapshot by script, which couldn't
+ * always re-add what it had removed, and when it could, not as it was.)
  *
  * <p>Self-registers via {@link CommandClassRegistry}: the canonical name
  * {@code clear-slide-content} derives from the class name.
@@ -109,6 +106,52 @@ public class ClearSlideContentCommand implements Command {
     /** Snapshot of the current state taken at execute time. Used to
      *  rebuild an add-script for undo. */
     private SlideState preClearSnapshot = null;
+    /** The commands the clear ran, to undo in reverse. */
+    private final List<Command> done = new ArrayList<>();
+
+    /** The slide's shapes by id, in stacking order, before the clear. */
+    private final List<String> stackBefore = new ArrayList<>();
+
+    private void undoDone() {
+        for (int i = done.size() - 1; i >= 0; i--) done.get(i).undo();
+        done.clear();
+        restackAsBefore();
+    }
+
+    /**
+     * The shapes back in the order they were stacked: each step puts its own
+     * shape back, but steps that took several out don't all agree where.
+     */
+    private void restackAsBefore() {
+        if (stackBefore.isEmpty()) return;
+        org.w3c.dom.Element tree = spTree();
+        if (tree == null) return;
+        java.util.Map<String, org.w3c.dom.Element> byId = new java.util.LinkedHashMap<>();
+        for (org.w3c.dom.Node n = tree.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof org.w3c.dom.Element e && idOf(e) != null) byId.put(idOf(e), e);
+        }
+        for (String id : stackBefore) {
+            org.w3c.dom.Element e = byId.get(id);
+            if (e != null) tree.appendChild(e);
+        }
+        orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slideNumber));
+    }
+
+    private org.w3c.dom.Element spTree() {
+        org.w3c.dom.Document slide = orchestrator.getContext().map(c -> c.getDocument())
+            .map(d -> d.getSlideDocument(slideNumber)).orElse(null);
+        if (slide == null) return null;
+        org.w3c.dom.NodeList trees = slide.getElementsByTagNameNS("*", "spTree");
+        return trees.getLength() == 0 ? null : (org.w3c.dom.Element) trees.item(0);
+    }
+
+    private static String idOf(org.w3c.dom.Element shape) {
+        if (!java.util.Set.of("sp", "grpSp", "cxnSp", "pic", "graphicFrame", "contentPart").contains(shape.getLocalName())) {
+            return null;
+        }
+        org.w3c.dom.NodeList ids = shape.getElementsByTagNameNS("*", "cNvPr");
+        return ids.getLength() == 0 ? null : ((org.w3c.dom.Element) ids.item(0)).getAttribute("id");
+    }
 
     public ClearSlideContentCommand(int slideNumber, PPTXOrchestrator orchestrator) {
         this(slideNumber, EnumSet.allOf(Part.class), orchestrator);
@@ -150,11 +193,25 @@ public class ClearSlideContentCommand implements Command {
             return; // Nothing to clear; treat as a successful no-op.
         }
 
-        ScriptRunner runner = new ScriptRunner(orchestrator);
-        ExecutionResult<Void> r = runner.run(clearScript, "ClearSlideContent " + slideNumber);
-        if (!r.isSuccess()) {
+        var mapper = new com.excudo.core.synthesis.spec.SpecToCommandMapper(orchestrator);
+        done.clear();
+        stackBefore.clear();
+        org.w3c.dom.Element tree = spTree();
+        if (tree != null) {
+            for (org.w3c.dom.Node n = tree.getFirstChild(); n != null; n = n.getNextSibling()) {
+                if (n instanceof org.w3c.dom.Element e && idOf(e) != null) stackBefore.add(idOf(e));
+            }
+        }
+        try {
+            for (CommandSpec spec : clearScript.topologicalOrder()) {
+                Command cmd = mapper.toCommand(spec);
+                cmd.execute();
+                done.add(cmd);
+            }
+        } catch (RuntimeException e) {
+            undoDone();
             preClearSnapshot = null;
-            throw new CommandExecutionException(getDescription(), "execute", r.getMessage());
+            throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         }
         executed = true;
     }
@@ -169,21 +226,11 @@ public class ClearSlideContentCommand implements Command {
             throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
                 "No pre-clear snapshot available for undo");
         }
-        // Build a restore-script that re-adds everything present in the
-        // snapshot but missing from the current (post-clear) state.
-        SlideStateBuilder builder = new SlideStateBuilder(orchestrator);
-        SlideState nowState = builder.current(slideNumber);
-        if (nowState == null) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "Slide state unavailable for undo");
-        }
-        CommandScript restoreScript = buildRestoreScript(nowState, preClearSnapshot);
-        if (!restoreScript.isEmpty()) {
-            ScriptRunner runner = new ScriptRunner(orchestrator);
-            ExecutionResult<Void> r = runner.run(restoreScript, "Undo clear slide " + slideNumber);
-            if (!r.isSuccess()) {
-                throw new CommandExecutionException(getDescription(), UndoCommand.NAME, r.getMessage());
-            }
+        // Each step put back exactly, newest first
+        try {
+            undoDone();
+        } catch (RuntimeException e) {
+            throw new CommandExecutionException(getDescription(), UndoCommand.NAME, e.getMessage(), e);
         }
         executed = false;
         preClearSnapshot = null;
@@ -266,59 +313,6 @@ public class ClearSlideContentCommand implements Command {
             b.add(new CommandSpec.ClearTransitionSpec(slideNumber));
         }
 
-        return b.build();
-    }
-
-    /** Restore-script: re-adds shapes + animations + transition present
-     *  in the snapshot but missing from the current post-clear state. */
-    private CommandScript buildRestoreScript(SlideState nowState, SlideState snapshot) {
-        CommandScript.Builder b = CommandScript.builder();
-        List<CommandSpec> added = new ArrayList<>();
-
-        for (ShapeSnapshot s : snapshot.shapes().values()) {
-            if (nowState.shapes().containsKey(s.spid())) {
-                // Surviving shape: put back text the clear emptied.
-                if (scope.contains(Part.TEXT) && hasText(s)) {
-                    b.add(new CommandSpec.SetTextSpec(slideNumber, s.spid(), s.textBody()));
-                }
-                continue;
-            }
-            if (isLayoutShape(s)) continue; // never re-add layout artifacts
-            CommandSpec.AddShapeSpec addSpec = new CommandSpec.AddShapeSpec(
-                slideNumber, s.type(), s.geometry(),
-                flattenPlain(s.textBody()), s.name(), s.style(), null, s.isTextBox(),
-                s.spid());
-            added.add(addSpec);
-            b.add(addSpec);
-        }
-        // Re-register animations with SPID remapping. Register AddAnimationSpec
-        // after the shape adds so the script-runner's spidMap has already
-        // caught up by the time the animations execute.
-        Set<Integer> survivingIds = new HashSet<>();
-        for (var anim : nowState.animations()) survivingIds.add(anim.getTimingNodeId());
-        for (var anim : snapshot.animations()) {
-            // A narrower scope leaves some animations in place; don't duplicate them.
-            if (anim.getTimingNodeId() > 0 && survivingIds.contains(anim.getTimingNodeId())) continue;
-            CommandSpec animSpec = new CommandSpec.AddAnimationSpec(slideNumber, anim);
-            b.add(animSpec);
-            // Tie the animation to the shape add that will allocate the
-            // mapped target SPID, so the runner executes the add first.
-            for (CommandSpec addSpec : added) {
-                if (addSpec instanceof CommandSpec.AddShapeSpec ass
-                        && ass.sourceSpidHint() != null
-                        && ass.sourceSpidHint() == anim.getTargetSpid()) {
-                    b.dependsOn(animSpec, addSpec);
-                }
-            }
-        }
-        // Transition restoration.
-        if (scope.contains(Part.TRANSITION)
-                && snapshot.transition() != null
-                && snapshot.transition().source() == com.excudo.core.introspection.TransitionDescriptor.Source.SLIDE) {
-            var t = snapshot.transition();
-            b.add(new CommandSpec.SetTransitionSpec(slideNumber, t.type(), t.speed(), t.autoAdvanceMs(),
-                t.type().isMorph() ? t.durationMs() : null));
-        }
         return b.build();
     }
 

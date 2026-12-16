@@ -66,6 +66,8 @@ public class BulletPointEditCommand implements Command {
     
     private boolean executed = false;
     private String originalText = null;
+    /** The shape's text body as it was, for undo. */
+    private com.excudo.core.commands.ElementUndo bodyBefore;
     private String originalStyle = null;
     
     /**
@@ -118,6 +120,10 @@ public class BulletPointEditCommand implements Command {
         try {
             // Capture original text for undo before modifying
             originalText = orchestrator.getShapeText(slideNumber, spid);
+            org.w3c.dom.Element shapeEl = orchestrator.getShapeRegistry(slideNumber).getData()
+                .map(r -> r.getShape(spid)).map(com.excudo.core.model.SlideShape::getXmlElement).orElse(null);
+            org.w3c.dom.NodeList bodies = shapeEl == null ? null : shapeEl.getElementsByTagNameNS("*", "txBody");
+            bodyBefore = com.excudo.core.commands.ElementUndo.of(shapeEl);
 
             // Use the orchestrator's editBulletPoint method
             ExecutionResult<String> result = orchestrator.editBulletPoint(
@@ -161,14 +167,19 @@ public class BulletPointEditCommand implements Command {
         }
         
         try {
-            // Restore the full original text content captured before execute()
-            com.excudo.core.results.ExecutionResult<Void> result =
-                orchestrator.editShapeText(slideNumber, spid, originalText);
-
-            if (!result.isSuccess()) {
-                throw new CommandExecutionException(
-                    getDescription(), "undo",
-                    "Failed to restore original text: " + result.getMessage());
+            // The text body as it was, exactly: retyping the original text lost its
+            // paragraph structure (an empty placeholder came back with a run in it)
+            if (bodyBefore != null) {
+                bodyBefore.restore();
+                orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slideNumber));
+            } else {
+                com.excudo.core.results.ExecutionResult<Void> result =
+                    orchestrator.editShapeText(slideNumber, spid, originalText);
+                if (!result.isSuccess()) {
+                    throw new CommandExecutionException(
+                        getDescription(), "undo",
+                        "Failed to restore original text: " + result.getMessage());
+                }
             }
 
             executed = false;

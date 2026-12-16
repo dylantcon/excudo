@@ -28,14 +28,18 @@ public class EditMasterBgCommand implements Command {
         .llmEnabled(true)
         .llmDescription("Set the background of every slide that uses the master: a theme colour name "
             + "(bg1, bg2, dk1, accent1...) or six hex digits.")
-        .parameter(FILL_IDX).parameter(COLOR)
+        // The colour first: it's what every call gives, and the example is just "edit-master-bg accent1"
+        .parameter(COLOR).parameter(FILL_IDX)
         .example("edit-master-bg accent1")
+        .example("edit-master-bg 0D1117")
         .build();
 
     public static final String NAME = CommandClassRegistry.nameOf(EditMasterBgCommand.class);
 
     public static Command fromParameters(CommandParameters p, CommandContext ctx) {
-        return new EditMasterBgCommand(p.get(FILL_IDX), p.get(COLOR), ctx.orchestrator());
+        // Hex or a theme colour, in the spelling the writer needs; anything else is refused here
+        return new EditMasterBgCommand(p.get(FILL_IDX),
+            com.excudo.core.commands.ShapeCommandFactory.normalizeColor(p.get(COLOR)), ctx.orchestrator());
     }
 
 
@@ -43,6 +47,8 @@ public class EditMasterBgCommand implements Command {
     private final String schemeColor;
     private final PPTXOrchestrator orchestrator;
     private boolean executed = false;
+    /** The style parts as they were, for undo. */
+    private com.excudo.core.commands.StylePartsUndo undoState;
 
     public EditMasterBgCommand(int fillIndex, String schemeColor, PPTXOrchestrator orchestrator) {
         if (orchestrator == null) {
@@ -58,9 +64,11 @@ public class EditMasterBgCommand implements Command {
         if (executed) {
             throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
         }
+        undoState = com.excudo.core.commands.StylePartsUndo.take(orchestrator);
 
         ExecutionResult<Void> result = orchestrator.setMasterBackground(fillIndex, schemeColor);
         if (!result.isSuccess()) {
+            if (undoState != null) { undoState.restore(); undoState = null; }
             throw new CommandExecutionException(getDescription(), "execute", result.getMessage());
         }
 
@@ -69,13 +77,17 @@ public class EditMasterBgCommand implements Command {
 
     @Override
     public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-            "Background undo not yet implemented -- use show-master to verify changes");
+        if (!executed || undoState == null) {
+            throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "Nothing to undo");
+        }
+        undoState.restore();
+        undoState = null;
+        executed = false;
     }
 
     @Override
     public boolean canUndo() {
-        return false;
+        return executed && undoState != null;
     }
 
     @Override

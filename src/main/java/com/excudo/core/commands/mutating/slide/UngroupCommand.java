@@ -43,6 +43,10 @@ public class UngroupCommand implements Command {
     private final int slideNumber;
     private final int spid;
     private final PPTXOrchestrator orchestrator;
+    private org.w3c.dom.Element groupEl;
+    private org.w3c.dom.Node groupParent;
+    private org.w3c.dom.Node groupNext;
+    private java.util.List<org.w3c.dom.Element> members;
     private boolean executed = false;
     private List<Integer> childSpids = null;
 
@@ -67,6 +71,19 @@ public class UngroupCommand implements Command {
             throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
         }
 
+        // The group element itself, where it stood, and its members in order: ungrouping
+        // only moves them out, so undo can move the same elements back
+        groupEl = orchestrator.getShapeRegistry(slideNumber) == null ? null : orchestrator.getShapeRegistry(slideNumber).getData()
+            .map(reg -> reg.getShape(spid)).map(com.excudo.core.model.SlideShape::getXmlElement).orElse(null);
+        groupParent = groupEl == null ? null : groupEl.getParentNode();
+        groupNext = groupEl == null ? null : groupEl.getNextSibling();
+        members = new java.util.ArrayList<>();
+        if (groupEl != null) {
+            for (org.w3c.dom.Node n = groupEl.getFirstChild(); n != null; n = n.getNextSibling()) {
+                if (n instanceof org.w3c.dom.Element e && java.util.Set.of("sp", "pic", "cxnSp", "grpSp", "graphicFrame")
+                        .contains(e.getLocalName())) members.add(e);
+            }
+        }
         ExecutionResult<List<Integer>> result = orchestrator.ungroupShape(slideNumber, spid);
         if (!result.isSuccess()) {
             throw new CommandExecutionException(getDescription(), "execute",
@@ -86,10 +103,19 @@ public class UngroupCommand implements Command {
             throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "No child SPIDs available for undo");
         }
 
-        ExecutionResult<Integer> result = orchestrator.groupShapes(slideNumber, childSpids);
-        if (!result.isSuccess()) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "Failed to re-group shapes on undo: " + result.getMessage());
+        // The same group back where it stood, with the same members in it: regrouping
+        // made a new group with a new id in a new place
+        if (groupEl != null && groupParent != null) {
+            org.w3c.dom.Node after = groupNext != null && groupNext.getParentNode() == groupParent ? groupNext : null;
+            groupParent.insertBefore(groupEl, after);
+            for (org.w3c.dom.Element m : members) groupEl.appendChild(m);
+            orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slideNumber));
+        } else {
+            ExecutionResult<Integer> result = orchestrator.groupShapes(slideNumber, childSpids);
+            if (!result.isSuccess()) {
+                throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
+                    "Failed to re-group shapes on undo: " + result.getMessage());
+            }
         }
 
         executed = false;

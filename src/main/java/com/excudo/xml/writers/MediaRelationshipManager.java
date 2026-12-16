@@ -81,19 +81,32 @@ public class MediaRelationshipManager {
     }
 
     try {
+      // The slide's relationship part is what's true; the in-memory registry can
+      // miss a relationship put back by undo (redo then quietly removed nothing)
+      String type = null, mediaTarget = null;
       RelationshipManager.RelationshipInfo relationshipInfo = manager.getRelationshipInfo(relationshipId);
-      if (relationshipInfo == null) {
-        return false;
+      if (relationshipInfo != null) {
+        type = relationshipInfo.getType();
+        mediaTarget = relationshipInfo.getTarget();
+      } else {
+        org.w3c.dom.Document relsDoc = manager.loadOrCreateSlideRelationshipDocument(slideNumber);
+        org.w3c.dom.NodeList rs = relsDoc.getElementsByTagNameNS("*", "Relationship");
+        for (int i = 0; i < rs.getLength(); i++) {
+          org.w3c.dom.Element r = (org.w3c.dom.Element) rs.item(i);
+          if (relationshipId.equals(r.getAttribute("Id"))) {
+            type = r.getAttribute("Type");
+            mediaTarget = r.getAttribute("Target");
+          }
+        }
+        if (type == null) return false;
       }
 
-      if (!isMediaRelationship(relationshipInfo.getType())) {
+      if (!isMediaRelationship(type)) {
         throw new IllegalArgumentException("Relationship " + relationshipId +
-            " is not a media relationship (type: " + relationshipInfo.getType() + ")");
+            " is not a media relationship (type: " + type + ")");
       }
-
-      String mediaTarget = relationshipInfo.getTarget();
       logger.debug("Removing media relationship " + relationshipId +
-                        " (type: " + relationshipInfo.getType() + ", target: " + mediaTarget + ")");
+                        " (type: " + type + ", target: " + mediaTarget + ")");
 
       boolean relationshipRemoved = manager.removeRelationship(slideNumber, relationshipId);
       if (!relationshipRemoved) {

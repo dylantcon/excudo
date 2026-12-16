@@ -47,6 +47,8 @@ public class RenameLayoutCommand implements Command {
         return this;
     }
     private boolean executed = false;
+    /** The style parts as they were, for undo. */
+    private com.excudo.core.commands.StylePartsUndo undoState;
 
     public RenameLayoutCommand(String layoutId, String newName, PPTXOrchestrator orchestrator) {
         if (orchestrator == null) {
@@ -68,9 +70,11 @@ public class RenameLayoutCommand implements Command {
         if (executed) {
             throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
         }
+        undoState = com.excudo.core.commands.StylePartsUndo.take(orchestrator);
 
         ExecutionResult<Void> result = orchestrator.renameLayout(layoutId, newName);
         if (!result.isSuccess()) {
+            if (undoState != null) { undoState.restore(); undoState = null; }
             throw new CommandExecutionException(getDescription(), "execute",
                 "Failed to rename layout: " + result.getMessage());
         }
@@ -81,13 +85,17 @@ public class RenameLayoutCommand implements Command {
 
     @Override
     public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-            "Layout rename undo not supported");
+        if (!executed || undoState == null) {
+            throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "Nothing to undo");
+        }
+        undoState.restore();
+        undoState = null;
+        executed = false;
     }
 
     @Override
     public boolean canUndo() {
-        return false;
+        return executed && undoState != null;
     }
 
     @Override

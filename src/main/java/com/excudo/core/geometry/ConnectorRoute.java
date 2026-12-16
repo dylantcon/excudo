@@ -55,8 +55,9 @@ public record ConnectorRoute(ShapeGeometry geometry, Integer startSite, Integer 
         }
         long[] p1 = site(a, startSite), p2 = site(b, endSite);
         return new ConnectorRoute(box(p1[0], p1[1], p2[0], p2[1], bent && !sideBySide),
-            FOUR_SITE_PRESETS.contains(presetA) ? startSite : null,
-            FOUR_SITE_PRESETS.contains(presetB) ? endSite : null);
+            // A placeholder has no preset (null), and Set.of's contains throws on null
+            presetA != null && FOUR_SITE_PRESETS.contains(presetA) ? startSite : null,
+            presetB != null && FOUR_SITE_PRESETS.contains(presetB) ? endSite : null);
     }
 
     /** The middle of a side of a shape's box. */
