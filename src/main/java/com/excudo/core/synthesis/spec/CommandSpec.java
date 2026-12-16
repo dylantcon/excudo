@@ -67,7 +67,8 @@ public sealed interface CommandSpec permits
         CommandSpec.CreateCodeBoxSpec,
         CommandSpec.CreateDiagramSpec,
         CommandSpec.AddConnectorSpec,
-        CommandSpec.AddPictureSpec {
+        CommandSpec.AddPictureSpec,
+        CommandSpec.PlaceComponentSpec {
 
     /** Slide number this spec targets. Every spec carries it, so the
      *  DAG's node-to-slide mapping is self-contained. */
@@ -438,6 +439,28 @@ public sealed interface CommandSpec permits
      * SPID on execute so downstream specs that target the diagram
      * (animations, reorders) continue to work post-replay.
      */
+    /**
+     * Place a component (define-component) at (x, y) with these values: an
+     * instance synthesis met still as it was placed, collapsed to the one
+     * step that makes it, the way a code box is. {@code sourceSpidHint} is
+     * the instance group's SPID, remapped like a code box's so effects on
+     * the instance follow it.
+     */
+    record PlaceComponentSpec(
+            int slideNumber,
+            String componentName,
+            long x,
+            long y,
+            java.util.Map<String, String> values,
+            Integer sourceSpidHint) implements CommandSpec {
+        public PlaceComponentSpec {
+            validateSlide(slideNumber);
+            Objects.requireNonNull(componentName, "componentName");
+            values = values == null ? java.util.Map.of()
+                : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(values));
+        }
+    }
+
     record CreateDiagramSpec(
             int slideNumber,
             String mermaidSource,

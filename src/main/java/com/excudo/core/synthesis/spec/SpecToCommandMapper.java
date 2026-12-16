@@ -93,6 +93,9 @@ public final class SpecToCommandMapper {
                                                         s.x(), s.y(), s.width(), s.height(),
                                                         s.lineNumberColor(), orchestrator)
                                                         .withOptions(s.options());
+            case CommandSpec.PlaceComponentSpec s -> new com.excudo.core.commands.mutating.slide.PlaceComponentCommand(
+                                                        s.slideNumber(), s.componentName(), s.x(), s.y(), s.values(),
+                                                        orchestrator);
             case CommandSpec.CreateDiagramSpec s -> new com.excudo.core.commands.mutating.slide.CreateMermaidDiagramCommand(
                                                         s.slideNumber(), s.mermaidSource(),
                                                         s.x(), s.y(), s.width(), s.height(),

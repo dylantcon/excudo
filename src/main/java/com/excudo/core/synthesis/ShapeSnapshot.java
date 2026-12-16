@@ -31,11 +31,22 @@ public record ShapeSnapshot(
         boolean isTextBox,
         Integer parentGroupSpid,
         ConnectorAttachment connectorAttachment,
-        BlipRef blipRef) {
+        BlipRef blipRef,
+        java.util.Map<String, String> tags) {
 
     public ShapeSnapshot {
         if (spid <= 0) throw new IllegalArgumentException("spid must be positive");
         Objects.requireNonNull(type, "type");
+        tags = tags == null ? java.util.Map.of() : java.util.Map.copyOf(tags);
+    }
+
+    /** Back-compat constructor: callers without shape tags. */
+    public ShapeSnapshot(int spid, String name, SlideShape.ShapeType type,
+            ShapeGeometry geometry, ShapeStyle style, TextBody textBody,
+            boolean isTextBox, Integer parentGroupSpid,
+            ConnectorAttachment connectorAttachment, BlipRef blipRef) {
+        this(spid, name, type, geometry, style, textBody, isTextBox, parentGroupSpid,
+            connectorAttachment, blipRef, java.util.Map.of());
     }
 
     /** Back-compat constructor: pre-connector callers. */

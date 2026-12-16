@@ -171,6 +171,12 @@ public class RunSlideScriptCommand implements Command {
                     if (allocated != null && source != null) {
                         spidMap.put(source, allocated);
                     }
+                } else if (rewritten instanceof CommandSpec.PlaceComponentSpec placeSpec
+                        && cmd instanceof PlaceComponentCommand placeCmd) {
+                    // The instance group's SPID, so effects on it follow
+                    if (!placeCmd.getCreatedSpids().isEmpty() && placeSpec.sourceSpidHint() != null) {
+                        spidMap.put(placeSpec.sourceSpidHint(), placeCmd.getCreatedSpids().get(0));
+                    }
                 } else if (rewritten instanceof CommandSpec.CreateGroupSpec groupSpec
                         && cmd instanceof GroupShapesCommand groupCmd) {
                     Integer allocated = groupCmd.getGroupSpid();
@@ -228,6 +234,7 @@ public class RunSlideScriptCommand implements Command {
             case CommandSpec.AddPictureSpec s      -> Set.of();
             case CommandSpec.CreateCodeBoxSpec s   -> Set.of();
             case CommandSpec.CreateDiagramSpec s   -> Set.of();
+            case CommandSpec.PlaceComponentSpec s  -> Set.of();
             case CommandSpec.AddConnectorSpec s    -> nonNullSpids(s.startSpid(), s.endSpid());
             case CommandSpec.RemoveShapeSpec s     -> Set.of(s.spid());
             case CommandSpec.MoveSpec s            -> Set.of(s.spid());

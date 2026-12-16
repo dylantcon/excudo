@@ -17,9 +17,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
-import java.net.URLDecoder;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,13 +25,12 @@ import java.util.Map;
 /**
  * Place a component: run its slide script with these values on a slide,
  * and move the group it makes to where it's wanted. The group is an ordinary
- * PowerPoint group, named for its component and values so it can be found
- * (and, synthesized, placed again rather than copied shape by shape).
+ * PowerPoint group named for its component; shape tags (PowerPoint's
+ * Shape.Tags) record which component and values it is, and a fingerprint of
+ * what was placed, so synthesis can place it again rather than copy it shape
+ * by shape, unless it has been edited since.
  */
 public class PlaceComponentCommand implements Command, CreatesShapes, ReportsNotes {
-
-    /** An instance's name: this, the component, then |param=value pairs. */
-    public static final String TAG_PREFIX = "excudo:component:";
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide to place it on").llmName("slideNumber").required().build();
@@ -117,8 +113,9 @@ public class PlaceComponentCommand implements Command, CreatesShapes, ReportsNot
                 move.execute();
                 done.add(move);
             }
-            var renamed = orchestrator.updateShapeName(slideNumber, groupSpid, tag(def.name(), values));
+            var renamed = orchestrator.updateShapeName(slideNumber, groupSpid, def.name());
             if (renamed == null || !renamed.isSuccess()) throw new IllegalStateException("couldn't name the group");
+            tagInstance(def);
             notes.add("NOTE: place-component: " + def.name() + " is group SPID " + groupSpid + ".");
             executed = true;
         } catch (RuntimeException e) {
@@ -127,32 +124,44 @@ public class PlaceComponentCommand implements Command, CreatesShapes, ReportsNot
         }
     }
 
-    /** "excudo:component:project-tile|hue=F0883E|title=Domain" (values URL-encoded). */
-    public static String tag(String component, Map<String, String> values) {
-        StringBuilder sb = new StringBuilder(TAG_PREFIX).append(component);
-        new java.util.TreeMap<>(values).forEach((k, v) -> sb.append('|').append(ComponentDefinition.normalizeName(k))
-            .append('=').append(URLEncoder.encode(v, StandardCharsets.UTF_8)));
-        return sb.toString();
-    }
-
-    /** The component an instance's name says it is, or null. */
-    public static String componentOf(String groupName) {
-        if (groupName == null || !groupName.startsWith(TAG_PREFIX)) return null;
-        String rest = groupName.substring(TAG_PREFIX.length());
-        int bar = rest.indexOf('|');
-        return bar < 0 ? rest : rest.substring(0, bar);
-    }
-
-    /** The values an instance's name records. */
-    public static Map<String, String> valuesOf(String groupName) {
-        Map<String, String> out = new LinkedHashMap<>();
-        if (componentOf(groupName) == null) return out;
-        String[] parts = groupName.substring(TAG_PREFIX.length()).split("\\|");
-        for (int i = 1; i < parts.length; i++) {
-            int eq = parts[i].indexOf('=');
-            if (eq > 0) out.put(parts[i].substring(0, eq), URLDecoder.decode(parts[i].substring(eq + 1), StandardCharsets.UTF_8));
+    /** Record on the group which component it is, with what values, and how it looked when placed. */
+    private void tagInstance(ComponentDefinition def) {
+        var ctx = orchestrator.getContext().orElseThrow();
+        var shapes = new com.excudo.core.synthesis.SlideStateBuilder(orchestrator).current(slideNumber).shapes();
+        JsonObject vals = new JsonObject();
+        new java.util.TreeMap<>(values).forEach((k, v) -> vals.addProperty(ComponentDefinition.normalizeName(k), v));
+        Map<String, String> tags = new LinkedHashMap<>();
+        tags.put(Components.TAG_COMPONENT, def.name());
+        tags.put(Components.TAG_VALUES, vals.toString());
+        tags.put(Components.TAG_FINGERPRINT, Components.fingerprint(shapes, groupSpid));
+        try {
+            var written = com.excudo.core.components.ShapeTags.write(ctx.getDocument(), ctx.getRelationshipManager(),
+                slideNumber, groupXml(), tags);
+            done.add(new UndoOnly(() -> {
+                try {
+                    com.excudo.core.components.ShapeTags.remove(ctx.getDocument(), ctx.getRelationshipManager(),
+                        written, groupXml());
+                } catch (Exception e) {
+                    throw new IllegalStateException("couldn't remove the instance's tags: " + e.getMessage(), e);
+                }
+            }));
+        } catch (Exception e) {
+            throw new IllegalStateException("couldn't tag the instance: " + e.getMessage(), e);
         }
-        return out;
+    }
+
+    private org.w3c.dom.Element groupXml() {
+        return orchestrator.getShapeRegistry(slideNumber).getData()
+            .map(r -> r.getShape(groupSpid)).map(com.excudo.core.model.SlideShape::getXmlElement).orElse(null);
+    }
+
+    /** A step that's only ever undone. */
+    private record UndoOnly(Runnable action) implements Command {
+        public void execute() {}
+        public void undo() { action.run(); }
+        public boolean canUndo() { return true; }
+        public boolean isExecuted() { return true; }
+        public String getDescription() { return "undo step"; }
     }
 
     private void rollback() {

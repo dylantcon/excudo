@@ -173,6 +173,14 @@ public class RetargetToSlideTest {
                 assertEquals(s.lineNumberColor(), r.lineNumberColor());
                 assertEquals(s.sourceSpidHint(), r.sourceSpidHint());
             }
+            case CommandSpec.PlaceComponentSpec s -> {
+                CommandSpec.PlaceComponentSpec r = (CommandSpec.PlaceComponentSpec) retargeted;
+                assertEquals(s.componentName(), r.componentName());
+                assertEquals(s.x(), r.x());
+                assertEquals(s.y(), r.y());
+                assertEquals(s.values(), r.values());
+                assertEquals(s.sourceSpidHint(), r.sourceSpidHint());
+            }
             case CommandSpec.CreateDiagramSpec s -> {
                 CommandSpec.CreateDiagramSpec r = (CommandSpec.CreateDiagramSpec) retargeted;
                 assertEquals(s.mermaidSource(), r.mermaidSource());
@@ -232,6 +240,7 @@ public class RetargetToSlideTest {
             case "CreateCodeBoxSpec"       -> new CommandSpec.CreateCodeBoxSpec(SRC_SLIDE, "java", "code", 0L, 0L, 100L, 100L, "FF0000", SPID);
             case "CreateDiagramSpec"       -> new CommandSpec.CreateDiagramSpec(SRC_SLIDE, "graph TD\n A --> B", 0L, 0L, 100L, 100L, SPID);
             case "AddConnectorSpec"        -> new CommandSpec.AddConnectorSpec(SRC_SLIDE, "elbow", GEOM, "triangle", "arrow", "000000", SPID, 1, 99, 1, null, "C", SPID);
+            case "PlaceComponentSpec"      -> new CommandSpec.PlaceComponentSpec(SRC_SLIDE, "project-tile", 0L, 0L, java.util.Map.of("title", "Api"), SPID);
             case "AddPictureSpec"          -> new CommandSpec.AddPictureSpec(SRC_SLIDE, BlipRef.of("ppt/media/image1.png"), GEOM, "Pic", SPID);
             default -> throw new AssertionError(
                 "permits entry without coverage in RetargetToSlideTest: " + cls.getName());

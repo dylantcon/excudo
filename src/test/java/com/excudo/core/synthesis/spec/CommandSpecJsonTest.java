@@ -206,6 +206,15 @@ public class CommandSpecJsonTest {
     }
 
     @Test
+    public void placeComponentSpec_roundTripsAllFields() {
+        java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
+        values.put("title", "Api");
+        values.put("hue", "accent1");
+        assertRoundTrip(new CommandSpec.PlaceComponentSpec(1, "project-tile", 914400L, 2743200L, values, 7));
+        assertRoundTrip(new CommandSpec.PlaceComponentSpec(1, "project-tile", 0L, 0L, java.util.Map.of(), null));
+    }
+
+    @Test
     public void createDiagramSpec_roundTripsAllFields() {
         assertRoundTrip(new CommandSpec.CreateDiagramSpec(
             1, "graph TD\n  A --> B\n  B --> C", 100L, 200L, 800L, 600L, 7));

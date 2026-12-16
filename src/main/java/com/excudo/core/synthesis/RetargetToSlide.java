@@ -63,6 +63,8 @@ public final class RetargetToSlide {
             case CommandSpec.CreateCodeBoxSpec s -> new CommandSpec.CreateCodeBoxSpec(
                 targetSlide, s.language(), s.code(), s.x(), s.y(),
                 s.width(), s.height(), s.lineNumberColor(), s.sourceSpidHint(), s.options());
+            case CommandSpec.PlaceComponentSpec s -> new CommandSpec.PlaceComponentSpec(
+                targetSlide, s.componentName(), s.x(), s.y(), s.values(), s.sourceSpidHint());
             case CommandSpec.CreateDiagramSpec s -> new CommandSpec.CreateDiagramSpec(
                 targetSlide, s.mermaidSource(), s.x(), s.y(),
                 s.width(), s.height(), s.sourceSpidHint());

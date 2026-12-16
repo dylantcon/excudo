@@ -192,6 +192,12 @@ public class SpecRewriterTest {
         assertSame(spec, SpecRewriter.rewrite(spec, MAP));
     }
 
+    @Test public void placeComponentSpec_identityPassThrough() {
+        CommandSpec.PlaceComponentSpec spec = new CommandSpec.PlaceComponentSpec(
+            1, "project-tile", 0L, 0L, java.util.Map.of("title", "Api"), SRC);
+        assertSame(spec, SpecRewriter.rewrite(spec, MAP));
+    }
+
     @Test public void createDiagramSpec_identityPassThrough() {
         CommandSpec.CreateDiagramSpec spec = new CommandSpec.CreateDiagramSpec(
             1, "graph TD\n A --> B", null, null, null, null, SRC);
@@ -262,6 +268,7 @@ public class SpecRewriterTest {
             case "AddToGroupSpec"          -> new CommandSpec.AddToGroupSpec(1, SRC, 99);
             case "DetachFromGroupSpec"     -> new CommandSpec.DetachFromGroupSpec(1, SRC);
             case "CreateCodeBoxSpec"       -> new CommandSpec.CreateCodeBoxSpec(1, "java", "x", 0L, 0L, null, null, null, SRC);
+            case "PlaceComponentSpec"      -> new CommandSpec.PlaceComponentSpec(1, "project-tile", 0L, 0L, java.util.Map.of(), SRC);
             case "CreateDiagramSpec"       -> new CommandSpec.CreateDiagramSpec(1, "graph TD\n A --> B", null, null, null, null, SRC);
             case "AddConnectorSpec"        -> new CommandSpec.AddConnectorSpec(1, "straight", GEOM, null, null, null, SRC, 1, 99, 1, null, "C", SRC);
             case "AddPictureSpec"          -> new CommandSpec.AddPictureSpec(1, BlipRef.of("ppt/media/image1.png"), GEOM, "Pic", SRC);

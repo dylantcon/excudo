@@ -78,6 +78,7 @@ public final class SpecRewriter {
                                                         id -> new CommandSpec.DetachFromGroupSpec(s.slideNumber(), id),
                                                         s.childSpid());
             case CommandSpec.CreateCodeBoxSpec s -> s; // creates SPIDs, doesn't reference any
+            case CommandSpec.PlaceComponentSpec s -> s; // creates SPIDs, doesn't reference them
             case CommandSpec.CreateDiagramSpec s -> s; // creates SPIDs, doesn't reference any
             case CommandSpec.AddConnectorSpec s  -> rewriteAddConnector(s, spidMap);
             case CommandSpec.AddPictureSpec s    -> s; // creates a SPID, doesn't reference one

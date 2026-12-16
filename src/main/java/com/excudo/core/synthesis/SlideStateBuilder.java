@@ -114,7 +114,11 @@ public final class SlideStateBuilder {
                 s.isTextBox(),
                 parent,
                 conn,
-                blip));
+                blip,
+                // Shape tags say what Excudo made a shape as (a component instance)
+                orchestrator.getContext().map(c -> c.getDocument())
+                    .map(d -> com.excudo.core.components.ShapeTags.read(d, slideNumber, s.getXmlElement()))
+                    .orElse(java.util.Map.of())));
         }
         return out;
     }

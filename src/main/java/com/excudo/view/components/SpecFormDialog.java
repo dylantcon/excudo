@@ -78,6 +78,7 @@ public final class SpecFormDialog {
             case CommandSpec.CreateGroupSpec g -> Optional.of(buildCreateGroupForm(g));
             case CommandSpec.CreateCodeBoxSpec c -> Optional.of(buildCreateCodeBoxForm(c));
             case CommandSpec.CreateDiagramSpec d -> Optional.of(buildCreateDiagramForm(d));
+            case CommandSpec.PlaceComponentSpec p -> Optional.empty();
             case CommandSpec.AddConnectorSpec c -> Optional.of(buildAddConnectorForm(c));
             case CommandSpec.AddPictureSpec p -> Optional.of(buildAddPictureForm(p));
             // Nested sub-models — common fields inline + an Advanced-JSON
@@ -675,6 +676,7 @@ public final class SpecFormDialog {
             case CommandSpec.CreateCodeBoxSpec c -> "CreateCodeBox lang=" + c.language();
             case CommandSpec.CreateDiagramSpec d ->
                 "CreateDiagram mermaidSource=(" + d.mermaidSource().length() + " chars)";
+            case CommandSpec.PlaceComponentSpec p -> "PlaceComponent " + p.componentName() + " values=" + p.values();
             case CommandSpec.AddConnectorSpec c ->
                 "AddConnector type=" + c.connectorType()
                 + (c.startSpid() != null || c.endSpid() != null

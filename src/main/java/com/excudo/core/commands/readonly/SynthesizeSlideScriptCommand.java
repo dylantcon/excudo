@@ -168,6 +168,8 @@ public class SynthesizeSlideScriptCommand implements Command {
                 "DetachFromGroup child=" + d.childSpid();
             case CommandSpec.CreateCodeBoxSpec c ->
                 "CreateCodeBox lang=" + c.language();
+            case CommandSpec.PlaceComponentSpec p ->
+                "PlaceComponent " + p.componentName() + " values=" + p.values();
             case CommandSpec.CreateDiagramSpec d ->
                 "CreateDiagram mermaidSource=("
                     + d.mermaidSource().length() + " chars)";

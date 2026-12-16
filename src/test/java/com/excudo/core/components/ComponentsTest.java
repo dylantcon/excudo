@@ -1,7 +1,6 @@
 package com.excudo.core.components;
 
 import com.excudo.core.commands.CommandFactory;
-import com.excudo.core.commands.mutating.slide.PlaceComponentCommand;
 import com.excudo.core.llm.ToolDispatcher;
 import com.excudo.core.model.PPTXDocument;
 import com.excudo.core.orchestration.PPTXOrchestratorImpl;
@@ -54,7 +53,11 @@ public class ComponentsTest {
         int api = spid(run(place(2, "1in", "3in", "{\\\"title\\\":\\\"Api\\\",\\\"hue\\\":\\\"3FB950\\\"}")));
         Element tile = shape(2, api);
         assertEquals("grpSp", tile.getLocalName());
-        assertEquals("excudo:component:project-tile|hue=3FB950|title=Api", name(tile));
+        assertEquals("a plain name", "project-tile", name(tile));
+        java.util.Map<String, String> tags = tags(2, tile);
+        assertEquals("project-tile", tags.get("EXCUDO.COMPONENT"));
+        assertEquals("{\"hue\":\"3FB950\",\"title\":\"Api\"}", tags.get("EXCUDO.VALUES"));
+        assertEquals(24, tags.get("EXCUDO.FINGERPRINT").length());
         long[] off = off(tile);
         assertEquals("placed where asked", 914400, off[0]);
         assertEquals(3 * 914400, off[1]);
@@ -91,11 +94,45 @@ public class ComponentsTest {
     }
 
     @Test
-    public void instancesSayWhatTheyAre() {
-        String tag = PlaceComponentCommand.tag("project-tile", java.util.Map.of("title", "A|B=C", "hue", "F0883E"));
-        assertEquals("project-tile", PlaceComponentCommand.componentOf(tag));
-        assertEquals("A|B=C", PlaceComponentCommand.valuesOf(tag).get("title"));
-        assertNull(PlaceComponentCommand.componentOf("Group 6"));
+    public void aClonedSlidePlacesItsComponentsAgain() {
+        run(define("{\\\"title\\\":\\\"" + body + ".text\\\",\\\"hue\\\":\\\"" + bar + ".fill\\\"}"));
+        int api = spid(run(place(2, "1in", "3in", "{\\\"title\\\":\\\"Api\\\",\\\"hue\\\":\\\"3FB950\\\"}")));
+        int web = spid(run(place(2, "4in", "3in", "{\\\"title\\\":\\\"Web\\\"}")));
+        run("{\"type\":\"add-animation\",\"slideNumber\":2,\"targetSpid\":" + api + ",\"animationType\":\"fade\"}");
+        run("{\"type\":\"move-shape\",\"slideNumber\":2,\"targetSpid\":" + web + ",\"x\":\"5in\",\"y\":\"3in\"}");
+
+        String synth = dispatcher.dispatch("synthesize_slide_script", "{\"slideNumber\":2}");
+        String json = synth.substring(synth.indexOf('[', synth.indexOf("JSON for run_slide_script")), synth.lastIndexOf(']') + 1);
+        assertEquals("each instance is one step: " + json, 2, json.split("PlaceComponentSpec").length - 1);
+        assertFalse("its shapes aren't copied one by one: " + json, json.contains("AddShapeSpec"));
+
+        orchestrator.createSlide(3, "Copy", "slideLayout7");
+        com.google.gson.JsonObject in = new com.google.gson.JsonObject();
+        in.addProperty("slideNumber", 3);
+        in.addProperty("script", json);
+        String ran = dispatcher.dispatch("run_slide_script", in.toString());
+        assertTrue(ran, ran.startsWith("Ran"));
+        java.util.List<Element> copies = instances(3);
+        assertEquals(2, copies.size());
+        Element apiCopy = copies.stream().filter(e -> e.getTextContent().contains("Api")).findFirst().orElseThrow();
+        assertEquals(914400, off(apiCopy)[0]);
+        assertTrue(xml(apiCopy).contains("3FB950"));
+        Element webCopy = copies.stream().filter(e -> e.getTextContent().contains("Web")).findFirst().orElseThrow();
+        assertEquals("a moved instance is still as placed, at its new place", 5 * 914400, off(webCopy)[0]);
+        String anims = dispatcher.dispatch("get_slide_animations", "{\"slideNumber\":3}");
+        String apiId = ((Element) apiCopy.getElementsByTagNameNS("*", "cNvPr").item(0)).getAttribute("id");
+        assertTrue("the effect on the instance follows it: " + anims, anims.contains("Target SPID " + apiId + " | FADE"));
+    }
+
+    @Test
+    public void anEditedInstanceIsCopiedShapeByShape() {
+        run(define("{\\\"title\\\":\\\"" + body + ".text\\\"}"));
+        int api = spid(run(place(2, "1in", "3in", "{\\\"title\\\":\\\"Api\\\"}")));
+        int child = Integer.parseInt(((Element) shape(2, api).getElementsByTagNameNS("*", "cNvPr").item(2)).getAttribute("id"));
+        run("{\"type\":\"set-style\",\"slideNumber\":2,\"targetSpid\":" + child + ",\"fillColor\":\"FF0000\"}");
+        String synth = dispatcher.dispatch("synthesize_slide_script", "{\"slideNumber\":2}");
+        assertFalse(synth, synth.contains("PlaceComponentSpec"));
+        assertTrue(synth, synth.contains("copied shape by shape: it was edited after it was placed"));
     }
 
     // ========== Helpers ==========
@@ -134,6 +171,20 @@ public class ComponentsTest {
             if (String.valueOf(spid).equals(id.getAttribute("id"))) return (Element) id.getParentNode().getParentNode();
         }
         throw new AssertionError("no shape " + spid + " on slide " + slide);
+    }
+
+    private java.util.Map<String, String> tags(int slide, Element shape) {
+        return ShapeTags.read(orchestrator.getContext().get().getDocument(), slide, shape);
+    }
+
+    private java.util.List<Element> instances(int slide) {
+        java.util.List<Element> out = new java.util.ArrayList<>();
+        NodeList groups = orchestrator.getContext().get().getDocument().getSlideDocument(slide).getElementsByTagNameNS("*", "grpSp");
+        for (int i = 0; i < groups.getLength(); i++) {
+            Element g = (Element) groups.item(i);
+            if ("project-tile".equals(tags(slide, g).get("EXCUDO.COMPONENT"))) out.add(g);
+        }
+        return out;
     }
 
     private static String name(Element shape) {

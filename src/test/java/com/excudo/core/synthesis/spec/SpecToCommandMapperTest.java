@@ -378,6 +378,23 @@ public class SpecToCommandMapperTest {
     }
 
     @Test
+    public void placeComponentSpec_placesTheComponent() {
+        int a = addRect(0, 0, 1_000_000, 500_000);
+        int b = addRect(0, 600_000, 1_000_000, 500_000);
+        var group = new com.excudo.core.commands.mutating.slide.GroupShapesCommand(1, java.util.List.of(a, b), orchestrator);
+        group.execute();
+        new com.excudo.core.commands.mutating.deck.DefineComponentCommand(1, group.getGroupSpid(), "pair",
+            java.util.Map.of(), orchestrator).execute();
+        Command cmd = mapper.toCommand(new CommandSpec.PlaceComponentSpec(
+            1, "pair", 3_000_000L, 0L, java.util.Map.of(), null));
+        cmd.execute();
+        var groups = lastParsedSlide(1).getShapeRegistry().getAllShapes().stream()
+            .filter(s -> s.getType() == SlideShape.ShapeType.GROUP).toList();
+        assertEquals(2, groups.size());
+        assertTrue(groups.stream().anyMatch(g -> g.getGeometry().getX() == 3_000_000L && "pair".equals(g.getName())));
+    }
+
+    @Test
     public void createDiagramSpec_addsTaggedGroup() {
         Command cmd = mapper.toCommand(new CommandSpec.CreateDiagramSpec(
             1, "graph TD\n  A --> B", null, null, null, null, null));

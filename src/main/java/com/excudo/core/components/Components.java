@@ -90,6 +90,64 @@ public final class Components {
         return new ComponentDefinition(name, groupSpid, g.getX(), g.getY(), g.getWidth(), g.getHeight(), bindings, script);
     }
 
+    /** Tag names an instance carries (upper case, as stored). */
+    public static final String TAG_COMPONENT = "EXCUDO.COMPONENT";
+    public static final String TAG_VALUES = "EXCUDO.VALUES";
+    public static final String TAG_FINGERPRINT = "EXCUDO.FINGERPRINT";
+
+    /**
+     * What the shapes inside a group look like, as a hash: each shape's type,
+     * position relative to the group, size, style and text, in the order they
+     * were made, nesting included; ids and names left out. An instance records
+     * it when placed, so synthesis can tell one still as it was placed (and
+     * place it again) from one someone has edited (copied shape by shape).
+     * Moving the whole group changes nothing here.
+     */
+    public static String fingerprint(Map<Integer, ShapeSnapshot> shapes, int groupSpid) {
+        ShapeSnapshot group = shapes.get(groupSpid);
+        if (group == null) return "";
+        List<ShapeSnapshot> inside = new ArrayList<>();
+        java.util.Set<Integer> mine = new java.util.HashSet<>(List.of(groupSpid));
+        boolean grew = true;
+        while (grew) {
+            grew = false;
+            for (ShapeSnapshot s : shapes.values()) {
+                if (!mine.contains(s.spid()) && s.parentGroupSpid() != null && mine.contains(s.parentGroupSpid())) {
+                    mine.add(s.spid());
+                    inside.add(s);
+                    grew = true;
+                }
+            }
+        }
+        inside.sort(java.util.Comparator.comparingInt(ShapeSnapshot::spid));
+        Map<Integer, Integer> position = new HashMap<>();
+        for (int i = 0; i < inside.size(); i++) position.put(inside.get(i).spid(), i);
+        com.google.gson.Gson gson = CommandSpecJson.gson();
+        JsonArray all = new JsonArray();
+        for (ShapeSnapshot s : inside) {
+            JsonObject o = new JsonObject();
+            o.addProperty("type", s.type().name());
+            o.addProperty("in", s.parentGroupSpid() == groupSpid ? -1 : position.getOrDefault(s.parentGroupSpid(), -2));
+            if (s.geometry() != null) {
+                JsonObject g = gson.toJsonTree(s.geometry()).getAsJsonObject();
+                g.addProperty("x", s.geometry().getX() - group.geometry().getX());
+                g.addProperty("y", s.geometry().getY() - group.geometry().getY());
+                o.add("geometry", g);
+            }
+            if (s.style() != null) o.add("style", gson.toJsonTree(s.style()));
+            if (s.textBody() != null) o.add("text", gson.toJsonTree(s.textBody()));
+            o.addProperty("isTextBox", s.isTextBox());
+            all.add(o);
+        }
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(all.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(hash, 0, 12);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /**
      * The definition's script with {@code values} written in. A parameter
      * left out keeps the example's value; one the definition doesn't have

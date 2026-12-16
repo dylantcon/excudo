@@ -67,6 +67,7 @@ public final class ScriptSynthesizer {
         // SPIDs is the union of (a) the tagged group itself and
         // (b) every child of that group in the added set.
         Set<Integer> consumedSpids = new HashSet<>();
+        emitComponentInstances(diff, slideNumber, builder, addShapeBySpid, consumedSpids, warnings);
         emitCompoundPrimitives(diff, slideNumber, builder, consumedSpids, warnings);
 
         // TABLE shapes (a:tbl graphicFrames, parsed since A6) are
@@ -116,6 +117,89 @@ public final class ScriptSynthesizer {
     }
 
     // ========== Compound primitives ==========
+
+    /**
+     * Component instances (place-component) still as they were placed become
+     * one PlaceComponentSpec each, outermost first, their shapes consumed: a
+     * clone places the component again rather than copying its shapes. An
+     * instance is copied shape by shape instead when it has been edited since
+     * (its shapes no longer match the fingerprint it was tagged with), or when
+     * an effect or a connector refers to a shape inside it, since placing it
+     * again gives those shapes new ids nothing could follow.
+     */
+    private static void emitComponentInstances(SlideStateDiff diff, int slideNumber,
+            CommandScript.Builder builder, Map<Integer, CommandSpec> addShapeBySpid,
+            Set<Integer> consumedSpids, java.util.List<String> warnings) {
+        Map<Integer, ShapeSnapshot> added = new java.util.LinkedHashMap<>();
+        for (SlideStateDiff.ShapeAdded a : diff.added()) added.put(a.shape().spid(), a.shape());
+        java.util.List<ShapeSnapshot> groups = new java.util.ArrayList<>();
+        for (ShapeSnapshot s : added.values()) {
+            if (s.type() == com.excudo.core.model.SlideShape.ShapeType.GROUP
+                    && s.tags().containsKey(com.excudo.core.components.Components.TAG_COMPONENT)) {
+                groups.add(s);
+            }
+        }
+        groups.sort(java.util.Comparator.comparingInt(g -> depth(added, g)));
+
+        for (ShapeSnapshot g : groups) {
+            if (consumedSpids.contains(g.spid())) continue;
+            String component = g.tags().get(com.excudo.core.components.Components.TAG_COMPONENT);
+            Set<Integer> inside = descendants(added, g.spid());
+            String recorded = g.tags().get(com.excudo.core.components.Components.TAG_FINGERPRINT);
+            boolean asPlaced = recorded != null
+                && recorded.equals(com.excudo.core.components.Components.fingerprint(added, g.spid()));
+            boolean referenced = false;
+            for (SlideStateDiff.AnimationAdded anim : diff.animationsAdded()) {
+                if (inside.contains(anim.binding().getTargetSpid())) referenced = true;
+            }
+            for (ShapeSnapshot s : added.values()) {
+                if (inside.contains(s.spid()) || s.connectorAttachment() == null) continue;
+                var c = s.connectorAttachment();
+                if ((c.startSpid() != null && inside.contains(c.startSpid()))
+                        || (c.endSpid() != null && inside.contains(c.endSpid()))) referenced = true;
+            }
+            if (!asPlaced || referenced) {
+                warnings.add("Component " + component + " (group SPID " + g.spid() + ") is copied shape by shape: "
+                    + (!asPlaced ? "it was edited after it was placed" : "an effect or connector refers to a shape inside it")
+                    + ".");
+                continue;
+            }
+            java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
+            String json = g.tags().get(com.excudo.core.components.Components.TAG_VALUES);
+            if (json != null && !json.isBlank()) {
+                com.google.gson.JsonParser.parseString(json).getAsJsonObject().entrySet()
+                    .forEach(e -> values.put(e.getKey(), e.getValue().getAsString()));
+            }
+            CommandSpec.PlaceComponentSpec spec = new CommandSpec.PlaceComponentSpec(slideNumber, component,
+                g.geometry().getX(), g.geometry().getY(), values, g.spid());
+            builder.add(spec);
+            addShapeBySpid.put(g.spid(), spec);
+            consumedSpids.add(g.spid());
+            consumedSpids.addAll(inside);
+        }
+    }
+
+    private static int depth(Map<Integer, ShapeSnapshot> shapes, ShapeSnapshot s) {
+        int d = 0;
+        for (Integer p = s.parentGroupSpid(); p != null && shapes.containsKey(p) && d < 32; p = shapes.get(p).parentGroupSpid()) d++;
+        return d;
+    }
+
+    private static Set<Integer> descendants(Map<Integer, ShapeSnapshot> shapes, int groupSpid) {
+        Set<Integer> out = new HashSet<>();
+        boolean grew = true;
+        while (grew) {
+            grew = false;
+            for (ShapeSnapshot s : shapes.values()) {
+                Integer p = s.parentGroupSpid();
+                if (p != null && !out.contains(s.spid()) && (p == groupSpid || out.contains(p))) {
+                    out.add(s.spid());
+                    grew = true;
+                }
+            }
+        }
+        return out;
+    }
 
     /**
      * Detect tagged compound primitives (code boxes etc.) in the added
