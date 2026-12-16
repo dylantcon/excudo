@@ -282,6 +282,20 @@ public class ComponentsTest {
         String synth = dispatcher.dispatch("synthesize_slide_script", "{\"slideNumber\":2}");
         assertFalse(synth, synth.contains("PlaceComponentSpec"));
         assertTrue(synth, synth.contains("copied shape by shape: it was edited after it was placed"));
+
+        // The copy is still that component's instance, still edited: its tags come along
+        String json = synth.substring(synth.indexOf('[', synth.indexOf("JSON for run_slide_script")), synth.lastIndexOf(']') + 1);
+        orchestrator.createSlide(3, "Copy", "slideLayout7");
+        com.google.gson.JsonObject in = new com.google.gson.JsonObject();
+        in.addProperty("slideNumber", 3);
+        in.addProperty("script", json);
+        assertTrue(dispatcher.dispatch("run_slide_script", in.toString()).startsWith("Ran"));
+        java.util.List<Element> copies = instances(3);
+        assertEquals(1, copies.size());
+        assertEquals(tags(2, shape(2, api)), tags(3, copies.get(0)));
+        String again = dispatcher.dispatch("synthesize_slide_script", "{\"slideNumber\":3}");
+        assertTrue("and synthesis knows it was edited: " + again,
+            again.contains("copied shape by shape: it was edited after it was placed"));
     }
 
     // ========== Helpers ==========

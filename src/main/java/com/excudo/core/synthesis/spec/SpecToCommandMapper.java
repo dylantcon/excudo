@@ -56,6 +56,8 @@ public final class SpecToCommandMapper {
                                                         s.newWidth(), s.newHeight(), orchestrator);
             case CommandSpec.RotateSpec s        -> new RotateShapeCommand(s.slideNumber(), s.spid(),
                                                         s.newRotationDegrees(), orchestrator);
+            case CommandSpec.SetShapeTagsSpec s  -> new com.excudo.core.commands.mutating.slide.SetShapeTagsCommand(
+                                                        s.slideNumber(), s.spid(), s.tags(), orchestrator);
             case CommandSpec.RenameShapeSpec s   -> new com.excudo.core.commands.mutating.slide.RenameShapeCommand(
                                                         s.slideNumber(), s.spid(), s.newName(), orchestrator);
             case CommandSpec.SetTextBoxFlagSpec s -> new com.excudo.core.commands.mutating.slide.SetTextBoxFlagCommand(

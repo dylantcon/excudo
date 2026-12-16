@@ -31,6 +31,7 @@ public final class RetargetToSlide {
                 targetSlide, s.spid(), s.newWidth(), s.newHeight());
             case CommandSpec.RotateSpec s        -> new CommandSpec.RotateSpec(
                 targetSlide, s.spid(), s.newRotationDegrees());
+            case CommandSpec.SetShapeTagsSpec s  -> new CommandSpec.SetShapeTagsSpec(targetSlide, s.spid(), s.tags());
             case CommandSpec.RenameShapeSpec s   -> new CommandSpec.RenameShapeSpec(
                 targetSlide, s.spid(), s.newName());
             case CommandSpec.SetTextSpec s       -> new CommandSpec.SetTextSpec(

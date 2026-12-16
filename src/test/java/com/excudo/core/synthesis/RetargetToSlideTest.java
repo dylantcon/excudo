@@ -97,6 +97,11 @@ public class RetargetToSlideTest {
                 assertEquals(s.spid(), r.spid());
                 assertEquals(s.newRotationDegrees(), r.newRotationDegrees(), 0.001);
             }
+            case CommandSpec.SetShapeTagsSpec s -> {
+                CommandSpec.SetShapeTagsSpec r = (CommandSpec.SetShapeTagsSpec) retargeted;
+                assertEquals(s.spid(), r.spid());
+                assertEquals(s.tags(), r.tags());
+            }
             case CommandSpec.RenameShapeSpec s -> {
                 CommandSpec.RenameShapeSpec r = (CommandSpec.RenameShapeSpec) retargeted;
                 assertEquals(s.spid(), r.spid());
@@ -222,6 +227,7 @@ public class RetargetToSlideTest {
             case "MoveSpec"                -> new CommandSpec.MoveSpec(SRC_SLIDE, SPID, 100L, 200L);
             case "ResizeSpec"              -> new CommandSpec.ResizeSpec(SRC_SLIDE, SPID, 500L, 600L);
             case "RotateSpec"              -> new CommandSpec.RotateSpec(SRC_SLIDE, SPID, 45.0);
+            case "SetShapeTagsSpec"        -> new CommandSpec.SetShapeTagsSpec(SRC_SLIDE, SPID, java.util.Map.of("EXCUDO.DIM", "25"));
             case "RenameShapeSpec"         -> new CommandSpec.RenameShapeSpec(SRC_SLIDE, SPID, "X");
             case "SetTextBoxFlagSpec"      -> new CommandSpec.SetTextBoxFlagSpec(SRC_SLIDE, SPID, true);
             case "SetRunFormatSpec"        -> new CommandSpec.SetRunFormatSpec(SRC_SLIDE, SPID, 1, 2, TextRun.builder("hi").build());

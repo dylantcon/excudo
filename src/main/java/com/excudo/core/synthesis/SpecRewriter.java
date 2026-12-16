@@ -45,6 +45,9 @@ public final class SpecRewriter {
             case CommandSpec.RotateSpec s        -> mapOrSame(s, spidMap,
                                                         id -> new CommandSpec.RotateSpec(s.slideNumber(), id, s.newRotationDegrees()),
                                                         s.spid());
+            case CommandSpec.SetShapeTagsSpec s  -> mapOrSame(s, spidMap,
+                                                        id -> new CommandSpec.SetShapeTagsSpec(s.slideNumber(), id, s.tags()),
+                                                        s.spid());
             case CommandSpec.RenameShapeSpec s   -> mapOrSame(s, spidMap,
                                                         id -> new CommandSpec.RenameShapeSpec(s.slideNumber(), id, s.newName()),
                                                         s.spid());

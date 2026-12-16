@@ -115,6 +115,10 @@ public final class SlideStateDiffer {
             changed.add(SlideStateDiff.ShapeField.NAME);
         }
 
+        if (!java.util.Objects.equals(b.tags(), c.tags())) {
+            changed.add(SlideStateDiff.ShapeField.TAGS);
+        }
+
         if (b.isTextBox() != c.isTextBox()) {
             changed.add(SlideStateDiff.ShapeField.TEXT_BOX_FLAG);
         }

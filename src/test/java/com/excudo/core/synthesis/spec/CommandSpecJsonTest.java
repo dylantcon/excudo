@@ -54,6 +54,8 @@ public class CommandSpecJsonTest {
     @Test
     public void renameShapeSpec_roundTrips() {
         assertRoundTrip(new CommandSpec.RenameShapeSpec(1, 5, "NewName"));
+        assertRoundTrip(new CommandSpec.SetShapeTagsSpec(1, 5, java.util.Map.of("EXCUDO.DIM", "25", "ADDIN.ID", "x")));
+        assertRoundTrip(new CommandSpec.SetShapeTagsSpec(1, 5, java.util.Map.of()));
     }
 
     @Test

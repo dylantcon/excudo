@@ -241,6 +241,7 @@ public class RunSlideScriptCommand implements Command {
             case CommandSpec.ResizeSpec s          -> Set.of(s.spid());
             case CommandSpec.RotateSpec s          -> Set.of(s.spid());
             case CommandSpec.RenameShapeSpec s     -> Set.of(s.spid());
+            case CommandSpec.SetShapeTagsSpec s    -> Set.of(s.spid());
             case CommandSpec.SetTextBoxFlagSpec s  -> Set.of(s.spid());
             case CommandSpec.SetRunFormatSpec s    -> Set.of(s.spid());
             case CommandSpec.SetTextSpec s         -> Set.of(s.spid());

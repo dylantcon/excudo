@@ -60,6 +60,7 @@ public final class SpecFormDialog {
             case CommandSpec.ResizeSpec r -> Optional.of(buildResizeForm(r));
             case CommandSpec.RotateSpec r -> Optional.of(buildRotateForm(r));
             case CommandSpec.RenameShapeSpec r -> Optional.of(buildRenameForm(r));
+            case CommandSpec.SetShapeTagsSpec t -> Optional.empty();
             case CommandSpec.SetTextBoxFlagSpec t -> Optional.of(buildTxBoxFlagForm(t));
             case CommandSpec.ReorderSpec r -> Optional.of(buildReorderForm(r));
             case CommandSpec.RemoveShapeSpec r -> Optional.of(buildSpidForm(r.spid(),
@@ -650,6 +651,7 @@ public final class SpecFormDialog {
                 String.format("Resize spid=%d %dx%d", r.spid(), r.newWidth(), r.newHeight());
             case CommandSpec.RotateSpec r ->
                 String.format("Rotate spid=%d %.2f°", r.spid(), r.newRotationDegrees());
+            case CommandSpec.SetShapeTagsSpec t -> "SetShapeTags spid=" + t.spid() + " " + t.tags().keySet();
             case CommandSpec.RenameShapeSpec r ->
                 "Rename spid=" + r.spid() + " to " + r.newName();
             case CommandSpec.SetTextSpec st ->

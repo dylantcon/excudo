@@ -75,6 +75,13 @@ public class SpecRewriterTest {
         assertEquals(45.5, out.newRotationDegrees(), 0.001);
     }
 
+    @Test public void setShapeTagsSpec_remapsSpid() {
+        CommandSpec.SetShapeTagsSpec spec = new CommandSpec.SetShapeTagsSpec(1, SRC, java.util.Map.of("A", "1"));
+        CommandSpec.SetShapeTagsSpec out = (CommandSpec.SetShapeTagsSpec) SpecRewriter.rewrite(spec, MAP);
+        assertEquals((int) MAP.get(SRC), out.spid());
+        assertEquals(spec.tags(), out.tags());
+    }
+
     @Test public void renameShapeSpec_remapsSpid_preservesName() {
         CommandSpec.RenameShapeSpec spec = new CommandSpec.RenameShapeSpec(1, SRC, "X");
         CommandSpec.RenameShapeSpec out = (CommandSpec.RenameShapeSpec) SpecRewriter.rewrite(spec, MAP);
@@ -252,6 +259,7 @@ public class SpecRewriterTest {
             case "MoveSpec"                -> new CommandSpec.MoveSpec(1, SRC, 100L, 200L);
             case "ResizeSpec"              -> new CommandSpec.ResizeSpec(1, SRC, 500L, 600L);
             case "RotateSpec"              -> new CommandSpec.RotateSpec(1, SRC, 45.0);
+            case "SetShapeTagsSpec"        -> new CommandSpec.SetShapeTagsSpec(1, SRC, java.util.Map.of("A", "1"));
             case "RenameShapeSpec"         -> new CommandSpec.RenameShapeSpec(1, SRC, "X");
             case "SetTextBoxFlagSpec"      -> new CommandSpec.SetTextBoxFlagSpec(1, SRC, true);
             case "SetRunFormatSpec"        -> new CommandSpec.SetRunFormatSpec(1, SRC, 0, 0, TextRun.builder("x").build());

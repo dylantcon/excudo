@@ -93,6 +93,7 @@ public record SlideStateDiff(
         STYLE,               // fill/line/themeStyleRef (SetShapeStyleSpec)
         TEXT,                // textBody (SetTextSpec)
         NAME,                // name (metadata; usually triggers a rewrite-in-place)
+        TAGS,                // shape tags (SetShapeTagsSpec)
         TEXT_BOX_FLAG,       // isTextBox (structural; requires RemoveShape + AddShape)
         PARENT_GROUP         // parentGroupSpid (GroupDelta)
     }

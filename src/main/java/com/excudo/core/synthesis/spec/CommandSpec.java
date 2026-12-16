@@ -68,7 +68,8 @@ public sealed interface CommandSpec permits
         CommandSpec.CreateDiagramSpec,
         CommandSpec.AddConnectorSpec,
         CommandSpec.AddPictureSpec,
-        CommandSpec.PlaceComponentSpec {
+        CommandSpec.PlaceComponentSpec,
+        CommandSpec.SetShapeTagsSpec {
 
     /** Slide number this spec targets. Every spec carries it, so the
      *  DAG's node-to-slide mapping is self-contained. */
@@ -164,6 +165,20 @@ public sealed interface CommandSpec permits
     }
 
     /** Rename a shape's {@code cNvPr/@name}. */
+    /**
+     * Give a shape exactly these shape tags (PowerPoint's Shape.Tags): what
+     * Excudo records on a shape (a component instance's identity, a dim
+     * level) and what add-ins keep there, so a copy keeps them. Empty
+     * removes them all.
+     */
+    record SetShapeTagsSpec(int slideNumber, int spid, java.util.Map<String, String> tags) implements CommandSpec {
+        public SetShapeTagsSpec {
+            validateSlide(slideNumber);
+            tags = tags == null ? java.util.Map.of()
+                : java.util.Collections.unmodifiableMap(new java.util.TreeMap<>(tags));
+        }
+    }
+
     record RenameShapeSpec(int slideNumber, int spid, String newName) implements CommandSpec {
         public RenameShapeSpec {
             validateSlide(slideNumber);

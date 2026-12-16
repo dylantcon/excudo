@@ -221,6 +221,14 @@ public class SpecToCommandMapperTest {
     }
 
     @Test
+    public void setShapeTagsSpec_tagsTheShape() {
+        int spid = addRect(0, 0, 1_000_000, 1_000_000);
+        mapper.toCommand(new CommandSpec.SetShapeTagsSpec(1, spid, java.util.Map.of("Addin.Id", "42"))).execute();
+        assertEquals(java.util.Map.of("ADDIN.ID", "42"), com.excudo.core.components.ShapeTags.read(
+            orchestrator.getContext().get().getDocument(), 1, getShape(spid).getXmlElement()));
+    }
+
+    @Test
     public void setTextBoxFlagSpec_togglesTxBoxAttribute() {
         int spid = addRect(0, 0, 1_000_000, 1_000_000);
         Command cmd = mapper.toCommand(new CommandSpec.SetTextBoxFlagSpec(1, spid, true));

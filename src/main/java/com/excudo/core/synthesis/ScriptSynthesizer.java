@@ -118,6 +118,7 @@ public final class ScriptSynthesizer {
         emitShapeModifications(diff, slideNumber, builder, warnings);
         // Groups before animations: an effect on a group needs the group made
         emitGroupDeltas(diff, slideNumber, builder, addShapeBySpid, consumedSpids);
+        emitShapeTags(diff, slideNumber, builder, addShapeBySpid);
         emitAnimationAdds(diff, slideNumber, builder, addShapeBySpid);
         emitAnimationRemovals(diff, slideNumber, builder, warnings);
         emitAnimationTimingChanges(diff, slideNumber, builder, warnings);
@@ -189,6 +190,24 @@ public final class ScriptSynthesizer {
             addShapeBySpid.put(g.spid(), spec);
             consumedSpids.add(g.spid());
             consumedSpids.addAll(inside);
+        }
+    }
+
+    /**
+     * The shape tags of each shape the script makes, set once it's made, so
+     * the copy keeps what Excudo and add-ins recorded on it. A component
+     * placed again tags itself, so its instance is left out.
+     */
+    private static void emitShapeTags(SlideStateDiff diff, int slideNumber, CommandScript.Builder builder,
+            Map<Integer, CommandSpec> addShapeBySpid) {
+        for (SlideStateDiff.ShapeAdded a : diff.added()) {
+            ShapeSnapshot s = a.shape();
+            if (s.tags().isEmpty()) continue;
+            CommandSpec creator = addShapeBySpid.get(s.spid());
+            if (creator == null || creator instanceof CommandSpec.PlaceComponentSpec) continue;
+            CommandSpec tags = new CommandSpec.SetShapeTagsSpec(slideNumber, s.spid(), s.tags());
+            builder.add(tags);
+            builder.dependsOn(tags, creator);
         }
     }
 
@@ -600,6 +619,9 @@ public final class ScriptSynthesizer {
                     case NAME:
                         builder.add(new CommandSpec.RenameShapeSpec(slideNumber, spid,
                             mod.current().name() != null ? mod.current().name() : ""));
+                        break;
+                    case TAGS:
+                        builder.add(new CommandSpec.SetShapeTagsSpec(slideNumber, spid, mod.current().tags()));
                         break;
                     case TEXT_BOX_FLAG:
                         builder.add(new CommandSpec.SetTextBoxFlagSpec(slideNumber, spid,

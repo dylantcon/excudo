@@ -118,6 +118,42 @@ public class DimCommandTest {
             .getElementsByTagNameNS("*", "txBody").item(0)).getElementsByTagNameNS("*", "alpha");
         assertTrue("the copy's text is dimmed too (" + copy + ")", alphas.getLength() > 0
             && ((Element) alphas.item(0)).getAttribute("val").equals("25000"));
+
+        // The copy knows how dimmed it is, so it can be brought back
+        PPTXDocument doc = orchestrator.getContext().get().getDocument();
+        Element copyGroup = (Element) doc.getSlideDocument(2).getElementsByTagNameNS("*", "grpSp").item(0);
+        assertEquals("25", com.excudo.core.components.ShapeTags.read(doc, 2, copyGroup).get("EXCUDO.DIM"));
+        int copySpid = Integer.parseInt(((Element) copyGroup.getElementsByTagNameNS("*", "cNvPr").item(0)).getAttribute("id"));
+        String back = run("{\"type\":\"dim\",\"slideNumber\":2,\"targetSpid\":" + copySpid + ",\"opacity\":100}");
+        assertTrue(back, back.contains("back to full opacity"));
+        assertEquals(0, ((Element) doc.getSlideDocument(2).getElementsByTagNameNS("*", "txBody").item(0))
+            .getElementsByTagNameNS("*", "alpha").getLength());
+    }
+
+    @Test
+    public void anAddInsTagsSurviveCloning() {
+        var ctx = orchestrator.getContext().get();
+        try {
+            com.excudo.core.components.ShapeTags.write(ctx.getDocument(), ctx.getRelationshipManager(), 1, shape(plain),
+                java.util.Map.of("THINKCELL.ID", "abc"));
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+        String synth = dispatcher.dispatch("synthesize_slide_script", "{\"slideNumber\":1}");
+        String json = synth.substring(synth.indexOf('[', synth.indexOf("JSON for run_slide_script")), synth.lastIndexOf(']') + 1);
+        assertTrue(json, json.contains("SetShapeTagsSpec"));
+        orchestrator.createSlide(2, "Copy", "slideLayout7");
+        JsonObject in = new JsonObject();
+        in.addProperty("slideNumber", 2);
+        in.addProperty("script", json);
+        assertTrue(dispatcher.dispatch("run_slide_script", in.toString()).startsWith("Ran"));
+        boolean found = false;
+        NodeList sps = ctx.getDocument().getSlideDocument(2).getElementsByTagNameNS("*", "sp");
+        for (int i = 0; i < sps.getLength(); i++) {
+            if ("abc".equals(com.excudo.core.components.ShapeTags.read(ctx.getDocument(), 2, (Element) sps.item(i))
+                .get("THINKCELL.ID"))) found = true;
+        }
+        assertTrue("the add-in's tag came along", found);
     }
 
     @Test

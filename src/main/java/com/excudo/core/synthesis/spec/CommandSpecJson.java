@@ -155,6 +155,7 @@ public final class CommandSpecJson {
         SPEC_TYPES.put("ResizeSpec",          CommandSpec.ResizeSpec.class);
         SPEC_TYPES.put("RotateSpec",          CommandSpec.RotateSpec.class);
         SPEC_TYPES.put("RenameShapeSpec",     CommandSpec.RenameShapeSpec.class);
+        SPEC_TYPES.put("SetShapeTagsSpec",    CommandSpec.SetShapeTagsSpec.class);
         SPEC_TYPES.put("SetTextSpec",         CommandSpec.SetTextSpec.class);
         SPEC_TYPES.put("SetShapeStyleSpec",   CommandSpec.SetShapeStyleSpec.class);
         SPEC_TYPES.put("SetTextBoxFlagSpec",  CommandSpec.SetTextBoxFlagSpec.class);

@@ -135,6 +135,8 @@ public class SynthesizeSlideScriptCommand implements Command {
                 String.format("Resize spid=%d to %dx%d", r.spid(), r.newWidth(), r.newHeight());
             case CommandSpec.RotateSpec r ->
                 String.format("Rotate spid=%d to %.2f deg", r.spid(), r.newRotationDegrees());
+            case CommandSpec.SetShapeTagsSpec t ->
+                "SetShapeTags spid=" + t.spid() + " " + t.tags().keySet();
             case CommandSpec.RenameShapeSpec r ->
                 "Rename spid=" + r.spid() + " to \"" + r.newName() + "\"";
             case CommandSpec.SetTextSpec st ->
