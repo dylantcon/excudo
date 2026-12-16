@@ -1,4 +1,4 @@
-package com.excudo.utils;
+package com.excudo.core.utils;
 
 import java.util.regex.Pattern;
 import java.util.regex.Matcher;

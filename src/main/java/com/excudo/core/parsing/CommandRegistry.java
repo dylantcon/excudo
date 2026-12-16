@@ -1,7 +1,7 @@
 package com.excudo.core.parsing;
 
 import java.util.*;
-import com.excudo.utils.FuzzyMatcher;
+import com.excudo.core.utils.FuzzyMatcher;
 
 /**
  * Schema lookup for all registered commands.

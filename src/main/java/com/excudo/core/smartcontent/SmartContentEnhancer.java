@@ -9,7 +9,7 @@ import com.excudo.xml.writers.SlideXMLWriter;
 import com.excudo.xml.writers.SPIDManager;
 import com.excudo.xml.writers.RelationshipManager;
 import com.excudo.xml.writers.SlideNotesWriter;
-import com.excudo.utils.NotesSlideRegistry;
+import com.excudo.core.model.NotesSlideRegistry;
 import com.excudo.xml.shapes.ShapeFactoryRegistry;
 import com.excudo.xml.parsers.SlideXMLParser;
 import com.excudo.core.utils.XMLConstants;

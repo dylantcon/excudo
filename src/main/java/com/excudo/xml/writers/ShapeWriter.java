@@ -7,7 +7,7 @@ import com.excudo.core.utils.XMLConstants;
 import com.excudo.core.model.BodyProperties;
 import com.excudo.core.model.TextBody;
 import com.excudo.xml.builders.TextBodyXMLWriter;
-import com.excudo.utils.TextFormatUtils;
+import com.excudo.core.utils.TextFormatUtils;
 import com.excudo.core.utils.XMLFactoryProvider;
 import com.excudo.exceptions.*;
 import com.excudo.xml.builders.ShapeStyleXMLWriter;

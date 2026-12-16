@@ -123,7 +123,7 @@ public class PPTXOrchestratorImpl implements PPTXOrchestrator {
             slideCreator.setPPTXDocument(pptxDocument);
 
             // Notes registry from parsed state
-            com.excudo.utils.NotesSlideRegistry notesSlideRegistry = new com.excudo.utils.NotesSlideRegistry();
+            com.excudo.core.model.NotesSlideRegistry notesSlideRegistry = new com.excudo.core.model.NotesSlideRegistry();
             notesSlideRegistry.loadFromParsedState(parsedState.getNotesToSlideMap());
 
 

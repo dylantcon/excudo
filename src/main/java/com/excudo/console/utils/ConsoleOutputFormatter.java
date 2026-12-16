@@ -54,7 +54,7 @@ public class ConsoleOutputFormatter {
             // Use existing paragraph metadata if available, otherwise parse from text content
             ParagraphMetadata paragraphMeta = shape.getParagraphMetadata();
             if (paragraphMeta == null) {
-                paragraphMeta = com.excudo.utils.ParagraphMetadataParser.parseTextContent(textContent);
+                paragraphMeta = com.excudo.core.model.ParagraphMetadataParser.parseTextContent(textContent);
             }
 
             if (paragraphMeta.getParagraphCount() > 0) {

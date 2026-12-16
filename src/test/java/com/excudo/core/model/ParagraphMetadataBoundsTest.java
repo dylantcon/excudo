@@ -1,4 +1,4 @@
-package com.excudo.utils;
+package com.excudo.core.model;
 
 import com.excudo.core.model.ParagraphMetadata;
 import com.excudo.core.utils.XMLConstants;
@@ -11,7 +11,7 @@ import java.util.*;
  * Unit tests for ParagraphMetadata class
  * Tests paragraph metadata storage and bullet point management
  */
-public class ParagraphMetadataTest {
+public class ParagraphMetadataBoundsTest {
     
     private List<String> sampleContents;
     private List<Boolean> sampleBullets;

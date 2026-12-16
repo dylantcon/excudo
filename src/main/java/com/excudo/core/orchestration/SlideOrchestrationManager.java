@@ -202,7 +202,7 @@ public class SlideOrchestrationManager {
             pptxDoc.removeSlideDocument(slideNumber);
 
             // 3a. Remove notes slide from PPTXDocument and update registry
-            com.excudo.utils.NotesSlideRegistry notesRegistry = context.getNotesSlideRegistry();
+            com.excudo.core.model.NotesSlideRegistry notesRegistry = context.getNotesSlideRegistry();
             if (notesSequentialNumber != -1) {
                 deleteNotesSlideFiles(notesSequentialNumber, slideNumber);
                 notesRegistry.removeMapping(notesSequentialNumber);
@@ -632,7 +632,7 @@ public class SlideOrchestrationManager {
      */
     private void renameNotesSlidesMappingsAfterDelete(int deletedSlideNumber, int maxSlideNumber) {
         try {
-            com.excudo.utils.NotesSlideRegistry notesRegistry = context.getNotesSlideRegistry();
+            com.excudo.core.model.NotesSlideRegistry notesRegistry = context.getNotesSlideRegistry();
             
             // Update registry mappings for all slides that were renumbered
             for (int i = deletedSlideNumber + 1; i <= maxSlideNumber; i++) {

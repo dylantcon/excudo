@@ -661,7 +661,7 @@ public class ToolDispatcher {
                             continue;
                         }
                         List<String> suggestions =
-                            com.excudo.utils.FuzzyMatcher.findTopMatches(name, allLlmNames, 3, 4);
+                            com.excudo.core.utils.FuzzyMatcher.findTopMatches(name, allLlmNames, 3, 4);
                         if (!suggestions.isEmpty()) {
                             sb.append("  Did you mean for '").append(name).append("': ")
                               .append(String.join(", ", suggestions)).append("?\n");
@@ -1880,7 +1880,7 @@ public class ToolDispatcher {
             }
         }
         if (best != null) return best;
-        return com.excudo.utils.FuzzyMatcher.findClosestMatch(key, candidates, 3);
+        return com.excudo.core.utils.FuzzyMatcher.findClosestMatch(key, candidates, 3);
     }
 
     /** Every tool definition the agent or an MCP client can be given, by name. */
@@ -1957,7 +1957,7 @@ public class ToolDispatcher {
         com.excudo.core.parsing.CommandSchema schema =
             com.excudo.core.parsing.CommandRegistry.getSchema(actionType);
         if (schema == null) {
-            String closest = com.excudo.utils.FuzzyMatcher.findClosestMatch(
+            String closest = com.excudo.core.utils.FuzzyMatcher.findClosestMatch(
                 actionType, com.excudo.core.parsing.CommandRegistry.getLlmEnabledCommandNames(), 4);
             return "Unknown command type '" + actionType + "'."
                 + (closest != null ? " Did you mean '" + closest + "'?" : "")

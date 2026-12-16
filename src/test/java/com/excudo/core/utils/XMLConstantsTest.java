@@ -1,4 +1,4 @@
-package com.excudo.utils;
+package com.excudo.core.utils;
 
 import com.excudo.core.utils.XMLConstants;
 import org.junit.Test;

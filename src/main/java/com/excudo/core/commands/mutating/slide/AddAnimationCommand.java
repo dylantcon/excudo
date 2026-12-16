@@ -16,7 +16,7 @@ import com.excudo.core.model.AnimationType;
 import com.excudo.core.utils.ComponentLogger;
 import com.excudo.core.utils.Logger;
 
-import com.excudo.utils.FuzzyMatcher;
+import com.excudo.core.utils.FuzzyMatcher;
 
 import java.util.Arrays;
 import java.util.Collections;

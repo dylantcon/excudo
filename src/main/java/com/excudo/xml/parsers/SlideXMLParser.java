@@ -8,7 +8,7 @@ import java.util.*;
 import java.util.HashMap;
 import com.excudo.core.model.*;
 import com.excudo.exceptions.*;
-import com.excudo.utils.ParagraphMetadataParser;
+import com.excudo.core.model.ParagraphMetadataParser;
 import com.excudo.core.model.ParagraphMetadata;
 import com.excudo.core.utils.XMLFactoryProvider;
 import com.excudo.core.utils.Logger;

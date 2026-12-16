@@ -7,7 +7,7 @@ import com.excudo.core.services.ContextService;
 import com.excudo.xml.writers.SlideCreator;
 import com.excudo.xml.writers.RelationshipManager;
 import com.excudo.xml.writers.SPIDManager;
-import com.excudo.utils.NotesSlideRegistry;
+import com.excudo.core.model.NotesSlideRegistry;
 import java.time.Instant;
 import java.util.Map;
 import java.util.HashMap;

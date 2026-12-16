@@ -11,7 +11,7 @@ import com.excudo.core.utils.XMLConstants;
 import com.excudo.core.utils.XMLFactoryProvider;
 import com.excudo.exceptions.*;
 import com.excudo.xml.builders.ContentTypesXMLBuilder;
-import com.excudo.utils.NotesSlideRegistry;
+import com.excudo.core.model.NotesSlideRegistry;
 import com.excudo.xml.parsers.SlideXMLParser;
 import com.excudo.core.utils.Logger;
 import com.excudo.core.utils.ComponentLogger;

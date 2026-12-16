@@ -1,4 +1,4 @@
-package com.excudo.utils;
+package com.excudo.core.model;
 
 import com.excudo.core.model.PPTXDocument;
 import org.w3c.dom.*;
