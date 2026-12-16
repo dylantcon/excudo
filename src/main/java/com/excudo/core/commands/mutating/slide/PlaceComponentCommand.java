@@ -7,7 +7,7 @@ import com.excudo.core.commands.CommandExecutionException;
 import com.excudo.core.commands.CreatesShapes;
 import com.excudo.core.commands.ReportsNotes;
 import com.excudo.core.components.ComponentDefinition;
-import com.excudo.core.components.ComponentStore;
+import com.excudo.core.components.LibraryStore;
 import com.excudo.core.components.Components;
 import com.excudo.core.orchestration.PPTXOrchestrator;
 import com.excudo.core.parsing.CommandParameters;
@@ -99,7 +99,7 @@ public class PlaceComponentCommand implements Command, CreatesShapes, ReportsNot
     public void execute() {
         if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
         try {
-            ComponentDefinition def = ComponentStore.get(
+            ComponentDefinition def = LibraryStore.component(
                 orchestrator.getContext().orElseThrow(() -> new IllegalStateException("No presentation open")).getDocument(),
                 component);
             RunSlideScriptCommand run = new RunSlideScriptCommand(slideNumber, Components.fill(def, values), orchestrator, null);

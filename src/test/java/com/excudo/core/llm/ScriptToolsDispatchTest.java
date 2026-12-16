@@ -104,7 +104,7 @@ public class ScriptToolsDispatchTest {
         String out = dispatcher.dispatch("run_slide_script",
             "{\"slideNumber\":2}");
         assertTrue("Missing script must be reported: " + out,
-            out.toLowerCase().contains("missing required parameter 'script'"));
+            out.contains("pass either script") && out.contains("or name") && out.contains("not neither"));
     }
 
     @Test

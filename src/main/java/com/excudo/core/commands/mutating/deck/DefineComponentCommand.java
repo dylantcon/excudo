@@ -6,7 +6,7 @@ import com.excudo.core.commands.CommandContext;
 import com.excudo.core.commands.CommandExecutionException;
 import com.excudo.core.commands.ReportsNotes;
 import com.excudo.core.components.ComponentDefinition;
-import com.excudo.core.components.ComponentStore;
+import com.excudo.core.components.LibraryStore;
 import com.excudo.core.components.Components;
 import com.excudo.core.model.PPTXDocument;
 import com.excudo.core.model.PartSnapshot;
@@ -102,9 +102,9 @@ public class DefineComponentCommand implements Command, ReportsNotes {
             var ctx = orchestrator.getContext().orElseThrow(() -> new IllegalStateException("No presentation open"));
             PPTXDocument doc = ctx.getDocument();
             ComponentDefinition def = Components.define(orchestrator, slideNumber, groupSpid, name, params);
-            boolean replacing = ComponentStore.list(doc).containsKey(def.name());
-            before = PartSnapshot.of(doc, ComponentStore::touches);
-            ComponentStore.put(doc, ctx.getRelationshipManager(), def);
+            boolean replacing = LibraryStore.components(doc).containsKey(def.name());
+            before = PartSnapshot.of(doc, LibraryStore::touches);
+            LibraryStore.put(doc, ctx.getRelationshipManager(), def);
             notes.add("NOTE: define-component: " + def.name() + (replacing ? " replaced" : " defined")
                 + (def.params().isEmpty() ? " with no parameters" : ", parameters " + String.join(", ", def.params().keySet()))
                 + "; place it with place-component.");

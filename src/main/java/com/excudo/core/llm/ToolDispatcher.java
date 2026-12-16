@@ -232,8 +232,10 @@ public class ToolDispatcher {
             sb.append("Slides: ").append(ctx.getSlideNumbers().size()).append("\n");
             sb.append("Slide size: ").append(com.excudo.core.model.SlideSize.of(
                 orchestrator.getContext().map(c -> c.getDocument()).orElse(null)).describe()).append("\n");
-            var components = orchestrator.getContext().map(c -> c.getDocument())
-                .map(com.excudo.core.components.ComponentStore::list).orElse(java.util.Map.of());
+            var library = orchestrator.getContext().map(c -> c.getDocument())
+                .map(com.excudo.core.components.LibraryStore::read).orElse(null);
+            var components = library == null ? java.util.Map.<String, com.excudo.core.components.ComponentDefinition>of()
+                : library.components();
             if (!components.isEmpty()) {
                 sb.append("Components (place-component):\n");
                 for (var d : components.values()) {
@@ -241,6 +243,16 @@ public class ToolDispatcher {
                       .append(new com.excudo.core.model.units.Emu(d.width())).append(" x ")
                       .append(new com.excudo.core.model.units.Emu(d.height()))
                       .append(d.params().isEmpty() ? "" : ", parameters: " + String.join(", ", d.params().keySet()))
+                      .append(d.uses().isEmpty() ? "" : ", uses " + String.join(", ", d.uses()))
+                      .append("\n");
+                }
+            }
+            if (library != null && !library.scripts().isEmpty()) {
+                sb.append("Slide scripts (run_slide_script with name and values):\n");
+                for (var s : library.scripts().values()) {
+                    sb.append("  ").append(s.name()).append(" - ").append(s.specs().size()).append(" steps")
+                      .append(s.params().isEmpty() ? "" : ", parameters: " + String.join(", ", s.params().keySet()))
+                      .append(s.uses().isEmpty() ? "" : ", uses " + String.join(", ", s.uses()))
                       .append("\n");
                 }
             }
@@ -976,11 +988,29 @@ public class ToolDispatcher {
             JsonObject input = JsonHelper.parseObject(toolInput);
             int slideNumber = JsonHelper.getInt(input, "slideNumber", 0);
             String scriptJson = JsonHelper.getString(input, "script");
+            String name = JsonHelper.getString(input, "name");
             if (slideNumber <= 0) {
                 return "Error: slideNumber is required (positive integer).";
             }
-            if (scriptJson == null || scriptJson.isBlank()) {
-                return "Error: script is required (JSON array of CommandSpec objects).";
+            boolean hasScript = scriptJson != null && !scriptJson.isBlank();
+            boolean hasName = name != null && !name.isBlank();
+            if (hasScript == hasName) {
+                return "Error: pass either script (a JSON array of CommandSpec objects) or name (a slide script "
+                    + "stored with save-slide-script), not " + (hasScript ? "both." : "neither.");
+            }
+            if (hasName) {
+                // A stored script, with values written in
+                var doc = orchestrator.getContext().orElseThrow(() -> new IllegalStateException("No presentation open"))
+                    .getDocument();
+                java.util.Map<String, String> values = new java.util.LinkedHashMap<>();
+                if (input.has("values")) {
+                    com.google.gson.JsonElement v = input.get("values");
+                    if (v.isJsonPrimitive()) v = com.google.gson.JsonParser.parseString(v.getAsString());
+                    if (!v.isJsonObject()) return "Error: values must be a JSON object of parameter to value.";
+                    v.getAsJsonObject().entrySet().forEach(e -> values.put(e.getKey(), e.getValue().getAsString()));
+                }
+                scriptJson = com.excudo.core.components.Components.fill(
+                    com.excudo.core.components.LibraryStore.script(doc, name), values);
             }
             com.excudo.core.commands.mutating.slide.RunSlideScriptCommand cmd =
                 new com.excudo.core.commands.mutating.slide.RunSlideScriptCommand(

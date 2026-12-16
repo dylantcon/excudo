@@ -5,8 +5,8 @@ import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
 import com.excudo.core.commands.CommandExecutionException;
 import com.excudo.core.commands.ReportsNotes;
-import com.excudo.core.components.ComponentDefinition;
-import com.excudo.core.components.ComponentStore;
+import com.excudo.core.components.LibraryEntry;
+import com.excudo.core.components.LibraryStore;
 import com.excudo.core.orchestration.PPTXOrchestrator;
 import com.excudo.core.parsing.CommandParameters;
 import com.excudo.core.parsing.CommandSchema;
@@ -23,34 +23,37 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Write the deck's components to a library file: the same XML the deck keeps
- * them in, on its own, for import-components to bring into another deck.
+ * Write the deck's library (components and slide scripts) to a library file:
+ * the same XML the deck keeps them in, on its own, for import-library to
+ * bring into another deck. What's exported brings the components it uses.
  */
-public class ExportComponentsCommand implements Command, ReportsNotes {
+public class ExportLibraryCommand implements Command, ReportsNotes {
 
     static final Parameter<String> FILENAME = Parameter.ofString("filename")
         .description("Library file to write (.xml); replaced if it exists").required().build();
     static final Parameter<String> NAMES = Parameter.ofString("names")
-        .description("Components to export, comma-separated; all of them if left out").required(false).build();
+        .description("Components and slide scripts to export, comma-separated; all of them if left out")
+        .required(false).build();
     static final Parameter<Boolean> OVERWRITE = Parameter.ofBool("overwrite")
         .description("Write even though the file changed on disk since this session read or wrote it, "
             + "replacing those changes").required(false).build();
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
-        .description("Export the deck's components to a library file")
+        .description("Export the deck's components and slide scripts to a library file")
         .llmEnabled(true)
-        .llmDescription("Write components (define-component) to an .xml library, so other decks can use them: "
-            + "import-components reads it, or reads another deck directly. Replaces the file, but refuses one "
+        .llmDescription("Write components (define-component) and slide scripts (save-slide-script) to an .xml "
+            + "library, so other decks can use them: import-library reads it, or reads another deck directly. "
+            + "Whatever is exported brings the components it uses. Replaces the file, but refuses one "
             + "someone else changed since this session read or wrote it, unless overwrite is true.")
         .parameter(FILENAME).parameter(NAMES).parameter(OVERWRITE)
-        .example("export-components tiles.xml")
-        .example("export-components tiles.xml --names project-tile,badge")
+        .example("export-library abar.xml")
+        .example("export-library abar.xml --names layer-map,project-tile")
         .build();
 
-    public static final String NAME = CommandClassRegistry.nameOf(ExportComponentsCommand.class);
+    public static final String NAME = CommandClassRegistry.nameOf(ExportLibraryCommand.class);
 
     public static Command fromParameters(CommandParameters p, CommandContext ctx) {
-        return new ExportComponentsCommand(p.get(FILENAME), names(p.opt(NAMES).orElse(null)), ctx.orchestrator())
+        return new ExportLibraryCommand(p.get(FILENAME), names(p.opt(NAMES).orElse(null)), ctx.orchestrator())
             .withOverwrite(p.opt(OVERWRITE).orElse(false));
     }
 
@@ -68,13 +71,13 @@ public class ExportComponentsCommand implements Command, ReportsNotes {
     }
 
     /** The named ones from {@code all}, in the order named; all of them if none are named. */
-    public static List<ComponentDefinition> pick(Map<String, ComponentDefinition> all, List<String> names, String where) {
+    public static List<LibraryEntry> pick(Map<String, LibraryEntry> all, List<String> names, String where) {
         if (names.isEmpty()) return new ArrayList<>(all.values());
-        Map<String, ComponentDefinition> out = new LinkedHashMap<>();
+        Map<String, LibraryEntry> out = new LinkedHashMap<>();
         for (String n : names) {
-            ComponentDefinition d = all.get(ComponentDefinition.normalizeName(n));
+            LibraryEntry d = all.get(LibraryEntry.normalizeName(n));
             if (d == null) {
-                throw new IllegalArgumentException(where + " has no component named '" + n + "'"
+                throw new IllegalArgumentException(where + " has no component or slide script named '" + n + "'"
                     + (all.isEmpty() ? "" : "; it has " + String.join(", ", all.keySet())));
             }
             out.put(d.name(), d);
@@ -89,12 +92,12 @@ public class ExportComponentsCommand implements Command, ReportsNotes {
     private boolean executed;
     private boolean overwrite;
 
-    public ExportComponentsCommand withOverwrite(boolean overwrite) {
+    public ExportLibraryCommand withOverwrite(boolean overwrite) {
         this.overwrite = overwrite;
         return this;
     }
 
-    public ExportComponentsCommand(String filename, List<String> names, PPTXOrchestrator orchestrator) {
+    public ExportLibraryCommand(String filename, List<String> names, PPTXOrchestrator orchestrator) {
         this.filename = filename;
         this.names = names == null ? List.of() : List.copyOf(names);
         this.orchestrator = orchestrator;
@@ -108,9 +111,13 @@ public class ExportComponentsCommand implements Command, ReportsNotes {
                 throw new IllegalArgumentException("A component library is an .xml file, not " + filename);
             }
             var ctx = orchestrator.getContext().orElseThrow(() -> new IllegalStateException("No presentation open"));
-            Map<String, ComponentDefinition> all = ComponentStore.list(ctx.getDocument());
-            if (all.isEmpty()) throw new IllegalArgumentException("The deck has no components; define one with define-component");
-            List<ComponentDefinition> chosen = pick(all, names, "The deck");
+            LibraryStore.Library library = LibraryStore.read(ctx.getDocument());
+            if (library.isEmpty()) {
+                throw new IllegalArgumentException("The deck's library is empty; add to it with define-component or "
+                    + "save-slide-script");
+            }
+            List<LibraryEntry> chosen = library.withWhatTheyUse(pick(library.all(), names, "The deck"),
+                new java.util.TreeSet<>());
             File file = new File(filename);
             if (!overwrite && com.excudo.core.utils.FileStamps.changedSince(file)) {
                 throw new IllegalArgumentException(file.getAbsolutePath() + " changed on disk since this session read "
@@ -121,11 +128,10 @@ public class ExportComponentsCommand implements Command, ReportsNotes {
             var t = TransformerFactory.newInstance().newTransformer();
             t.setOutputProperty(OutputKeys.INDENT, "yes");
             t.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
-            t.transform(new DOMSource(ComponentStore.library(chosen)), new StreamResult(file));
+            t.transform(new DOMSource(LibraryStore.library(chosen)), new StreamResult(file));
             com.excudo.core.utils.FileStamps.remember(file);
-            notes.add("NOTE: export-components: wrote " + chosen.stream().map(ComponentDefinition::name).toList()
-                .toString().replaceAll("[\\[\\]]", "") + " to " + file.getAbsolutePath()
-                + "; import-components brings them into another deck.");
+            notes.add("NOTE: export-library: wrote " + String.join(", ", chosen.stream().map(LibraryEntry::name).toList())
+                + " to " + file.getAbsolutePath() + "; import-library brings them into another deck.");
             executed = true;
         } catch (RuntimeException e) {
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
@@ -138,6 +144,6 @@ public class ExportComponentsCommand implements Command, ReportsNotes {
     @Override public void undo() { throw new CommandExecutionException(getDescription(), "undo", "Exporting can't be undone"); }
     @Override public boolean canUndo() { return false; }
     @Override public boolean isExecuted() { return executed; }
-    @Override public String getDescription() { return "Export components to " + filename; }
+    @Override public String getDescription() { return "Export library to " + filename; }
     @Override public List<String> getNotes() { return List.copyOf(notes); }
 }

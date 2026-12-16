@@ -8,6 +8,7 @@ import com.excudo.core.orchestration.PresentationScaffolder;
 import com.excudo.test.utils.CheckingInvoker;
 import org.junit.Before;
 import org.junit.Test;
+import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
@@ -88,7 +89,7 @@ public class ComponentsTest {
         File out = Files.createTempDirectory("components").resolve("deck.pptx").toFile();
         assertTrue(orchestrator.savePresentation(out).isSuccess());
         PPTXDocument reopened = PPTXDocument.loadFromZip(out);
-        ComponentDefinition d = ComponentStore.list(reopened).get("project-tile");
+        ComponentDefinition d = LibraryStore.components(reopened).get("project-tile");
         assertNotNull("kept in the deck", d);
         assertEquals(java.util.List.of("title"), java.util.List.copyOf(d.params().keySet()));
         assertTrue("as a custom XML part", reopened.hasPart("customXml/item1.xml"));
@@ -100,41 +101,117 @@ public class ComponentsTest {
         run(define("{\\\"title\\\":\\\"" + body + ".text\\\"}"));
         java.nio.file.Path dir = Files.createTempDirectory("components");
         String library = dir.resolve("tiles.xml").toString().replace('\\', '/');
-        String exported = run("{\"type\":\"export-components\",\"filename\":\"" + library + "\"}");
+        String exported = run("{\"type\":\"export-library\",\"filename\":\"" + library + "\"}");
         assertTrue(exported, exported.contains("wrote project-tile"));
         File deck = dir.resolve("source.pptx").toFile();
         assertTrue(orchestrator.savePresentation(deck).isSuccess());
 
-        // A second deck: nothing in it yet
+        newDeck();
+        assertTrue(run(place(1, "1in", "1in", "{}")).contains("No component named 'project-tile'"));
+        String imported = run("{\"type\":\"import-library\",\"filename\":\"" + library + "\"}");
+        assertTrue(imported, imported.contains("import-library: component project-tile (title)"));
+        String placed = run(place(1, "1in", "1in", "{\\\"title\\\":\\\"Api\\\"}"));
+        assertTrue(placed, placed.contains("project-tile is group SPID"));
+
+        String deckPath = deck.toString().replace('\\', '/');
+        String again = run("{\"type\":\"import-library\",\"filename\":\"" + deckPath + "\"}");
+        assertTrue("the same definition is left alone: " + again, again.contains("the deck already had project-tile"));
+
+        // Someone else edits the library, renaming the parameter
+        java.nio.file.Path lib = java.nio.file.Path.of(library);
+        Files.writeString(lib, Files.readString(lib).replace("name=\"title\"", "name=\"heading\""));
+        String refused = run("{\"type\":\"export-library\",\"filename\":\"" + library + "\"}");
+        assertTrue("exporting over it is refused: " + refused, refused.contains("changed on disk since this session read or wrote it"));
+        String clash = run("{\"type\":\"import-library\",\"filename\":\"" + library + "\"}");
+        assertTrue("a different definition is refused: " + clash,
+            clash.contains("already has a different project-tile; pass replace true"));
+        String replaced = run("{\"type\":\"import-library\",\"filename\":\"" + library + "\",\"replace\":true}");
+        assertTrue(replaced, replaced.contains("replaced project-tile"));
+        var components = LibraryStore.components(orchestrator.getContext().get().getDocument());
+        assertEquals(1, components.size());
+        assertEquals(java.util.Set.of("heading"), components.get("project-tile").params().keySet());
+        String forced = run("{\"type\":\"export-library\",\"filename\":\"" + library + "\",\"overwrite\":true}");
+        assertTrue(forced, forced.contains("wrote project-tile"));
+
+        String missing = run("{\"type\":\"import-library\",\"filename\":\"" + library + "\",\"names\":\"badge\"}");
+        assertTrue(missing, missing.contains("tiles.xml has no component or slide script named 'badge'; it has project-tile"));
+    }
+
+    @Test
+    public void aStoredSlideScriptBuildsMoreSlidesLikeIt() throws Exception {
+        run(define("{\\\"title\\\":\\\"" + body + ".text\\\",\\\"hue\\\":\\\"" + bar + ".fill\\\"}"));
+        orchestrator.createSlide(3, "Layers", "slideLayout6");
+        int title = Integer.parseInt(((Element) orchestrator.getContext().get().getDocument().getSlideDocument(3)
+            .getElementsByTagNameNS("*", "cNvPr").item(1)).getAttribute("id"));
+        int api = spid(run(place(3, "1in", "3in", "{\\\"title\\\":\\\"Api\\\",\\\"hue\\\":\\\"3FB950\\\"}")));
+        spid(run(place(3, "4in", "3in", "{\\\"title\\\":\\\"Web\\\"}")));
+        int box = spid(run("{\"type\":\"add-shape\",\"slideNumber\":3,\"shapeType\":\"rect\",\"x\":\"1in\",\"y\":\"5in\","
+            + "\"width\":\"6in\",\"height\":\"0.2in\",\"fillColor\":\"30363D\",\"lineColor\":\"none\"}"));
+
+        String bad = run(save(3, "bad", "{\\\"x\\\":\\\"" + api + ".nope\\\"}"));
+        assertTrue(bad, bad.contains("is component project-tile, which has no parameter 'nope'; it has title, hue"));
+        String taken = run(save(3, "project-tile", "{}"));
+        assertTrue(taken, taken.contains("project-tile is already a component in this deck"));
+
+        String saved = run(save(3, "Layer Map", "{\\\"heading\\\":\\\"" + title + ".text\\\",\\\"first\\\":\\\""
+            + api + ".title\\\",\\\"accent\\\":\\\"" + box + ".fill\\\"}"));
+        assertTrue(saved, saved.contains("save-slide-script: layer-map stored")
+            && saved.contains("parameters heading, first, accent, uses project-tile"));
+        String overview = dispatcher.dispatch("get_presentation_overview", "{}");
+        assertTrue(overview, overview.contains("layer-map - ") && overview.contains("uses project-tile"));
+
+        // Another slide like it, by name, with new values
+        orchestrator.createSlide(4, "", "slideLayout6");
+        String ran = runScript(4, "layer-map", "{\"heading\":\"Contracts\",\"first\":\"Domain\",\"accent\":\"FF0000\"}");
+        assertTrue(ran, ran.startsWith("Ran"));
+        assertLikeLayerMap(4, "Contracts", "Domain");
+
+        // Exporting the script brings the component it uses
+        java.nio.file.Path dir = Files.createTempDirectory("scripts");
+        String library = dir.resolve("abar.xml").toString().replace('\\', '/');
+        String exported = run("{\"type\":\"export-library\",\"filename\":\"" + library + "\",\"names\":\"layer-map\"}");
+        assertTrue(exported, exported.contains("wrote layer-map, project-tile"));
+        assertTrue(Files.readString(java.nio.file.Path.of(library)).contains("<uses component=\"project-tile\"/>"));
+
+        newDeck();
+        orchestrator.createSlide(2, "", "slideLayout6");
+        String imported = run("{\"type\":\"import-library\",\"filename\":\"" + library + "\",\"names\":\"layer-map\"}");
+        assertTrue(imported, imported.contains("slide script layer-map (heading, first, accent)")
+            && imported.contains("component project-tile (title, hue)"));
+        String ranThere = runScript(2, "layer-map", "{\"heading\":\"Elsewhere\",\"first\":\"Core\"}");
+        assertTrue(ranThere, ranThere.startsWith("Ran"));
+        assertLikeLayerMap(2, "Elsewhere", "Core");
+    }
+
+    private void assertLikeLayerMap(int slide, String heading, String first) {
+        Document xml = orchestrator.getContext().get().getDocument().getSlideDocument(slide);
+        assertTrue("the heading: " + heading, xml.getDocumentElement().getTextContent().contains(heading));
+        java.util.List<Element> tiles = instances(slide);
+        assertEquals(2, tiles.size());
+        assertTrue("the component's parameter: " + first,
+            tiles.stream().anyMatch(t -> t.getTextContent().contains(first)
+                && tags(slide, t).get("EXCUDO.VALUES").contains("\"title\":\"" + first + "\"")));
+        assertTrue("the other tile as it was", tiles.stream().anyMatch(t -> t.getTextContent().contains("Web")));
+    }
+
+    private void newDeck() throws Exception {
         orchestrator = new PPTXOrchestratorImpl();
         orchestrator.initialize(PresentationScaffolder.scaffoldDocument("excudo"));
         orchestrator.createSlide(1, "Elsewhere", "slideLayout7");
         dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new CheckingInvoker(orchestrator));
-        assertTrue(run(place(1, "1in", "1in", "{}")).contains("No component named 'project-tile'"));
+    }
 
-        String imported = run("{\"type\":\"import-components\",\"filename\":\"" + library + "\"}");
-        assertTrue(imported, imported.contains("import-components: project-tile (title)"));
-        String placed = run(place(1, "1in", "1in", "{\\\"title\\\":\\\"Api\\\"}"));
-        assertTrue(placed, placed.contains("project-tile is group SPID"));
+    private static String save(int slide, String name, String paramsEscaped) {
+        return "{\"type\":\"save-slide-script\",\"slideNumber\":" + slide + ",\"name\":\"" + name
+            + "\",\"params\":\"" + paramsEscaped + "\"}";
+    }
 
-        String again = run("{\"type\":\"import-components\",\"filename\":\"" + deck.toString().replace('\\', '/') + "\"}");
-        assertTrue("a name it has already is refused: " + again, again.contains("already has project-tile; pass replace true"));
-        String replaced = run("{\"type\":\"import-components\",\"filename\":\""
-            + deck.toString().replace('\\', '/') + "\",\"replace\":true}");
-        assertTrue("straight from another deck: " + replaced, replaced.contains("replaced project-tile"));
-        assertEquals(1, ComponentStore.list(orchestrator.getContext().get().getDocument()).size());
-
-        // Someone else edits the library: exporting over it is refused, unless overwrite
-        java.nio.file.Files.writeString(java.nio.file.Path.of(library),
-            java.nio.file.Files.readString(java.nio.file.Path.of(library)) + "\n<!-- edited by hand -->\n");
-        String refused = run("{\"type\":\"export-components\",\"filename\":\"" + library + "\"}");
-        assertTrue(refused, refused.contains("changed on disk since this session read or wrote it"));
-        String forced = run("{\"type\":\"export-components\",\"filename\":\"" + library + "\",\"overwrite\":true}");
-        assertTrue(forced, forced.contains("wrote project-tile"));
-        assertFalse(java.nio.file.Files.readString(java.nio.file.Path.of(library)).contains("edited by hand"));
-
-        String missing = run("{\"type\":\"import-components\",\"filename\":\"" + library + "\",\"names\":\"badge\"}");
-        assertTrue(missing, missing.contains("tiles.xml has no component named 'badge'; it has project-tile"));
+    private String runScript(int slide, String name, String values) {
+        com.google.gson.JsonObject in = new com.google.gson.JsonObject();
+        in.addProperty("slideNumber", slide);
+        in.addProperty("name", name);
+        in.add("values", com.google.gson.JsonParser.parseString(values));
+        return dispatcher.dispatch("run_slide_script", in.toString());
     }
 
     @Test

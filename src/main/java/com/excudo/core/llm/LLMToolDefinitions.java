@@ -106,11 +106,15 @@ public class LLMToolDefinitions {
             + "changed the entries that should differ. Target a new slide with the same layout "
             + "as the original. Shape ids are reassigned on the new slide, and animations, "
             + "groups and stacking follow them, so leave the ids in the array as they are. If "
-            + "any entry fails, the whole run is undone.",
+            + "any entry fails, the whole run is undone. Or run a slide script stored in the deck "
+            + "(save-slide-script) by name, with values for its parameters.",
             "{\"type\":\"object\",\"properties\":{"
             + "\"slideNumber\":{\"type\":\"integer\",\"description\":\"Target slide to apply the script to.\"},"
-            + "\"script\":{\"type\":\"string\",\"description\":\"JSON array of CommandSpec objects.\"}"
-            + "},\"required\":[\"slideNumber\",\"script\"]}"
+            + "\"script\":{\"type\":\"string\",\"description\":\"JSON array of CommandSpec objects.\"},"
+            + "\"name\":{\"type\":\"string\",\"description\":\"Instead of script: a stored slide script's name.\"},"
+            + "\"values\":{\"type\":\"object\",\"description\":\"With name: parameter to value; parameters left "
+            + "out keep the values the slide had when it was stored.\"}"
+            + "},\"required\":[\"slideNumber\"]}"
         ));
 
         tools.add(new ToolDefinition(

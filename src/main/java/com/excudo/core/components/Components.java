@@ -52,7 +52,10 @@ public final class Components {
 
         // The group and everything inside it, at any depth
         Map<Integer, ShapeSnapshot> mine = new HashMap<>();
-        mine.put(groupSpid, group);
+        // Without its own tags: defined from an instance, it's a new design, not a placement of the old one
+        mine.put(groupSpid, new ShapeSnapshot(group.spid(), group.name(), group.type(), group.geometry(), group.style(),
+            group.textBody(), group.isTextBox(), group.parentGroupSpid(), group.connectorAttachment(), group.blipRef(),
+            Map.of()));
         boolean grew = true;
         while (grew) {
             grew = false;
@@ -68,24 +71,9 @@ public final class Components {
         String script = CommandSpecJson.toJsonArray(
             ScriptSynthesizer.synthesize(SlideStateDiffer.diff(empty, only), slide).script().topologicalOrder());
 
-        Map<String, List<ComponentDefinition.Binding>> bindings = new LinkedHashMap<>();
-        JsonArray specs = JsonParser.parseString(script).getAsJsonArray();
-        for (Map.Entry<String, List<String>> e : params.entrySet()) {
-            List<ComponentDefinition.Binding> bs = new ArrayList<>();
-            for (String b : e.getValue()) {
-                ComponentDefinition.Binding binding = ComponentDefinition.Binding.parse(b);
-                if (!mine.containsKey(binding.spid()) || binding.spid() == groupSpid) {
-                    throw new IllegalArgumentException("Parameter " + e.getKey() + ": SPID " + binding.spid()
-                        + " isn't a shape in group " + groupSpid);
-                }
-                if (addShapeSpec(specs, binding.spid()) == null) {
-                    throw new IllegalArgumentException("Parameter " + e.getKey() + ": SPID " + binding.spid()
-                        + " isn't a shape a component can set " + binding.property() + " on");
-                }
-                bs.add(binding);
-            }
-            bindings.put(ComponentDefinition.normalizeName(e.getKey()), bs);
-        }
+        Map<String, List<LibraryEntry.Binding>> bindings = bindings(script, params,
+            spid -> mine.containsKey(spid) && spid != groupSpid, "group " + groupSpid,
+            LibraryStore.components(orchestrator.getContext().orElseThrow().getDocument()));
         ShapeGeometry g = group.geometry();
         return new ComponentDefinition(name, groupSpid, g.getX(), g.getY(), g.getWidth(), g.getHeight(), bindings, script);
     }
@@ -149,29 +137,102 @@ public final class Components {
     }
 
     /**
-     * The definition's script with {@code values} written in. A parameter
+     * A slide as a stored script: what synthesize_slide_script makes of it
+     * (its changes from its layout), with {@code params}, parameter name to
+     * bindings such as "12.text", or "7.title" for a parameter of the
+     * component instance 7. Synthesis warnings go in {@code warnings}.
+     */
+    public static StoredScript saveScript(PPTXOrchestrator orchestrator, int slide, String name,
+                                          Map<String, List<String>> params, List<String> warnings) {
+        SlideStateBuilder states = new SlideStateBuilder(orchestrator);
+        SlideState current = states.current(slide);
+        SlideState baseline = states.baseline(slide);
+        if (current == null || baseline == null) throw new IllegalArgumentException("No slide " + slide);
+        var result = ScriptSynthesizer.synthesize(SlideStateDiffer.diff(baseline, current), slide);
+        warnings.addAll(result.warnings());
+        String script = CommandSpecJson.toJsonArray(result.script().topologicalOrder());
+        if (JsonParser.parseString(script).getAsJsonArray().isEmpty()) {
+            throw new IllegalArgumentException("Slide " + slide + " has nothing on it beyond its layout to store");
+        }
+        return new StoredScript(name, bindings(script, params, current.shapes()::containsKey, "slide " + slide,
+            LibraryStore.components(orchestrator.getContext().orElseThrow().getDocument())), script);
+    }
+
+    /**
+     * Parse and check bindings against the script they point into: each names
+     * a shape {@code inScope} accepts and something the script lets a value
+     * set there: a property of a shape it makes or writes text into, or a
+     * parameter of a component it places.
+     */
+    private static Map<String, List<LibraryEntry.Binding>> bindings(String script, Map<String, List<String>> params,
+            java.util.function.IntPredicate inScope, String where, Map<String, ComponentDefinition> components) {
+        JsonArray specs = JsonParser.parseString(script).getAsJsonArray();
+        Map<String, List<LibraryEntry.Binding>> out = new LinkedHashMap<>();
+        for (Map.Entry<String, List<String>> e : params.entrySet()) {
+            List<LibraryEntry.Binding> bs = new ArrayList<>();
+            for (String raw : e.getValue()) {
+                LibraryEntry.Binding b = LibraryEntry.Binding.parse(raw);
+                String prefix = "Parameter " + e.getKey() + ": ";
+                if (!inScope.test(b.spid())) throw new IllegalArgumentException(prefix + "SPID " + b.spid() + " isn't a shape in " + where);
+                JsonObject placed = placeSpec(specs, b.spid());
+                if (placed != null) {
+                    String component = placed.get("componentName").getAsString();
+                    ComponentDefinition d = components.get(component);
+                    if (d == null || !d.params().containsKey(LibraryEntry.normalizeName(b.property()))) {
+                        throw new IllegalArgumentException(prefix + "SPID " + b.spid() + " is component " + component
+                            + ", which has no parameter '" + b.property() + "'"
+                            + (d == null || d.params().isEmpty() ? "" : "; it has " + String.join(", ", d.params().keySet())));
+                    }
+                    b = new LibraryEntry.Binding(b.spid(), LibraryEntry.normalizeName(b.property()));
+                } else if (!LibraryEntry.Binding.SHAPE_PROPERTIES.contains(b.property())) {
+                    throw new IllegalArgumentException(prefix + "'" + b.property() + "' isn't a property a parameter can set; "
+                        + "use one of " + String.join(", ", LibraryEntry.Binding.SHAPE_PROPERTIES)
+                        + ", or bind to a placed component's parameter");
+                } else if (addShapeSpec(specs, b.spid()) == null
+                        && !(List.of("text", "fontColor").contains(b.property()) && setTextSpec(specs, b.spid()) != null)) {
+                    throw new IllegalArgumentException(prefix + "the script doesn't make SPID " + b.spid()
+                        + " or write its text, so there's no " + b.property() + " to set");
+                }
+                bs.add(b);
+            }
+            out.put(LibraryEntry.normalizeName(e.getKey()), bs);
+        }
+        return out;
+    }
+
+    /**
+     * The entry's script with {@code values} written in. A parameter
      * left out keeps the example's value; one the definition doesn't have
      * is refused.
      */
-    public static String fill(ComponentDefinition def, Map<String, String> values) {
+    public static String fill(LibraryEntry def, Map<String, String> values) {
         JsonArray specs = def.specs();
         for (Map.Entry<String, String> v : values.entrySet()) {
-            String param = ComponentDefinition.normalizeName(v.getKey());
-            List<ComponentDefinition.Binding> bs = def.params().get(param);
+            String param = LibraryEntry.normalizeName(v.getKey());
+            List<LibraryEntry.Binding> bs = def.params().get(param);
             if (bs == null) {
-                throw new IllegalArgumentException("Component " + def.name() + " has no parameter '" + v.getKey() + "'"
+                throw new IllegalArgumentException(def.kind() + " " + def.name() + " has no parameter '" + v.getKey() + "'"
                     + (def.params().isEmpty() ? "" : "; it has " + String.join(", ", def.params().keySet())));
             }
-            for (ComponentDefinition.Binding b : bs) set(specs, b, v.getValue());
+            for (LibraryEntry.Binding b : bs) set(specs, b, v.getValue());
         }
         return specs.toString();
     }
 
-    private static void set(JsonArray specs, ComponentDefinition.Binding b, String value) {
+    private static void set(JsonArray specs, LibraryEntry.Binding b, String value) {
+        JsonObject placed = placeSpec(specs, b.spid());
+        if (placed != null) {
+            // A component placed in the script: the value is one of its own
+            child(placed, "values").addProperty(b.property(), value);
+            return;
+        }
         JsonObject add = addShapeSpec(specs, b.spid());
+        if (add == null && !b.property().equals("text") && !b.property().equals("fontColor")) {
+            throw new IllegalArgumentException("The script doesn't make SPID " + b.spid());
+        }
         switch (b.property()) {
             case "text" -> {
-                add.addProperty("text", value);
+                if (add != null) add.addProperty("text", value);
                 JsonObject text = setTextSpec(specs, b.spid());
                 if (text != null) replaceText(text.getAsJsonObject("textBody"), value);
             }
@@ -237,6 +298,17 @@ public final class Components {
         for (JsonElement e : specs) {
             JsonObject o = e.getAsJsonObject();
             if (ADD_SPECS.contains(o.get("_type").getAsString()) && o.has("sourceSpidHint")
+                    && o.get("sourceSpidHint").getAsInt() == spid) {
+                return o;
+            }
+        }
+        return null;
+    }
+
+    private static JsonObject placeSpec(JsonArray specs, int spid) {
+        for (JsonElement e : specs) {
+            JsonObject o = e.getAsJsonObject();
+            if ("PlaceComponentSpec".equals(o.get("_type").getAsString()) && o.has("sourceSpidHint")
                     && o.get("sourceSpidHint").getAsInt() == spid) {
                 return o;
             }
