@@ -1226,6 +1226,10 @@ public class ToolDispatcher {
                                 sb.append(" | transparency ").append(param.getValue()).append("%");
                             } else if (AnimationBinding.PARAM_TEXT_BY.equals(key)) {
                                 sb.append(" | textBy ").append("lt".equals(param.getValue()) ? "letter" : "word");
+                            } else if (AnimationBinding.PARAM_LINEAR.equals(key)) {
+                                sb.append(" | easing linear");
+                            } else if (AnimationBinding.PARAM_BOUNCE.equals(key)) {
+                                sb.append(" | bounce");
                             } else if (AnimationBinding.PARAM_ROTATION_DEGREES.equals(key)) {
                                 sb.append(" | degrees ").append(param.getValue());
                             } else {

@@ -55,6 +55,10 @@ public class MotionPathAnimationFactory extends AbstractAnimationFactory {
         int accel = binding.getAcceleration();
         int decel = binding.getDeceleration();
 
+        if (accel == 0 && decel == 0
+                && "true".equals(binding.getEffectParam(AnimationBinding.PARAM_LINEAR))) {
+            return; // an even speed: no accel/decel at all
+        }
         if (accel == 0 && decel == 0) {
             // Default to oracle pattern: 50000/50000 (50%/50%)
             accel = 50;

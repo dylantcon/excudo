@@ -124,12 +124,40 @@ public abstract class AbstractCoordinateEffectFactory extends AbstractAnimationF
         // Add timing/value list
         Element tavLst = document.createElementNS(PRESENTATION_NS, "p:tavLst");
         tavLst.appendChild(createAnimTimingValue(document, "0", startValue));
+        for (String[] key : bounceKeyframes(binding, attributeName, startValue, endValue)) {
+            tavLst.appendChild(createAnimTimingValue(document, key[0], key[1]));
+        }
         tavLst.appendChild(createAnimTimingValue(document, "100000", endValue));
         anim.appendChild(tavLst);
         
         return anim;
     }
     
+    /**
+     * Keyframes between the start and the end for a bounce: past the end,
+     * back short of it, then the end. Position overshoots away from the side
+     * the shape came from, by a fortieth of the slide; size overshoots to
+     * 130% (a stamp). None for an exit, an axis that doesn't move, or no bounce.
+     */
+    private static java.util.List<String[]> bounceKeyframes(AnimationBinding binding, String attribute,
+                                                             String start, String end) {
+        boolean bounce = "true".equals(binding.getEffectParam(AnimationBinding.PARAM_BOUNCE));
+        if (!bounce || !binding.isEntranceAnimation() || start.equals(end) || !end.startsWith("#ppt_")) {
+            return java.util.List.of();
+        }
+        if (attribute.equals("ppt_x") || attribute.equals("ppt_y")) {
+            String over = start.startsWith("1+") ? "-" : "+";
+            String back = over.equals("+") ? "-" : "+";
+            return java.util.List.of(new String[] {"60000", end + over + "0.025"},
+                new String[] {"80000", end + back + "0.008"});
+        }
+        if (attribute.equals("ppt_w") || attribute.equals("ppt_h")) {
+            return java.util.List.of(new String[] {"55000", end + "*1.3"},
+                new String[] {"78000", end + "*0.95"});
+        }
+        return java.util.List.of();
+    }
+
     /**
      * Create timing/value element for p:anim tavLst.
      * PowerPoint uses specific format: p:tav with tm attribute and p:val child.

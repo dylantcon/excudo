@@ -780,6 +780,11 @@ public class SlideXMLParser {
       }
       default -> { }
     }
+    // A bounce is keyframes between the start and the end of a move or zoom
+    if (animType.getUserFriendlyName().startsWith("fly-in") || animType == AnimationType.ZOOM) {
+      Double bouncing = (Double) xpath.evaluate("count(.//p:anim[count(p:tavLst/p:tav) > 2])", parElement, XPathConstants.NUMBER);
+      if (bouncing != null && bouncing > 0) builder.effectParam(AnimationBinding.PARAM_BOUNCE, "true");
+    }
     readTiming(parElement, builder);
   }
 
@@ -802,6 +807,9 @@ public class SlideXMLParser {
     }
     if ("1".equals(cTn.getAttribute("autoRev")) || "true".equals(cTn.getAttribute("autoRev"))) {
       builder.autoReverse(true);
+    }
+    if (cTn.getAttribute("presetClass").equals("path") && !cTn.hasAttribute("accel") && !cTn.hasAttribute("decel")) {
+      builder.effectParam(AnimationBinding.PARAM_LINEAR, "true");
     }
     int accel = thousandthsToPercent(cTn.getAttribute("accel"));
     int decel = thousandthsToPercent(cTn.getAttribute("decel"));

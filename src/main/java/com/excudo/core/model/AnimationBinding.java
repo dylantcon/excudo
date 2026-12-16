@@ -40,6 +40,12 @@ public class AnimationBinding {
   /** Play the effect over a text shape one unit at a time ({@code p:iterate}):
    *  "lt" by letter, "wd" by word. */
   public static final String PARAM_TEXT_BY = "textBy";
+  /** "true": an entrance that moves or grows overshoots and settles (keyframes,
+   *  so it plays in any PowerPoint, unlike its p14 Bounce end). */
+  public static final String PARAM_BOUNCE = "bounce";
+  /** "true": an even speed throughout. Motion paths otherwise default to
+   *  PowerPoint's ease in and out, which can't be told from no easing. */
+  public static final String PARAM_LINEAR = "linear";
   /** Gap between text units in ms ({@code p:tmAbs}); absent, PowerPoint's
    *  default of 10% of the effect's duration ({@code p:tmPct 10000}). */
   public static final String PARAM_TEXT_DELAY_MS = "textDelayMs";

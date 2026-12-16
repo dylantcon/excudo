@@ -45,7 +45,8 @@ public class AddAnimationCommand implements Command {
         .llmName("targetSpid").required().build();
     static final Parameter<String> TYPE = Parameter.ofString("type")
         .description("Animation type (fade, fly, wipe, appear, split, zoom, motion-custom, etc.); "
-            + "'draw' reveals a line or arrow from its start to its end")
+            + "'draw' reveals a line or arrow from its start to its end; 'travel' moves a shape (toSpid, "
+            + "alongSpid); 'shake' shakes it (amplitude, cycles)")
         .type(Parameter.ParameterType.ANIMATION_TYPE)
         .llmName("animationType").required().build();
     static final Parameter<String> DIRECTION = Parameter.ofString("direction")
@@ -137,6 +138,22 @@ public class AddAnimationCommand implements Command {
             + "color-pulse: the color to change to, as hex (FF0000).")
         .llmName("color").required(false).build();
 
+    static final Parameter<Boolean> REVERSE = Parameter.ofBool("reverse")
+        .description("With alongSpid: travel the connector from its end to its start (an outline anticlockwise).")
+        .llmName("reverse").required(false).build();
+    static final Parameter<Long> AMPLITUDE = Parameter.ofUnit("amplitude")
+        .description("For shake: how far each way (default 6px).")
+        .llmName("amplitude").required(false).build();
+    static final Parameter<Integer> CYCLES = Parameter.ofInt("cycles")
+        .description("For shake: how many times side to side (default 3); durationMs is the whole shake.")
+        .llmName("cycles").required(false).build();
+    static final Parameter<Boolean> VERTICAL = Parameter.ofBool("vertical")
+        .description("For shake: up and down instead of side to side.")
+        .llmName("vertical").required(false).build();
+    static final Parameter<Boolean> BOUNCE = Parameter.ofBool("bounce")
+        .description("For fly-in and zoom entrances: overshoot and settle, as a drop that bounces or a "
+            + "stamp that lands (zoom goes to 130% and back).")
+        .llmName("bounce").required(false).build();
     static final Parameter<Integer> TO_SPID = Parameter.ofInt("toSpid")
         .description("For travel (or a motion type): move the shape in a straight line until its "
             + "centre is on this shape's centre.")
@@ -187,7 +204,8 @@ public class AddAnimationCommand implements Command {
         .parameter(EASING).parameter(REPEAT).parameter(AUTO_REVERSE)
         .parameter(TEXT_BY).parameter(TEXT_DELAY)
         .parameter(DEGREES).parameter(SCALE).parameter(COLOR)
-        .parameter(TO_SPID).parameter(ALONG_SPID)
+        .parameter(TO_SPID).parameter(ALONG_SPID).parameter(REVERSE).parameter(BOUNCE)
+        .parameter(AMPLITUDE).parameter(CYCLES).parameter(VERTICAL)
         .example("add-animation 1 2 fade in on-click")
         .example("add-animation 1 2 fly-in-left in with-previous 1000")
         .example("add-animation 1 2 transparency emphasis on-click --transparency 50")
@@ -241,8 +259,18 @@ public class AddAnimationCommand implements Command {
             if (p.opt(PATH).filter(v -> !v.isBlank()).isPresent()) {
                 throw new IllegalArgumentException("Give path, or toSpid / alongSpid, not both");
             }
-            effectParams.put(AnimationBinding.PARAM_MOTION_PATH,
-                travelPath(p.get(SLIDE), p.get(SPID), p.opt(TO_SPID).orElse(null), p.opt(ALONG_SPID).orElse(null), ctx));
+            effectParams.put(AnimationBinding.PARAM_MOTION_PATH, MotionPaths.travel(ctx.orchestrator(), p.get(SLIDE),
+                p.get(SPID), p.opt(TO_SPID).orElse(null), p.opt(ALONG_SPID).orElse(null), p.opt(REVERSE).orElse(false)));
+        } else if (p.opt(REVERSE).orElse(false)) {
+            throw new IllegalArgumentException("reverse goes with alongSpid");
+        }
+        if (p.get(TYPE).trim().equalsIgnoreCase("shake")) {
+            effectParams.putIfAbsent(AnimationBinding.PARAM_LINEAR, "true");
+            effectParams.put(AnimationBinding.PARAM_MOTION_PATH, MotionPaths.shake(ctx.orchestrator(),
+                p.opt(AMPLITUDE).orElse(6L * com.excudo.core.geometry.UnitParser.EMU_PER_PIXEL),
+                p.opt(CYCLES).orElse(3), p.opt(VERTICAL).orElse(false)));
+        } else if (p.opt(AMPLITUDE).isPresent() || p.opt(CYCLES).isPresent() || p.opt(VERTICAL).isPresent()) {
+            throw new IllegalArgumentException("amplitude, cycles and vertical are for shake");
         }
         putEffectOptions(p, AnimationType.parseType(typeName), effectParams);
 
@@ -262,7 +290,9 @@ public class AddAnimationCommand implements Command {
      */
     private static String resolveTypeName(String name, int slide, int spid, CommandContext ctx) {
         String trimmed = name == null ? "" : name.trim();
-        if (trimmed.equalsIgnoreCase("travel")) return AnimationType.MOTION_CUSTOM.getUserFriendlyName();
+        if (trimmed.equalsIgnoreCase("travel") || trimmed.equalsIgnoreCase("shake")) {
+            return AnimationType.MOTION_CUSTOM.getUserFriendlyName();
+        }
         if (trimmed.equalsIgnoreCase("draw")) {
             return drawWipe(slide, spid, ctx).getUserFriendlyName();
         }
@@ -271,71 +301,11 @@ public class AddAnimationCommand implements Command {
         for (AnimationType t : AnimationType.values()) names.add(t.getUserFriendlyName());
         names.add("draw");
         names.add("travel");
+        names.add("shake");
         List<String> close = FuzzyMatcher.findTopMatches(trimmed.toLowerCase(), names, 3, 4);
         throw new IllegalArgumentException("'" + name + "' isn't an animation type"
             + (close.isEmpty() ? "" : "; did you mean " + String.join(", ", close) + "?")
             + " list_animation_types has them all.");
-    }
-
-    /** The motion path that takes the shape to {@code toSpid}'s centre, or along / around {@code alongSpid}. */
-    private static String travelPath(int slide, int spid, Integer toSpid, Integer alongSpid, CommandContext ctx) {
-        com.excudo.core.model.ShapeRegistry registry = ctx.orchestrator().getShapeRegistry(slide).getData()
-            .orElseThrow(() -> new IllegalArgumentException("Slide " + slide + " not found"));
-        com.excudo.core.model.SlideShape mover = registry.getShape(spid);
-        int otherSpid = toSpid != null ? toSpid : alongSpid;
-        com.excudo.core.model.SlideShape other = registry.getShape(otherSpid);
-        if (mover == null || mover.getGeometry() == null) throw new IllegalArgumentException("No shape with SPID " + spid + " on slide " + slide);
-        if (other == null || other.getGeometry() == null) throw new IllegalArgumentException("No shape with SPID " + otherSpid + " on slide " + slide);
-        if (otherSpid == spid) throw new IllegalArgumentException("A shape can't travel to or along itself");
-        com.excudo.core.model.ShapeGeometry m = mover.getGeometry(), g = other.getGeometry();
-        double cx = m.getX() + m.getWidth() / 2.0, cy = m.getY() + m.getHeight() / 2.0;
-        long[] size = slideSize(ctx);
-
-        com.excudo.core.geometry.TravelPath.Route route;
-        if (toSpid != null) {
-            route = com.excudo.core.geometry.TravelPath.straight(cx, cy,
-                g.getX() + g.getWidth() / 2.0, g.getY() + g.getHeight() / 2.0);
-        } else {
-            org.w3c.dom.Element xml = other.getXmlElement();
-            org.w3c.dom.Element xfrm = firstElement(xml, "xfrm");
-            org.w3c.dom.Element geom = firstElement(xml, "prstGeom");
-            String prst = geom != null ? geom.getAttribute("prst") : "";
-            boolean line = (xml != null && "cxnSp".equals(xml.getLocalName())) || prst.equals("line")
-                || prst.startsWith("straightConnector") || prst.startsWith("bentConnector") || prst.startsWith("curvedConnector");
-            if (line) {
-                double adj = 0.5;
-                org.w3c.dom.Element gd = firstElement(geom, "gd");
-                if (gd != null && gd.getAttribute("fmla").startsWith("val ")) {
-                    com.excudo.core.model.units.Percent bend =
-                        com.excudo.core.model.units.Percent.ooxml(gd.getAttribute("fmla").substring(4));
-                    if (bend != null) adj = bend.fraction();
-                }
-                String rot = xfrm != null ? xfrm.getAttribute("rot") : "";
-                route = com.excudo.core.geometry.TravelPath.alongConnector(prst, g.getX(), g.getY(), g.getWidth(), g.getHeight(),
-                    xfrm != null && "1".equals(xfrm.getAttribute("flipH")), xfrm != null && "1".equals(xfrm.getAttribute("flipV")),
-                    rot.isEmpty() ? 0 : com.excudo.core.model.units.Angle.ooxml(rot).degrees(), adj);
-            } else if (prst.equals("ellipse") || prst.equals("donut") || prst.equals("pie") || prst.equals("arc")) {
-                route = com.excudo.core.geometry.TravelPath.aroundEllipse(g.getX(), g.getY(), g.getWidth(), g.getHeight(), cx, cy);
-            } else {
-                route = com.excudo.core.geometry.TravelPath.aroundBox(g.getX(), g.getY(), g.getWidth(), g.getHeight(), cx, cy);
-            }
-        }
-        return route.relativeTo(cx, cy, size[0], size[1]);
-    }
-
-    private static long[] slideSize(CommandContext ctx) {
-        org.w3c.dom.Document pres = ctx.orchestrator().getContext()
-            .map(c -> c.getDocument().getXmlPart("ppt/presentation.xml")).orElse(null);
-        org.w3c.dom.NodeList sz = pres == null ? null : pres.getElementsByTagNameNS("*", "sldSz");
-        if (sz == null || sz.getLength() == 0) return new long[] {12192000L, 6858000L};
-        org.w3c.dom.Element e = (org.w3c.dom.Element) sz.item(0);
-        return new long[] {Long.parseLong(e.getAttribute("cx")), Long.parseLong(e.getAttribute("cy"))};
-    }
-
-    private static org.w3c.dom.Element firstElement(org.w3c.dom.Element in, String local) {
-        if (in == null) return null;
-        org.w3c.dom.NodeList l = in.getElementsByTagNameNS("*", local);
-        return l.getLength() == 0 ? null : (org.w3c.dom.Element) l.item(0);
     }
 
     /**
@@ -380,6 +350,7 @@ public class AddAnimationCommand implements Command {
                                          Map<String, String> effectParams) {
         p.opt(EASING).ifPresent(name -> {
             Easing e = Easing.named(name);
+            if (e == Easing.LINEAR) effectParams.put(AnimationBinding.PARAM_LINEAR, "true");
             effectParams.put(PARAM_ACCEL, String.valueOf(e.accel));
             effectParams.put(PARAM_DECEL, String.valueOf(e.decel));
         });
@@ -400,6 +371,15 @@ public class AddAnimationCommand implements Command {
         });
         p.opt(AUTO_REVERSE).filter(Boolean::booleanValue)
             .ifPresent(v -> effectParams.put(PARAM_AUTO_REVERSE, "true"));
+        if (p.opt(BOUNCE).orElse(false)) {
+            boolean moves = type.getUserFriendlyName().startsWith("fly-in") || type == AnimationType.ZOOM;
+            String direction = p.get(DIRECTION);
+            if (!moves || "out".equals(direction) || "emphasis".equals(direction)) {
+                throw new IllegalArgumentException("bounce is for fly-in and zoom entrances, not "
+                    + type.getUserFriendlyName() + " " + direction);
+            }
+            effectParams.put(AnimationBinding.PARAM_BOUNCE, "true");
+        }
         p.opt(TEXT_BY).ifPresent(by ->
             effectParams.put(AnimationBinding.PARAM_TEXT_BY, by.equals("letter") ? "lt" : "wd"));
         p.opt(TEXT_DELAY).ifPresent(ms -> {

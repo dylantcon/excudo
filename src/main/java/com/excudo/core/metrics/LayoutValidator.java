@@ -156,11 +156,13 @@ public final class LayoutValidator {
      */
     public static final String CODE_HIGHLIGHT_TAG = "excudo:code_highlight";
     public static final String COUNT_UP_TAG = "excudo:count_up";
+    public static final String FLOW_TAG = "excudo:flow";
 
     private boolean isOverlay(int topSpid) {
         SlideShape top = registry.getShape(topSpid);
         return top != null && top.getName() != null
-            && (top.getName().startsWith(CODE_HIGHLIGHT_TAG) || top.getName().startsWith(COUNT_UP_TAG));
+            && (top.getName().startsWith(CODE_HIGHLIGHT_TAG) || top.getName().startsWith(COUNT_UP_TAG)
+                || top.getName().startsWith(FLOW_TAG));
     }
 
     /** Pairs that overlap by design. */

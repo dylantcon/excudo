@@ -46,6 +46,35 @@ public final class TravelPath {
             return this;
         }
 
+        /** The same route run backwards: from its end to its start. */
+        public Route reversed() {
+            Route back = new Route();
+            String o = ops.toString();
+            // Segment i (op i) ends at its last point; walking back, each segment
+            // starts where it ended, its cubic controls swapped
+            java.util.List<double[]> pts = points;
+            back.start(pts.get(pts.size() - 1)[0], pts.get(pts.size() - 1)[1]);
+            int p = pts.size() - 1;
+            for (int i = o.length() - 1; i >= 1; i--) {
+                char op = o.charAt(i);
+                if (op == 'C') {
+                    double[] c1 = pts.get(p - 2), c2 = pts.get(p - 1), prev = pts.get(p - 3);
+                    back.cubic(c2[0], c2[1], c1[0], c1[1], prev[0], prev[1]);
+                    p -= 3;
+                } else {
+                    double[] prev = pts.get(p - 1);
+                    back.line(prev[0], prev[1]);
+                    p -= 1;
+                }
+            }
+            return back;
+        }
+
+        /** The first point: where the route begins. */
+        public double[] start() {
+            return points.get(0);
+        }
+
         /** The last point: where the shape ends up. */
         public double[] end() {
             return points.get(points.size() - 1);
