@@ -98,7 +98,7 @@ public class ShapeGeometry {
 
   // PowerPoint conversion: 1 point = 12700 EMUs
   private static double emuToPoints(long emu) {
-    return emu / 12700.0;
+    return new com.excudo.core.model.units.Emu(emu).points();
   }
 
   @Override

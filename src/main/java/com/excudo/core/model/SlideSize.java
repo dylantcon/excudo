@@ -33,7 +33,7 @@ public record SlideSize(long width, long height) {
     }
 
     private static String inches(long emu) {
-        String s = String.format(Locale.US, "%.2f", emu / 914400.0);
+        String s = String.format(Locale.US, "%.2f", new com.excudo.core.model.units.Emu(emu).inches());
         return s.replaceAll("\\.?0+$", "");
     }
 }

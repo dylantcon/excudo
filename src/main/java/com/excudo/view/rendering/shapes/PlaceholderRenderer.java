@@ -129,6 +129,6 @@ public class PlaceholderRenderer implements ModelShapeRenderer {
     }
 
     private static long pixelsToEmu(double pixels) {
-        return (long) (pixels * 914400.0 / 96.0);
+        return com.excudo.core.model.units.Emu.pixels(pixels).value();
     }
 }

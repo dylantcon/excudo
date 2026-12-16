@@ -11,7 +11,7 @@ import javafx.geometry.Rectangle2D;
 public class CoordinateMapper {
     
     // PowerPoint coordinate constants
-    public static final double EMUS_PER_INCH = 914400.0;
+    public static final double EMUS_PER_INCH = com.excudo.core.model.units.Emu.PER_INCH;
     public static final double PIXELS_PER_INCH = 96.0;
     public static final double EMUS_PER_PIXEL = EMUS_PER_INCH / PIXELS_PER_INCH; // 9525.0
     public static final double POINTS_PER_INCH = 72.0;

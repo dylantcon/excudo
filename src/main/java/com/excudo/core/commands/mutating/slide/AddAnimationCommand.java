@@ -267,7 +267,7 @@ public class AddAnimationCommand implements Command {
         if (p.get(TYPE).trim().equalsIgnoreCase("shake")) {
             effectParams.putIfAbsent(AnimationBinding.PARAM_LINEAR, "true");
             effectParams.put(AnimationBinding.PARAM_MOTION_PATH, MotionPaths.shake(ctx.orchestrator(),
-                p.opt(AMPLITUDE).orElse(6L * com.excudo.core.geometry.UnitParser.EMU_PER_PIXEL),
+                p.opt(AMPLITUDE).orElse(com.excudo.core.model.units.Emu.pixels(6).value()),
                 p.opt(CYCLES).orElse(3), p.opt(VERTICAL).orElse(false)));
         } else if (p.opt(AMPLITUDE).isPresent() || p.opt(CYCLES).isPresent() || p.opt(VERTICAL).isPresent()) {
             throw new IllegalArgumentException("amplitude, cycles and vertical are for shake");

@@ -524,7 +524,7 @@ public final class TextMeasurer {
             // Shift is a percentage of the (autofit-scaled) run size;
             // positive raises the run, so the screen-space shift is
             // negative. Glyphs render at the reduced super/subscript size.
-            long sizeEmu = Math.round(size / 100.0 * 12700.0);
+            long sizeEmu = com.excudo.core.model.units.Emu.points(size / 100.0).value();
             baselineShiftEmu = -Math.round(new com.excudo.core.model.units.Percent(baselineAttr).fraction() * sizeEmu);
             size = (int) Math.round(size * SUPERSUB_FONT_SCALE);
         }
@@ -584,7 +584,7 @@ public final class TextMeasurer {
         }
         // Fallback: approximate at 0.5 * fontSize per character
         double ptPerChar = (style.sizeCentiPt() / 100.0) * 0.5;
-        return Math.round(ptPerChar * text.length() * 12700.0);
+        return com.excudo.core.model.units.Emu.points(ptPerChar * text.length()).value();
     }
 
     private static long charAdvanceEmu(char ch, TokenStyle style) {
@@ -592,10 +592,9 @@ public final class TextMeasurer {
         if (style.fontData() != null) {
             double fontSizePt = style.sizeCentiPt() / 100.0;
             int advWidth = style.fontData().getCharAdvanceWidth(ch);
-            natural = Math.round((double) advWidth * fontSizePt
-                / style.fontData().getUnitsPerEm() * 12700.0);
+            natural = com.excudo.core.model.units.Emu.points((double) advWidth * fontSizePt / style.fontData().getUnitsPerEm()).value();
         } else {
-            natural = Math.round((style.sizeCentiPt() / 100.0) * 0.5 * 12700.0);
+            natural = com.excudo.core.model.units.Emu.points((style.sizeCentiPt() / 100.0) * 0.5).value();
         }
         // spc is hundredths of a point of extra advance per character:
         // 1 spc unit = 127 EMU.
@@ -604,7 +603,7 @@ public final class TextMeasurer {
 
     /** Single-spaced line pitch: {@value #SINGLE_LINE_PITCH} x font size. */
     private static long singleLineHeightEmu(TokenStyle style) {
-        return Math.round((style.sizeCentiPt() / 100.0) * SINGLE_LINE_PITCH * 12700.0);
+        return com.excudo.core.model.units.Emu.points((style.sizeCentiPt() / 100.0) * SINGLE_LINE_PITCH).value();
     }
 
     private static double ascentFraction(TokenStyle style) {
@@ -612,7 +611,7 @@ public final class TextMeasurer {
     }
 
     private static long centipointsToEmu(long centipoints) {
-        return centipoints * 12700 / 100;
+        return centipoints * com.excudo.core.model.units.Emu.PER_POINT / 100;
     }
 
     private static FontData resolveFontData(String fontFamily, boolean bold, boolean italic,

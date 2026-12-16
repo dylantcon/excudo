@@ -21,10 +21,10 @@ public class SequenceDiagramLayout {
     private static final long BLOCK_HEADER_HEIGHT = 274320;   // 0.3"
     private static final long ACTIVATION_BAR_WIDTH = 137160;  // 0.15"
     private static final long BLOCK_PADDING = 91440;          // 0.1"
-    private static final long NOTE_WIDTH = 914400;            // 1.0"
+    private static final long NOTE_WIDTH = com.excudo.core.model.units.Emu.PER_INCH;            // 1.0"
     private static final long NOTE_HEIGHT = 365760;           // 0.4"
     private static final long SELF_MSG_OFFSET = 457200;       // 0.5"
-    private static final long LIFELINE_WIDTH = 12700;         // 1pt
+    private static final long LIFELINE_WIDTH = com.excudo.core.model.units.Emu.PER_POINT;         // 1pt
 
     public SequenceLayoutResult layout(SequenceDiagram diagram, LayoutConfig config) {
         List<SequenceDiagram.Participant> participants = diagram.participants();

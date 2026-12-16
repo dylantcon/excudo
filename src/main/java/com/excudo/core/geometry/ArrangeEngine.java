@@ -12,7 +12,7 @@ public class ArrangeEngine {
 
     public static final long SLIDE_WIDTH = 12192000L;
     public static final long SLIDE_HEIGHT = 6858000L;
-    public static final long GRID_SNAP = 914400L;
+    public static final long GRID_SNAP = com.excudo.core.model.units.Emu.PER_INCH;
 
     private static final List<String> VALID_OPERATIONS = List.of(
             "align-left", "align-right", "align-top", "align-bottom",

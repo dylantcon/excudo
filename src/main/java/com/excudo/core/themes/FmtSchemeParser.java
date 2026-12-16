@@ -189,7 +189,7 @@ public final class FmtSchemeParser {
     }
 
     private static FmtSchemeModel.LineDef parseLine(Element lnEl) {
-        double widthEmu = 12700; // 1pt
+        double widthEmu = com.excudo.core.model.units.Emu.PER_POINT; // 1pt
         if (lnEl.hasAttribute("w")) {
             try { widthEmu = Double.parseDouble(lnEl.getAttribute("w")); }
             catch (NumberFormatException ignored) {}

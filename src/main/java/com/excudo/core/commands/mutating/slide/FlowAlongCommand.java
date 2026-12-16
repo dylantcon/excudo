@@ -79,7 +79,7 @@ public class FlowAlongCommand implements Command, CreatesShapes, ReportsNotes {
 
     public static Command fromParameters(CommandParameters p, CommandContext ctx) {
         return new FlowAlongCommand(p.get(SLIDE), p.get(LINE), p.get(DOTS),
-            p.opt(SIZE).orElse(8L * UnitParser.EMU_PER_PIXEL), p.opt(COLOR).orElse("58A6FF"),
+            p.opt(SIZE).orElse(com.excudo.core.model.units.Emu.pixels(8).value()), p.opt(COLOR).orElse("58A6FF"),
             p.get(DURATION), p.get(REPEAT), p.opt(BOTH_WAYS).orElse(false), p.get(TRIGGER), ctx.orchestrator());
     }
 

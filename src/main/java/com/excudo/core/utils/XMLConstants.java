@@ -292,8 +292,8 @@ public final class XMLConstants {
   public static final String INDEFINITE_DELAY = "indefinite";
 
   // PowerPoint units conversion
-  public static final double EMU_TO_POINTS = 12700.0;
-  public static final double EMU_TO_INCHES = 914400.0;
+  public static final double EMU_TO_POINTS = com.excudo.core.model.units.Emu.PER_POINT;
+  public static final double EMU_TO_INCHES = com.excudo.core.model.units.Emu.PER_INCH;
 
   // Standard slide relationship targets
   public static final String DEFAULT_SLIDE_LAYOUT_TARGET = "../slideLayouts/slideLayout1.xml";

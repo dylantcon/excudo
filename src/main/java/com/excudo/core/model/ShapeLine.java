@@ -57,7 +57,7 @@ public final class ShapeLine {
 
     /** Convenience: 1pt solid line with hex color */
     public static ShapeLine thin(String hexColor) {
-        return new ShapeLine(12700, TextColor.hex(hexColor), "solid", null, false, null, null);
+        return new ShapeLine((int) com.excudo.core.model.units.Emu.PER_POINT, TextColor.hex(hexColor), "solid", null, false, null, null);
     }
 
     /** Return a copy of this line with the supplied alpha percent (0-100).

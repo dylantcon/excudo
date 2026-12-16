@@ -20,7 +20,7 @@ public class OOXMLEmitter {
     /** Padding around subgraph bounding boxes in EMUs (~0.15 inch). */
     private static final long SUBGRAPH_PADDING = 137160;
     /** Edge label text box size in EMUs. */
-    private static final long LABEL_WIDTH = 914400;   // 1 inch
+    private static final long LABEL_WIDTH = com.excudo.core.model.units.Emu.PER_INCH;
     private static final long LABEL_HEIGHT = 342900;  // ~0.375 inch
 
     public static DiagramOutput emit(PositionedDiagram diagram) {
@@ -255,7 +255,7 @@ public class OOXMLEmitter {
         if (vertical) {
             // As wide as the text (about 12pt), so the box hides no more
             // of the lines around it than it must
-            long textW = Math.round(text.length() * 0.58 * 12 * 12700) + 4 * inset;
+            long textW = com.excudo.core.model.units.Emu.points(text.length() * 0.58 * 12).value() + 4 * inset;
             long w = Math.max(457200, Math.min(textW, Math.max(LABEL_WIDTH, src.width())));
             long h = Math.min(flowSize, LABEL_HEIGHT);
             return new long[] {centreCross - w / 2, centreFlow - h / 2, w, h};

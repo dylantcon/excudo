@@ -192,7 +192,7 @@ public class HighlightCodeCommand implements Command, CreatesShapes, ReportsNote
             long top = line == 1 ? panelTop : firstTop + (line - 1) * pitch;
             long bottom = end == lineCount ? linesBottom : firstTop + end * pitch;
             if (on && barColor != null) {
-                spids.add(add(new ShapeGeometry(left, firstTop + (line - 1) * pitch, UnitParser.EMU_PER_PIXEL * 3,
+                spids.add(add(new ShapeGeometry(left, firstTop + (line - 1) * pitch, com.excudo.core.model.units.Emu.pixels(3).value(),
                     (end - line + 1) * pitch), "Bar", ShapeStyle.of(ShapeFill.solid(barColor), ShapeLine.noLine(),
                     ThemeStyleRef.NONE)));
             } else if (!on && bottom > top) {
@@ -243,7 +243,7 @@ public class HighlightCodeCommand implements Command, CreatesShapes, ReportsNote
         for (SlideShape s : registry.getAllShapes()) {
             if (!TAG_PREFIX.equals(s.getName()) || s.getGeometry() == null) continue;
             ShapeGeometry g = s.getGeometry();
-            long slack = 12700; // rounding in group transforms
+            long slack = com.excudo.core.model.units.Emu.points(1).value(); // rounding in group transforms
             boolean on = g.getX() >= box.getX() - slack && g.getY() >= box.getY() - slack
                 && g.getX() + g.getWidth() <= box.getX() + box.getWidth() + slack
                 && g.getY() + g.getHeight() <= box.getY() + box.getHeight() + slack;

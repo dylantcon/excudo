@@ -32,8 +32,8 @@ public class CoordinateAssigner {
     private static final double LINE_HEIGHT_EM = 1.25;
     /** A label is wrapped at this many characters a line when there's room for more. */
     private static final int WRAP_CHARS = 22;
-    private static final long EMU_PER_PT = 12700;
-    private static final long INCH = 914400;
+    private static final long EMU_PER_PT = com.excudo.core.model.units.Emu.PER_POINT;
+    private static final long INCH = com.excudo.core.model.units.Emu.PER_INCH;
     /** Text inset inside a node: OOXML's 0.1" left/right and 0.05" top/bottom, plus slack. */
     private static final long PAD_X = 2 * 91440 + 91440;
     private static final long PAD_Y = 2 * 45720 + 45720;

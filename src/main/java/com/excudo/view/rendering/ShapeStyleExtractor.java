@@ -175,7 +175,7 @@ public final class ShapeStyleExtractor {
             SurfacePaint parsed = parseColorElement(solidFill, slideCtx);
             SurfacePaint.Solid lineColor =
                 parsed instanceof SurfacePaint.Solid s ? s : SurfacePaint.Solid.rgb(0, 0, 0);
-            double widthPixels = emuToPx(details.widthEmu() != null ? details.widthEmu() : 12700);
+            double widthPixels = emuToPx(details.widthEmu() != null ? details.widthEmu() : com.excudo.core.model.units.Emu.PER_POINT);
             return assemble(lineColor, widthPixels, details.dashName(), details);
         }
 
@@ -223,7 +223,7 @@ public final class ShapeStyleExtractor {
                 // No fmtScheme: flat ref color at explicit/default width.
                 SurfacePaint.Solid lineColor = solidFromHex(phColorHex);
                 if (phAlpha < 1.0) lineColor = lineColor.withAlpha(phAlpha);
-                double widthPixels = emuToPx(details.widthEmu() != null ? details.widthEmu() : 12700);
+                double widthPixels = emuToPx(details.widthEmu() != null ? details.widthEmu() : com.excudo.core.model.units.Emu.PER_POINT);
                 return assemble(lineColor, widthPixels, details.dashName(), details);
             }
         }
@@ -231,7 +231,7 @@ public final class ShapeStyleExtractor {
         // a:ln present but fill-less and no usable style ref: the legacy
         // 1pt black default. Without a:ln there is nothing to stroke.
         if (ln != null) {
-            double widthPixels = emuToPx(details.widthEmu() != null ? details.widthEmu() : 12700);
+            double widthPixels = emuToPx(details.widthEmu() != null ? details.widthEmu() : com.excudo.core.model.units.Emu.PER_POINT);
             return assemble(SurfacePaint.Solid.rgb(0, 0, 0), widthPixels,
                 details.dashName(), details);
         }
@@ -240,7 +240,7 @@ public final class ShapeStyleExtractor {
 
     /** EMU to pixels at 96 DPI. */
     private static double emuToPx(double emu) {
-        return emu / 914400.0 * 96.0;
+        return emu / com.excudo.core.model.units.Emu.PER_PIXEL;
     }
 
     /** The stroke-detail attributes of one a:ln element. */
@@ -565,7 +565,7 @@ public final class ShapeStyleExtractor {
 
     // ========== PICTURE FILLS ==========
 
-    private static final double EMU_PER_PIXEL = 9525.0;
+    private static final double EMU_PER_PIXEL = com.excudo.core.model.units.Emu.PER_PIXEL;
 
     /**
      * a:blipFill inside p:spPr: picture fill on a shape. Resolves the
@@ -839,7 +839,7 @@ public final class ShapeStyleExtractor {
             catch (NumberFormatException ignored) {}
         }
 
-        double distPx = distEmu / 914400.0 * 96.0;
+        double distPx = distEmu / com.excudo.core.model.units.Emu.PER_PIXEL;
         double offsetX = distPx * Math.cos(Math.toRadians(dirDeg));
         double offsetY = distPx * Math.sin(Math.toRadians(dirDeg));
 
@@ -858,7 +858,7 @@ public final class ShapeStyleExtractor {
             }
         }
 
-        return new ShadowStyle(offsetX, offsetY, shadowColor, blurEmu / 914400.0 * 96.0);
+        return new ShadowStyle(offsetX, offsetY, shadowColor, blurEmu / com.excudo.core.model.units.Emu.PER_PIXEL);
     }
 
     /** Shadow from p:style effectRef via the theme effectStyleLst, or null. */
@@ -893,7 +893,7 @@ public final class ShapeStyleExtractor {
         }
         if (resolved == null) return null;
 
-        double distPx = resolved.distEmu() / 914400.0 * 96.0;
+        double distPx = resolved.distEmu() / com.excudo.core.model.units.Emu.PER_PIXEL;
         double dirDeg = resolved.directionDegrees();
         SurfacePaint.Solid color = solidFromHex(resolved.colorHex());
         if (resolved.alpha() < 1.0) {
@@ -903,7 +903,7 @@ public final class ShapeStyleExtractor {
             distPx * Math.cos(Math.toRadians(dirDeg)),
             distPx * Math.sin(Math.toRadians(dirDeg)),
             color,
-            resolved.blurRadEmu() / 914400.0 * 96.0);
+            resolved.blurRadEmu() / com.excudo.core.model.units.Emu.PER_PIXEL);
     }
 
     /**

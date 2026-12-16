@@ -15,7 +15,7 @@ public class SequenceEmitter {
 
     private SequenceEmitter() {}
 
-    private static final long LABEL_WIDTH = 914400;    // 1"
+    private static final long LABEL_WIDTH = com.excudo.core.model.units.Emu.PER_INCH;
     private static final long LABEL_HEIGHT = 274320;   // 0.3"
 
     public static DiagramOutput emit(SequenceLayoutResult layout) {
@@ -40,7 +40,7 @@ public class SequenceEmitter {
                     "block_" + blockIdx + "_div_" + divIdx,
                     "rect",
                     "",
-                    block.x(), divY, block.width(), 12700,
+                    block.x(), divY, block.width(), com.excudo.core.model.units.Emu.PER_POINT,
                     null, "808080"
                 ));
                 divIdx++;
@@ -54,7 +54,7 @@ public class SequenceEmitter {
                 "lifeline_" + ll.participantId(),
                 "rect",
                 "",
-                ll.x() - 6350, ll.topY(), 12700, ll.bottomY() - ll.topY(),
+                ll.x() - com.excudo.core.model.units.Emu.PER_POINT / 2, ll.topY(), com.excudo.core.model.units.Emu.PER_POINT, ll.bottomY() - ll.topY(),
                 null, "808080"
             ));
         }

@@ -389,7 +389,7 @@ public class TableRenderer implements ModelShapeRenderer {
      */
     private static Border borderFromLn(Element ln, int rank, CoordinateMapper mapper,
                                        SlideRenderContext slideCtx) {
-        double widthEmu = 12700;
+        double widthEmu = com.excudo.core.model.units.Emu.PER_POINT;
         if (ln.hasAttribute("w")) {
             try {
                 widthEmu = Double.parseDouble(ln.getAttribute("w"));

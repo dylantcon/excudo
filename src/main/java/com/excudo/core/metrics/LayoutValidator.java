@@ -98,7 +98,7 @@ public final class LayoutValidator {
         MeasuredText measured = TextMeasurer.measure(body, shapeWidth);
         if (measured.overflows(shapeHeight)) {
             long overflow = measured.getTotalHeightEmu() - shapeHeight;
-            double overflowPt = overflow / 12700.0;
+            double overflowPt = new com.excudo.core.model.units.Emu(overflow).points();
             issues.add(new LayoutIssue(
                 LayoutIssue.Type.TEXT_OVERFLOW,
                 new int[]{shape.getSpid()},

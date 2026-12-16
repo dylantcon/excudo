@@ -86,10 +86,10 @@ public class PrecisionEditingView implements Initializable {
     // Units conversion
     private enum CoordinateUnit {
         EMU("EMU", 1.0),
-        PIXELS("Pixels", 9525.0), // 1 pixel = 9525 EMU at 96 DPI
-        POINTS("Points", 12700.0), // 1 point = 12700 EMU
-        INCHES("Inches", 914400.0), // 1 inch = 914400 EMU
-        CM("cm", 360000.0); // 1 cm = 360000 EMU
+        PIXELS("Pixels", com.excudo.core.model.units.Emu.PER_PIXEL),
+        POINTS("Points", com.excudo.core.model.units.Emu.PER_POINT),
+        INCHES("Inches", com.excudo.core.model.units.Emu.PER_INCH),
+        CM("cm", com.excudo.core.model.units.Emu.PER_CM);
         
         private final String displayName;
         private final double emuConversionFactor;

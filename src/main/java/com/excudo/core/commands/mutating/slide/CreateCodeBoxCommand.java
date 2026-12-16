@@ -132,7 +132,7 @@ public class CreateCodeBoxCommand implements Command {
 
     /** Where PowerPoint puts each code line: single-spaced lines pitch at 1.2 times the size. */
     public static long linePitchEmu(FontSize size) {
-        return Math.round(size.points() * 1.2 * 12700);
+        return com.excudo.core.model.units.Emu.points(size.points() * 1.2).value();
     }
 
     private final int slideNumber;
@@ -153,7 +153,7 @@ public class CreateCodeBoxCommand implements Command {
     }
 
     private static String inches(long emu) {
-        return String.format("%.1f", emu / 914400.0);
+        return String.format("%.1f", new com.excudo.core.model.units.Emu(emu).inches());
     }
 
     private long slideWidth() {
@@ -365,7 +365,7 @@ public class CreateCodeBoxCommand implements Command {
         List<Integer> spids = new ArrayList<>();
         ShapeStyle frameStyle = ShapeStyle.of(ShapeFill.solid(palette.background()),
             palette.border() != null
-                ? com.excudo.core.model.ShapeLine.solid(9525, com.excudo.core.model.TextColor.hex(palette.border()))
+                ? com.excudo.core.model.ShapeLine.solid((int) com.excudo.core.model.units.Emu.pixels(1).value(), com.excudo.core.model.TextColor.hex(palette.border()))
                 : com.excudo.core.model.ShapeLine.noLine(),
             ThemeStyleRef.NONE);
         int frame = addShapeOrFail(SlideShape.ShapeType.ROUNDED_RECTANGLE,

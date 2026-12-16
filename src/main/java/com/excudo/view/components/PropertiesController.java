@@ -197,10 +197,10 @@ public class PropertiesController implements Initializable {
                 var g = shape.getGeometry();
                 properties.add(row("Position", String.format("x=%d  y=%d EMU (%.2fin, %.2fin)",
                     g.getX(), g.getY(),
-                    g.getX() / 914400.0, g.getY() / 914400.0)));
+                    new com.excudo.core.model.units.Emu(g.getX()).inches(), new com.excudo.core.model.units.Emu(g.getY()).inches())));
                 properties.add(row("Size", String.format("w=%d  h=%d EMU (%.2fin, %.2fin)",
                     g.getWidth(), g.getHeight(),
-                    g.getWidth() / 914400.0, g.getHeight() / 914400.0)));
+                    new com.excudo.core.model.units.Emu(g.getWidth()).inches(), new com.excudo.core.model.units.Emu(g.getHeight()).inches())));
                 if (g.getRotation() != 0) {
                     properties.add(row("Rotation", String.format("%.2f°", g.getRotationDegrees())));
                 }

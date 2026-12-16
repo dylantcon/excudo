@@ -96,7 +96,7 @@ public final class FontData {
         } else {
             lineHeightPt = (ascent + descent) * fontSizePt / unitsPerEm;
         }
-        return Math.round(lineHeightPt * 12700.0);
+        return com.excudo.core.model.units.Emu.points(lineHeightPt).value();
     }
 
     /**
@@ -131,6 +131,6 @@ public final class FontData {
             totalUnits += getCharAdvanceWidth(text.charAt(i));
         }
         double widthPt = (double) totalUnits * fontSizePt / unitsPerEm;
-        return Math.round(widthPt * 12700.0);
+        return com.excudo.core.model.units.Emu.points(widthPt).value();
     }
 }

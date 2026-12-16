@@ -67,7 +67,7 @@ public final class ShapeCommandFactory {
             TextColor lc = isSchemeColor(lineColor)
                 ? TextColor.scheme(lineColor)
                 : TextColor.hex(lineColor);
-            line = ShapeLine.solid(12700, lc); // 1pt default width
+            line = ShapeLine.solid((int) com.excudo.core.model.units.Emu.points(1).value(), lc); // 1pt default width
             if (lineAlphaPercent != null) line = line.withAlphaPercent(lineAlphaPercent);
         }
 

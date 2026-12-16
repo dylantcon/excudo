@@ -714,7 +714,7 @@ public class ToolDispatcher {
                         sb.append(" @ (").append(g.getX()).append(", ").append(g.getY()).append(") ")
                           .append(g.getWidth()).append("x").append(g.getHeight()).append(" EMU")
                           .append(String.format("  (~%.2fin x ~%.2fin)",
-                              g.getWidth() / 914400.0, g.getHeight() / 914400.0))
+                              new com.excudo.core.model.units.Emu(g.getWidth()).inches(), new com.excudo.core.model.units.Emu(g.getHeight()).inches()))
                           .append('\n');
                     }
                 }

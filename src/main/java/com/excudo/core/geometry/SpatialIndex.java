@@ -11,7 +11,7 @@ import java.util.*;
 public class SpatialIndex {
     
     // Grid cell size in EMUs (914400 EMUs = 1 inch)
-    private static final long CELL_SIZE = 914400; // 1 inch cells
+    private static final long CELL_SIZE = com.excudo.core.model.units.Emu.PER_INCH; // 1 inch cells
     
     // Grid structure: Map<CellKey, Set<SlideShape>>
     private final Map<String, Set<SlideShape>> spatialGrid;

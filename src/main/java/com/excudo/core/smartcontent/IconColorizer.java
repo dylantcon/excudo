@@ -103,6 +103,6 @@ public final class IconColorizer {
 
     /** Pixel size for a picture of this many EMUs, at 96 dpi as icons are rasterised. */
     public static int pixels(long emu) {
-        return (int) Math.max(32, emu * 96 / 914_400);
+        return (int) Math.max(32, Math.round(new com.excudo.core.model.units.Emu(emu).pixels()));
     }
 }

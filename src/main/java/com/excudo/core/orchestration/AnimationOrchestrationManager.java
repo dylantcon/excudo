@@ -121,7 +121,7 @@ public class AnimationOrchestrationManager {
                 logger.debug("Using default motion path for animation on slide {}", slideNumber);
             }
 
-            writer.injectAnimation(animationBinding, new ShapeGeometry(0, 0, 914400, 914400));
+            writer.injectAnimation(animationBinding, new ShapeGeometry(0, 0, com.excudo.core.model.units.Emu.PER_INCH, com.excudo.core.model.units.Emu.PER_INCH));
 
             // Save: mark dirty or write to disk
             saveAfterAnimation(slideNumber, writer, usePptxDoc);
@@ -150,7 +150,7 @@ public class AnimationOrchestrationManager {
         try {
             ShapeGeometry geometry = getShapeGeometry(slideNumber, animationBinding.getTargetSpid());
             if (geometry == null) {
-                geometry = new ShapeGeometry(0, 0, 914400, 914400);
+                geometry = new ShapeGeometry(0, 0, com.excudo.core.model.units.Emu.PER_INCH, com.excudo.core.model.units.Emu.PER_INCH);
                 logger.debug("Using default geometry for paragraph animation on slide {} SPID {}",
                             slideNumber, animationBinding.getTargetSpid());
             }
@@ -188,7 +188,7 @@ public class AnimationOrchestrationManager {
             ShapeGeometry geometry = getShapeGeometry(slideNumber, animationBinding.getTargetSpid());
 
             if (geometry == null) {
-                geometry = new ShapeGeometry(0, 0, 914400, 914400);
+                geometry = new ShapeGeometry(0, 0, com.excudo.core.model.units.Emu.PER_INCH, com.excudo.core.model.units.Emu.PER_INCH);
                 logger.debug("Using default geometry for animation on slide {} SPID {}",
                             slideNumber, animationBinding.getTargetSpid());
             }

@@ -142,7 +142,7 @@ public final class IconRecolorer {
                 } catch (NumberFormatException ignored) {}
             }
         }
-        return new long[] {914_400L, 914_400L};
+        return new long[] {com.excudo.core.model.units.Emu.PER_INCH, com.excudo.core.model.units.Emu.PER_INCH}; // 1in square
     }
 
     private static String resolve(String folder, String target) {

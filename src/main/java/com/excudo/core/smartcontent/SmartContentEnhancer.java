@@ -67,7 +67,7 @@ public class SmartContentEnhancer {
     
     // ========== CONFIGURATION ==========
     
-    private static final long DEFAULT_ICON_SIZE = 914400L; // 1 inch in EMUs
+    private static final long DEFAULT_ICON_SIZE = com.excudo.core.model.units.Emu.PER_INCH;
     
     public SmartContentEnhancer(String iconCacheDir, String presentationPath,
                                NotesSlideRegistry notesSlideRegistry, RelationshipManager relationshipManager) {
@@ -1013,7 +1013,7 @@ public class SmartContentEnhancer {
             long adjustedHeight = (long) (preferredHeight * factor);
             
             logger.info("Trying icon placement at " + (factor * 100) + "% size: " + 
-                       (adjustedWidth/914400.0) + "x" + (adjustedHeight/914400.0) + " inches");
+                       new com.excudo.core.model.units.Emu(adjustedWidth).inches() + "x" + new com.excudo.core.model.units.Emu(adjustedHeight).inches() + " inches");
             
             ShapeGeometry position = layoutEngine.findOptimalPosition(adjustedWidth, adjustedHeight, preference);
             if (position != null) {
@@ -1056,14 +1056,14 @@ public class SmartContentEnhancer {
             
             // Convert EMUs to pixels for PNG generation
             // Assuming 96 DPI: 1 inch = 914400 EMUs = 96 pixels
-            int targetWidthPx = (int) Math.max(32, (targetWidthEmu * 96) / 914400); // Min 32px
-            int targetHeightPx = (int) Math.max(32, (targetHeightEmu * 96) / 914400); // Min 32px
+            int targetWidthPx = (int) Math.max(32, Math.round(new com.excudo.core.model.units.Emu(targetWidthEmu).pixels())); // Min 32px
+            int targetHeightPx = (int) Math.max(32, Math.round(new com.excudo.core.model.units.Emu(targetHeightEmu).pixels())); // Min 32px
             
             // Use Apache Batik for proper SVG to PNG conversion
             BufferedImage image = convertSvgWithBatik(svgFilePath, targetWidthPx, targetHeightPx);
             
             logger.info("Converting SVG to PNG with dimensions: " + targetWidthPx + "x" + targetHeightPx + 
-                       " pixels (target: " + (targetWidthEmu/914400.0) + "x" + (targetHeightEmu/914400.0) + " inches)");
+                       " pixels (target: " + new com.excudo.core.model.units.Emu(targetWidthEmu).inches() + "x" + new com.excudo.core.model.units.Emu(targetHeightEmu).inches() + " inches)");
             
             // Write PNG file
             ImageIO.write(image, "PNG", new File(pngFilePath));

@@ -306,7 +306,7 @@ public final class ThemeXMLGenerator {
             lvlPPr.setAttribute("marL", String.valueOf(level.getMarginLeft()));
             lvlPPr.setAttribute("indent", String.valueOf(level.getIndent()));
             lvlPPr.setAttribute("algn", level.getAlignment());
-            lvlPPr.setAttribute("defTabSz", "914400");
+            lvlPPr.setAttribute("defTabSz", com.excudo.core.model.units.Emu.inches(1).toOoxml());
             lvlPPr.setAttribute("rtl", "0");
             lvlPPr.setAttribute("eaLnBrk", "1");
             lvlPPr.setAttribute("latinLnBrk", "0");
