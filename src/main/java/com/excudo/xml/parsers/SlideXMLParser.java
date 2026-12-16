@@ -760,7 +760,7 @@ public class SlideXMLParser {
         String by = (String) xpath.evaluate(".//p:animRot/@by", parElement, XPathConstants.STRING);
         if (!by.isEmpty()) {
           try {
-            builder.rotationDegrees((int) (Long.parseLong(by) / 60000L)); // 60000 units/deg
+            builder.rotationDegrees((int) Math.round(com.excudo.core.model.units.Angle.ooxml(by).degrees()));
           } catch (NumberFormatException ignored) {}
         }
       }
@@ -768,7 +768,7 @@ public class SlideXMLParser {
         String x = (String) xpath.evaluate(".//p:animScale/p:by/@x", parElement, XPathConstants.STRING);
         if (!x.isEmpty()) {
           try {
-            builder.scalePercent(Integer.parseInt(x) / 1000); // 105000 = 105%
+            builder.scalePercent((int) Math.round(com.excudo.core.model.units.Percent.ooxml(x).percent()));
           } catch (NumberFormatException ignored) {}
         }
       }
@@ -822,7 +822,7 @@ public class SlideXMLParser {
   private static int thousandthsToPercent(String value) {
     if (value == null || value.isEmpty()) return 0;
     try {
-      return (int) Math.round(Double.parseDouble(value) / 1000.0);
+      return (int) Math.round(com.excudo.core.model.units.Percent.ooxml(value).percent());
     } catch (NumberFormatException e) {
       return 0;
     }

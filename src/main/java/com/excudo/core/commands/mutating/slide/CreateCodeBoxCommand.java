@@ -372,7 +372,8 @@ public class CreateCodeBoxCommand implements Command {
             new ShapeGeometry(requestedX, requestedY, width, height), "Frame", frameStyle);
         long radius = 76200; // 8px
         check(orchestrator.updateShapeAdjustments(slideNumber, frame,
-            java.util.Map.of("adj", Math.min(50000, radius * 100000 / Math.min(width, height)))), "frame corners");
+            java.util.Map.of("adj", (long) com.excudo.core.model.units.Percent.fraction(Math.min(0.5, radius / (double) Math.min(width, height))).thousandths())),
+            "frame corners");
         spids.add(frame);
 
         long dot = 76200, gap = 57150, dotY = requestedY + (STRIP_EMU - dot) / 2;

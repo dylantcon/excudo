@@ -473,8 +473,8 @@ public class AnimationInjector implements TimingNodeIdGenerator {
         decel = Integer.parseInt(parts[2]);
       }
     }
-    if (accel > 0) presetCTn.setAttribute("accel", String.valueOf(accel * 1000)); else presetCTn.removeAttribute("accel");
-    if (decel > 0) presetCTn.setAttribute("decel", String.valueOf(decel * 1000)); else presetCTn.removeAttribute("decel");
+    if (accel > 0) presetCTn.setAttribute("accel", com.excudo.core.model.units.Percent.of(accel).toOoxml()); else presetCTn.removeAttribute("accel");
+    if (decel > 0) presetCTn.setAttribute("decel", com.excudo.core.model.units.Percent.of(decel).toOoxml()); else presetCTn.removeAttribute("decel");
   }
 
   /** How many times the effect plays: a count (1 = once), or until-end. */

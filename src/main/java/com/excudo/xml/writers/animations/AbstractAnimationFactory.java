@@ -351,10 +351,10 @@ public abstract class AbstractAnimationFactory implements com.excudo.core.animat
         }
         if (!cTn.hasAttribute("accel") && !cTn.hasAttribute("decel")) {
             if (binding.getAcceleration() > 0) {
-                cTn.setAttribute("accel", String.valueOf(binding.getAcceleration() * 1000));
+                cTn.setAttribute("accel", com.excudo.core.model.units.Percent.of(binding.getAcceleration()).toOoxml());
             }
             if (binding.getDeceleration() > 0) {
-                cTn.setAttribute("decel", String.valueOf(binding.getDeceleration() * 1000));
+                cTn.setAttribute("decel", com.excudo.core.model.units.Percent.of(binding.getDeceleration()).toOoxml());
             }
         }
         if (binding.isAutoReverse()) {

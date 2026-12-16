@@ -184,6 +184,9 @@ class PCBuilder:
         # Compilation order (matches build.sh logic)
         compile_steps = [
             ("exceptions", "src/main/java/com/excudo/exceptions/*.java"),
+            # Unit types (FontSize, Angle, Percent) depend on nothing, so they go
+            # first and every package after can use them
+            ("core units", "src/main/java/com/excudo/core/model/units/*.java"),
             ("core utils", "src/main/java/com/excudo/core/utils/*.java"),
             ("core color", "src/main/java/com/excudo/core/color/*.java"),
             ("core config", "src/main/java/com/excudo/core/config/*.java"),
@@ -193,7 +196,7 @@ class PCBuilder:
             # before the other: they must share one javac invocation. Splitting
             # them again will pass incremental local builds (stale classes in
             # build/ mask the ordering) but break every clean/CI build.
-            ("core model + geometry", "src/main/java/com/excudo/core/model/*.java src/main/java/com/excudo/core/model/math/*.java src/main/java/com/excudo/core/model/units/*.java src/main/java/com/excudo/core/geometry/*.java"),
+            ("core model + geometry", "src/main/java/com/excudo/core/model/*.java src/main/java/com/excudo/core/model/math/*.java src/main/java/com/excudo/core/geometry/*.java"),
             ("utils", "src/main/java/com/excudo/utils/*.java"),
             ("XML builders", "src/main/java/com/excudo/xml/builders/*.java"),
             ("XML shapes", "src/main/java/com/excudo/xml/shapes/*.java"),

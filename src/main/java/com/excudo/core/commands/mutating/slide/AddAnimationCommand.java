@@ -306,12 +306,14 @@ public class AddAnimationCommand implements Command {
                 double adj = 0.5;
                 org.w3c.dom.Element gd = firstElement(geom, "gd");
                 if (gd != null && gd.getAttribute("fmla").startsWith("val ")) {
-                    adj = Double.parseDouble(gd.getAttribute("fmla").substring(4).trim()) / 100000.0;
+                    com.excudo.core.model.units.Percent bend =
+                        com.excudo.core.model.units.Percent.ooxml(gd.getAttribute("fmla").substring(4));
+                    if (bend != null) adj = bend.fraction();
                 }
                 String rot = xfrm != null ? xfrm.getAttribute("rot") : "";
                 route = com.excudo.core.geometry.TravelPath.alongConnector(prst, g.getX(), g.getY(), g.getWidth(), g.getHeight(),
                     xfrm != null && "1".equals(xfrm.getAttribute("flipH")), xfrm != null && "1".equals(xfrm.getAttribute("flipV")),
-                    rot.isEmpty() ? 0 : Long.parseLong(rot) / 60000.0, adj);
+                    rot.isEmpty() ? 0 : com.excudo.core.model.units.Angle.ooxml(rot).degrees(), adj);
             } else if (prst.equals("ellipse") || prst.equals("donut") || prst.equals("pie") || prst.equals("arc")) {
                 route = com.excudo.core.geometry.TravelPath.aroundEllipse(g.getX(), g.getY(), g.getWidth(), g.getHeight(), cx, cy);
             } else {
@@ -361,7 +363,7 @@ public class AddAnimationCommand implements Command {
         double dy = "1".equals(xfrm.getAttribute("flipV")) ? -h : h;
         String rot = xfrm.getAttribute("rot");
         if (!rot.isEmpty()) {
-            double a = Math.toRadians(Long.parseLong(rot) / 60000.0);
+            double a = com.excudo.core.model.units.Angle.ooxml(rot).radians();
             double rx = dx * Math.cos(a) - dy * Math.sin(a), ry = dx * Math.sin(a) + dy * Math.cos(a);
             dx = rx;
             dy = ry;

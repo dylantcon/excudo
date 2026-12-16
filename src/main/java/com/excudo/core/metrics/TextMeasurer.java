@@ -141,10 +141,10 @@ public final class TextMeasurer {
         double lnSpcFactor = 1.0;
         if (props.getAutofit() == AutofitType.NORMAL) {
             if (props.getFontScale() != null && props.getFontScale() > 0) {
-                fontScale = snapToAutofitLadder(props.getFontScale()) / 100000.0;
+                fontScale = new com.excudo.core.model.units.Percent(snapToAutofitLadder(props.getFontScale())).fraction();
             }
             if (props.getLnSpcReduction() != null && props.getLnSpcReduction() > 0) {
-                lnSpcFactor = 1.0 - props.getLnSpcReduction() / 100000.0;
+                lnSpcFactor = 1.0 - new com.excudo.core.model.units.Percent(props.getLnSpcReduction()).fraction();
             }
         }
 
@@ -240,7 +240,7 @@ public final class TextMeasurer {
             : ls.lineSpacingPct() != null ? ls.lineSpacingPct() : DEFAULT_LINE_SPACING;
         boolean absoluteSpacing = lineSpacingVal > 400000;
         double spacingFactor = absoluteSpacing ? 1.0
-            : (lineSpacingVal / 100000.0) * lnSpcFactor;
+            : new com.excudo.core.model.units.Percent(lineSpacingVal).fraction() * lnSpcFactor;
 
         long spaceBefore = para.getSpaceBefore() != null
             ? centipointsToEmu(para.getSpaceBefore())
@@ -525,7 +525,7 @@ public final class TextMeasurer {
             // positive raises the run, so the screen-space shift is
             // negative. Glyphs render at the reduced super/subscript size.
             long sizeEmu = Math.round(size / 100.0 * 12700.0);
-            baselineShiftEmu = -Math.round(baselineAttr / 100000.0 * sizeEmu);
+            baselineShiftEmu = -Math.round(new com.excudo.core.model.units.Percent(baselineAttr).fraction() * sizeEmu);
             size = (int) Math.round(size * SUPERSUB_FONT_SCALE);
         }
 

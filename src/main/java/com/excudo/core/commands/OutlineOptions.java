@@ -81,7 +81,8 @@ public record OutlineOptions(Long lineWidthEmu, String dash, String headEnd, Str
             }
             // The adjust value is the radius as a share of the shorter side, in 100000ths, at most half
             long shorter = Math.min(shape.getGeometry().getWidth(), shape.getGeometry().getHeight());
-            long value = shorter <= 0 ? 0 : Math.min(50000, Math.round(cornerRadiusEmu * 100000.0 / shorter));
+            long value = shorter <= 0 ? 0
+                : com.excudo.core.model.units.Percent.fraction(Math.min(0.5, cornerRadiusEmu / (double) shorter)).thousandths();
             check(orchestrator.updateShapeAdjustments(slideNumber, spid, Map.of(adjust, value)));
         }
     }

@@ -143,7 +143,7 @@ public class EmphasisEffectFactory extends AbstractAnimationFactory {
         if (scaleParam != null) {
             try { scalePct = Integer.parseInt(scaleParam); } catch (NumberFormatException ignored) {}
         }
-        String scaleVal = String.valueOf(scalePct * 1000); // 105% = 105000 PowerPoint units
+        String scaleVal = com.excudo.core.model.units.Percent.of(scalePct).toOoxml();
 
         Element by = document.createElementNS(PRESENTATION_NS, "p:by");
         by.setAttribute("x", scaleVal);

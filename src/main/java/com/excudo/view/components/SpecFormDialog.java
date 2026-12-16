@@ -285,7 +285,7 @@ public final class SpecFormDialog {
         addRow(grid, 8, "Alignment", alignBox);
         addRow(grid, 9, "", txBoxCheck);
         return new SpecForm(grid, () -> {
-            int rot60k = (int) Math.round(parseDouble(rotField) * 60000.0);
+            int rot60k = (int) com.excudo.core.model.units.Angle.degrees(parseDouble(rotField)).sixtyThousandths();
             ShapeGeometry geom = new ShapeGeometry(
                 parseLong(xField), parseLong(yField),
                 parseLong(wField), parseLong(hField),
@@ -433,7 +433,7 @@ public final class SpecFormDialog {
         addRow(grid, 13, "End idx", endIdxField);
         addRow(grid, 14, "Custom path", pathField);
         return new SpecForm(grid, () -> {
-            int rot60k = (int) Math.round(parseDouble(rotField) * 60000.0);
+            int rot60k = (int) com.excudo.core.model.units.Angle.degrees(parseDouble(rotField)).sixtyThousandths();
             ShapeGeometry geom = new ShapeGeometry(parseLong(xField), parseLong(yField),
                 parseLong(wField), parseLong(hField), rot60k);
             return new CommandSpec.AddConnectorSpec(c.slideNumber(),
@@ -470,7 +470,7 @@ public final class SpecFormDialog {
         addRow(grid, 7, "Height (EMU)", hField);
         addRow(grid, 8, "Rotation (°)", rotField);
         return new SpecForm(grid, () -> {
-            int rot60k = (int) Math.round(parseDouble(rotField) * 60000.0);
+            int rot60k = (int) com.excudo.core.model.units.Angle.degrees(parseDouble(rotField)).sixtyThousandths();
             ShapeGeometry geom = new ShapeGeometry(parseLong(xField), parseLong(yField),
                 parseLong(wField), parseLong(hField), rot60k);
             BlipRef ref = new BlipRef(mediaField.getText(),

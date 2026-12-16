@@ -402,7 +402,7 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
                         if (rotationDegrees != null) {
                             ExecutionResult<Void> rotated = orchestrator.updateShapeGeometry(slideNumber, createdSpid,
                                 new ShapeGeometry(geometry.getX(), geometry.getY(), geometry.getWidth(),
-                                    geometry.getHeight(), (int) Math.round(rotationDegrees * 60000)));
+                                    geometry.getHeight(), (int) com.excudo.core.model.units.Angle.degrees(rotationDegrees).sixtyThousandths()));
                             if (!rotated.isSuccess()) throw new IllegalStateException(rotated.getMessage());
                         }
                     } catch (RuntimeException e) {

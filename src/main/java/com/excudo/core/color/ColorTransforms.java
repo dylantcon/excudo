@@ -76,7 +76,7 @@ public final class ColorTransforms {
         double alpha = 1.0;
 
         for (Modifier mod : modifiers) {
-            double v = mod.value() / 100000.0;
+            double v = new com.excudo.core.model.units.Percent(mod.value()).fraction();
             switch (mod.name()) {
                 case "shade" -> {
                     r = srgbEncode(srgbDecode(r) * v);

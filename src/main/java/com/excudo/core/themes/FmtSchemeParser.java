@@ -89,7 +89,7 @@ public final class FmtSchemeParser {
                 if (n instanceof Element gs && "a:gs".equals(gs.getTagName())) {
                     double pos = 0;
                     if (gs.hasAttribute("pos")) {
-                        try { pos = Integer.parseInt(gs.getAttribute("pos")) / 100000.0; }
+                        try { pos = com.excudo.core.model.units.Percent.ooxml(gs.getAttribute("pos")).fraction(); }
                         catch (NumberFormatException ignored) {}
                     }
                     stops.add(new FmtSchemeModel.GradientStopDef(pos, parseColorChild(gs)));
@@ -102,7 +102,7 @@ public final class FmtSchemeParser {
 
         Element lin = directChild(gradEl, "a:lin");
         if (lin != null && lin.hasAttribute("ang")) {
-            try { angleDegrees = Integer.parseInt(lin.getAttribute("ang")) / 60000.0; }
+            try { angleDegrees = com.excudo.core.model.units.Angle.ooxml(lin.getAttribute("ang")).degrees(); }
             catch (NumberFormatException ignored) {}
         }
 
@@ -242,7 +242,7 @@ public final class FmtSchemeParser {
         return new FmtSchemeModel.OuterShadowDef(
             doubleAttr(shdw, "blurRad"),
             doubleAttr(shdw, "dist"),
-            doubleAttr(shdw, "dir") / 60000.0,
+            new com.excudo.core.model.units.Angle((long) doubleAttr(shdw, "dir")).degrees(),
             parseColorChild(shdw));
     }
 

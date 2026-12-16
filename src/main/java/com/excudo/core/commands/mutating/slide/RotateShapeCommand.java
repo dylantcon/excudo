@@ -97,7 +97,7 @@ public class RotateShapeCommand implements Command {
         }
         originalGeometry = shape.getGeometry();
 
-        int rawRotation = (int) Math.round(newRotationDegrees * 60000.0);
+        int rawRotation = (int) com.excudo.core.model.units.Angle.degrees(newRotationDegrees).sixtyThousandths();
         ShapeGeometry updated = new ShapeGeometry(
             originalGeometry.getX(), originalGeometry.getY(),
             originalGeometry.getWidth(), originalGeometry.getHeight(),

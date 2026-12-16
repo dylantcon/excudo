@@ -284,7 +284,7 @@ public final class ShapeStyleExtractor {
                 if (miter.hasAttribute("lim")) {
                     try {
                         miterLimit = Math.max(1,
-                            Integer.parseInt(miter.getAttribute("lim")) / 100000.0);
+                            com.excudo.core.model.units.Percent.ooxml(miter.getAttribute("lim")).fraction());
                     } catch (NumberFormatException ignored) {}
                 }
             }
@@ -358,7 +358,7 @@ public final class ShapeStyleExtractor {
             Element gs = (Element) gsNodes.item(i);
             double pos = 0;
             if (gs.hasAttribute("pos")) {
-                try { pos = Integer.parseInt(gs.getAttribute("pos")) / 100000.0; }
+                try { pos = com.excudo.core.model.units.Percent.ooxml(gs.getAttribute("pos")).fraction(); }
                 catch (NumberFormatException ignored) {}
             }
             stops.add(new SurfacePaint.LinearGradient.Stop(pos, parseColorElement(gs, slideCtx)));
@@ -384,7 +384,7 @@ public final class ShapeStyleExtractor {
         Element lin = getChild(gradFill, "a:lin");
         if (lin != null) {
             if (lin.hasAttribute("ang")) {
-                try { angleDeg = Integer.parseInt(lin.getAttribute("ang")) / 60000.0; }
+                try { angleDeg = com.excudo.core.model.units.Angle.ooxml(lin.getAttribute("ang")).degrees(); }
                 catch (NumberFormatException ignored) {}
             }
             String s = lin.getAttribute("scaled");
@@ -790,7 +790,7 @@ public final class ShapeStyleExtractor {
             try { v = Integer.parseInt(el.getAttribute(attr)); }
             catch (NumberFormatException ignored) {}
         }
-        return v / 100000.0;
+        return new com.excudo.core.model.units.Percent(v).fraction();
     }
 
     private static double clamp01(double v) {
@@ -831,7 +831,7 @@ public final class ShapeStyleExtractor {
             catch (NumberFormatException ignored) {}
         }
         if (outerShdw.hasAttribute("dir")) {
-            try { dirDeg = Integer.parseInt(outerShdw.getAttribute("dir")) / 60000.0; }
+            try { dirDeg = com.excudo.core.model.units.Angle.ooxml(outerShdw.getAttribute("dir")).degrees(); }
             catch (NumberFormatException ignored) {}
         }
         if (outerShdw.hasAttribute("blurRad")) {

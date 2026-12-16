@@ -119,6 +119,10 @@ public class AnimationTimingTest {
         ok(anim(c, "grow-shrink", "\"direction\":\"emphasis\",\"scalePercent\":125"));
         assertEquals("125% exactly, not rounded to 130%", "125000", first(presetCTn(c), "by").getAttribute("x"));
 
+        int d = shape("Grow more");
+        ok(anim(d, "grow-shrink", "\"direction\":\"emphasis\",\"scalePercent\":115"));
+        assertEquals("115% exactly, not truncated to 114.999%", "115000", first(presetCTn(d), "by").getAttribute("x"));
+
         String listed = animations(1);
         assertTrue(listed, listed.contains("FILL_COLOR_CHANGE") && listed.contains("color E5484D"));
         assertTrue(listed, listed.contains("LINE_COLOR_CHANGE") && listed.contains("scalePercent 125"));

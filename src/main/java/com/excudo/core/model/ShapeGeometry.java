@@ -74,7 +74,10 @@ public class ShapeGeometry {
   public long getWidth() { return width; }
   public long getHeight() { return height; }
   public int getRotation() { return rotation; }
-  public double getRotationDegrees() { return rotation / 60000.0; }
+  public double getRotationDegrees() { return getAngle().degrees(); }
+
+  /** The rotation, clockwise. */
+  public com.excudo.core.model.units.Angle getAngle() { return new com.excudo.core.model.units.Angle(rotation); }
 
   /** OOXML a:xfrm/@flipH -- the shape is mirrored across its vertical axis.
    *  For a straight connector, flipH/flipV select which diagonal of the

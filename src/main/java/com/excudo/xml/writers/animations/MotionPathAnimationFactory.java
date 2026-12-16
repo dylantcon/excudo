@@ -70,8 +70,8 @@ public class MotionPathAnimationFactory extends AbstractAnimationFactory {
             decel = 100 - accel;
         }
 
-        cTn.setAttribute("accel", String.valueOf(accel * 1000));
-        cTn.setAttribute("decel", String.valueOf(decel * 1000));
+        cTn.setAttribute("accel", com.excudo.core.model.units.Percent.of(accel).toOoxml());
+        cTn.setAttribute("decel", com.excudo.core.model.units.Percent.of(decel).toOoxml());
     }
 
     @Override

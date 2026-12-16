@@ -296,7 +296,7 @@ public final class ShapeStyleXMLWriter {
         if (alphaPercent != null) {
             int clamped = Math.max(0, Math.min(100, alphaPercent));
             Element alpha = doc.createElementNS(XMLConstants.DRAWING_NS, "a:alpha");
-            alpha.setAttribute("val", String.valueOf(clamped * 1000));
+            alpha.setAttribute("val", com.excudo.core.model.units.Percent.of(clamped).toOoxml());
             clr.appendChild(alpha);
         }
         parent.appendChild(clr);

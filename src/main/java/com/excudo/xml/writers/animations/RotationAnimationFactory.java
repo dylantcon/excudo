@@ -78,7 +78,7 @@ public class RotationAnimationFactory extends AbstractAnimationFactory {
             try { degrees = Integer.parseInt(degreesParam); } catch (NumberFormatException ignored) {}
         }
         Element animRot = document.createElementNS(PRESENTATION_NS, "p:animRot");
-        animRot.setAttribute("by", String.valueOf(degrees * 60000L)); // 60000 units/deg
+        animRot.setAttribute("by", com.excudo.core.model.units.Angle.degrees(degrees).toOoxml());
 
         Element cBhvr = createCommonBehavior(document, binding, "0", binding.getDuration());
         cBhvr.setAttribute("additive", "base");

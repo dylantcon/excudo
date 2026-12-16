@@ -157,9 +157,8 @@ public class ScaleAnimationFactory extends AbstractAnimationFactory {
     private String convertScaleToInteger(String scaleFactor) {
         try {
             double scale = Double.parseDouble(scaleFactor);
-            // PowerPoint uses 100000 = 100%, so multiply by 100000
-            int scaleInt = (int)(scale * 100000);
-            return String.valueOf(scaleInt);
+            // Rounded, not truncated: (int)(1.15 * 100000) is 114999
+            return com.excudo.core.model.units.Percent.fraction(scale).toOoxml();
         } catch (NumberFormatException e) {
             // Default to 100% scale if parsing fails
             return "100000";

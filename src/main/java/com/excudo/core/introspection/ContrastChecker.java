@@ -208,7 +208,7 @@ public final class ContrastChecker {
         NodeList alphas = fill.getElementsByTagNameNS(A, "alpha");
         for (int i = 0; i < alphas.getLength(); i++) {
             try {
-                alpha = Math.min(alpha, Integer.parseInt(((Element) alphas.item(i)).getAttribute("val")) / 100000.0);
+                alpha = Math.min(alpha, com.excudo.core.model.units.Percent.ooxml(((Element) alphas.item(i)).getAttribute("val")).fraction());
             } catch (NumberFormatException ignored) {
                 // a malformed alpha counts as opaque
             }

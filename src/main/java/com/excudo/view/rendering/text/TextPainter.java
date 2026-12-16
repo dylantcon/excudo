@@ -491,7 +491,7 @@ public final class TextPainter {
                                       double baselineY, RenderSurface surface,
                                       SlideRenderContext slideCtx, double zoom,
                                       String placeholderType) {
-        double sizePctFactor = bullet.sizePct() != null ? bullet.sizePct() / 100000.0 : 1.0;
+        double sizePctFactor = bullet.sizePct() != null ? new com.excudo.core.model.units.Percent(bullet.sizePct()).fraction() : 1.0;
 
         // Picture bullet (a:buBlip): draw the referenced image part in a
         // square box the size of the (buSzPct-scaled) first-run font,
