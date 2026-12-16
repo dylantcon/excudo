@@ -26,7 +26,8 @@ public class AddConnectorCommand implements Command, com.excudo.core.commands.Cr
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
     static final Parameter<String> TYPE = Parameter.ofString("type")
-        .description("Connector type: straight, elbow (right angles) or curved; line is a plain line")
+        .description("Connector type: straight, elbow (right angles), curved, routed (right angles round the "
+            + "shapes in the way, with rounded corners; needs fromSpid and toSpid); line is a plain line")
         .llmName("connectorType").defaultValue("straight").build();
     static final Parameter<Long> X = Parameter.ofUnit("x")
         .description("Box form (CLI): left edge").required(false).build();
@@ -58,6 +59,10 @@ public class AddConnectorCommand implements Command, com.excudo.core.commands.Cr
         .description("CLI: start binding spid:site").required(false).build();
     static final Parameter<String> END = Parameter.ofString("end")
         .description("CLI: end binding spid:site").required(false).build();
+    static final Parameter<Long> CORNER_RADIUS = Parameter.ofUnit("corner-radius")
+        .description("routed: how round its corners are (default 12px)").llmName("cornerRadius").required(false).build();
+    static final Parameter<Long> CLEARANCE = Parameter.ofUnit("clearance")
+        .description("routed: how far it keeps from shapes (default its corner radius)").required(false).build();
     static final Parameter<String> PATH = Parameter.ofString("path")
         .description("Custom geometry path: M x y L x y C x1 y1 x2 y2 x y").required(false).build();
 
@@ -67,7 +72,10 @@ public class AddConnectorCommand implements Command, com.excudo.core.commands.Cr
         .llmDescription("Draw a line or arrow. Give fromSpid and toSpid to join two shapes: it runs between "
             + "the sides that face each other and stays attached when they move in PowerPoint. Or give "
             + "x1, y1, x2, y2 for a free line. tailEnd \"triangle\" puts an arrowhead at the end. "
-            + "Shapes inside groups can be joined too.")
+            + "Shapes inside groups can be joined too. connectorType routed finds a path of right angles round "
+            + "every shape in the way, with rounded corners (cornerRadius): for diagrams whose arrows mustn't "
+            + "cross a box. A routed connector is drawn as its own path, so it doesn't follow the shapes if they "
+            + "move later; route it again instead.")
         .parameter(SLIDE)
         .parameter(TYPE)
         .parameter(X)
@@ -85,7 +93,10 @@ public class AddConnectorCommand implements Command, com.excudo.core.commands.Cr
         .parameter(START)
         .parameter(END)
         .parameter(PATH)
+        .parameter(CORNER_RADIUS)
+        .parameter(CLEARANCE)
         .example("add-connector 1 line 100 100 500 0")
+        .example("add-connector 1 routed --from 3 --to 5 --tail-end triangle --corner-radius 12px")
         .example("add-connector 1 elbow 100 100 500 300 --tail-end triangle")
         .example("add-connector 1 straight --from 3 --to 5 --tail-end triangle")
         .build();
@@ -94,10 +105,24 @@ public class AddConnectorCommand implements Command, com.excudo.core.commands.Cr
 
     public static Command fromParameters(CommandParameters p, CommandContext ctx) {
         String type = p.get(TYPE).toLowerCase();
-        if (!java.util.Set.of("line", "straight", "elbow", "curved").contains(type)) {
-            throw new IllegalArgumentException("connectorType must be straight, elbow, curved or line, not '" + type + "'");
+        if (!java.util.Set.of("line", "straight", "elbow", "curved", "routed").contains(type)) {
+            throw new IllegalArgumentException("connectorType must be straight, elbow, curved, routed or line, not '"
+                + type + "'");
         }
         Integer from = p.opt(FROM).orElse(null), to = p.opt(TO).orElse(null);
+        if (type.equals("routed")) {
+            if (from == null || to == null) throw new IllegalArgumentException("a routed connector needs fromSpid and toSpid");
+            long radius = p.opt(CORNER_RADIUS).orElse(12 * com.excudo.core.model.units.Emu.PER_PIXEL);
+            long clearance = p.opt(CLEARANCE).orElse(Math.max(radius, 6 * com.excudo.core.model.units.Emu.PER_PIXEL));
+            Object[] routed = routed(ctx.orchestrator(), p.get(SLIDE), from, to, radius, clearance);
+            com.excudo.core.commands.OutlineOptions outline = com.excudo.core.commands.OutlineOptions.from(p);
+            AddConnectorCommand command = new AddConnectorCommand(p.get(SLIDE), "line", (ShapeGeometry) routed[0],
+                outline.headEnd(), outline.tailEnd(), p.opt(LINE_COLOR).orElse(null), null,
+                null, null, null, null, (String) routed[1], ctx.orchestrator());
+            command.outline = new com.excudo.core.commands.OutlineOptions(
+                outline.lineWidthEmu(), outline.dash(), null, null, null);
+            return command;
+        }
         com.excudo.core.geometry.ConnectorRoute route;
         if (from != null || to != null) {
             if (from == null || to == null) throw new IllegalArgumentException("give both fromSpid and toSpid");
@@ -144,6 +169,49 @@ public class AddConnectorCommand implements Command, com.excudo.core.commands.Cr
         // grouped shapes in slide coordinates, so the route is the same.
         return com.excudo.core.geometry.ConnectorRoute.joining(a.getGeometry(), a.getType().getOoxmlPreset(),
             b.getGeometry(), b.getType().getOoxmlPreset(), bent);
+    }
+
+    /**
+     * A route of right angles from one shape to another, round the slide's
+     * other top-level shapes (connectors and lines don't block), as {box,
+     * path in the box's coordinates}.
+     */
+    private static Object[] routed(PPTXOrchestrator orchestrator, int slide, int from, int to, long radius,
+                                   long clearance) {
+        com.excudo.core.model.ShapeRegistry registry = orchestrator.getShapeRegistry(slide).getData()
+            .orElseThrow(() -> new IllegalArgumentException("Slide " + slide + " not found"));
+        com.excudo.core.model.SlideShape a = registry.getShape(from), b = registry.getShape(to);
+        if (a == null) throw new IllegalArgumentException("Shape with SPID " + from + " not found");
+        if (b == null) throw new IllegalArgumentException("Shape with SPID " + to + " not found");
+        java.util.List<com.excudo.core.geometry.OrthogonalRouter.Box> obstacles = new java.util.ArrayList<>();
+        for (com.excudo.core.model.SlideShape s : registry.getAllShapes()) {
+            if (s == null || s.getGeometry() == null || registry.getParentSpid(s.getSpid()) > 0) continue;
+            if (s.getType() == com.excudo.core.model.SlideShape.ShapeType.CONNECTION
+                    || s.getType() == com.excudo.core.model.SlideShape.ShapeType.LINE
+                    || com.excudo.core.model.OpenPaths.isOpenPath(s.getXmlElement())) continue;
+            ShapeGeometry g = s.getGeometry();
+            if (g.getWidth() <= 0 || g.getHeight() <= 0) continue;
+            obstacles.add(box(g));
+        }
+        java.util.List<double[]> pts = com.excudo.core.geometry.OrthogonalRouter.route(
+            box(a.getGeometry()), box(b.getGeometry()), obstacles, clearance, 4.0 * clearance);
+        if (pts == null) {
+            throw new IllegalArgumentException("No route from SPID " + from + " to SPID " + to
+                + " clears the shapes in the way by " + new com.excudo.core.model.units.Emu(clearance)
+                + "; give a smaller clearance or make room");
+        }
+        double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
+        for (double[] pt : pts) {
+            minX = Math.min(minX, pt[0]); minY = Math.min(minY, pt[1]);
+            maxX = Math.max(maxX, pt[0]); maxY = Math.max(maxY, pt[1]);
+        }
+        long x = Math.round(minX), y = Math.round(minY);
+        ShapeGeometry box = new ShapeGeometry(x, y, Math.round(maxX) - x, Math.round(maxY) - y, 0);
+        return new Object[] {box, com.excudo.core.geometry.OrthogonalRouter.path(pts, x, y, radius)};
+    }
+
+    private static com.excudo.core.geometry.OrthogonalRouter.Box box(ShapeGeometry g) {
+        return com.excudo.core.geometry.OrthogonalRouter.Box.of(g.getX(), g.getY(), g.getWidth(), g.getHeight());
     }
 
     private static int[] parseEndpoint(String binding) {

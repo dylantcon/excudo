@@ -177,10 +177,13 @@ public final class LayoutValidator {
         for (int i = 0; i < shapes.size(); i++) {
             SlideShape a = shapes.get(i);
             if (a.getGeometry() == null) continue;
+            // A line drawn as a path (a routed arrow) runs between shapes, like a connector
+            if (com.excudo.core.model.OpenPaths.isOpenPath(a.getXmlElement())) continue;
 
             for (int j = i + 1; j < shapes.size(); j++) {
                 SlideShape b = shapes.get(j);
                 if (b.getGeometry() == null) continue;
+                if (com.excudo.core.model.OpenPaths.isOpenPath(b.getXmlElement())) continue;
                 if (composed(a, b)) continue;
 
                 if (collisionDetector.areShapesColliding(a, b)) {

@@ -836,14 +836,22 @@ public class ShapeWriter {
       off.setAttribute("y", String.valueOf(geometry.getY()));
       xfrm.appendChild(off);
       Element ext = document.createElementNS(XMLConstants.DRAWING_NS, "a:ext");
-      ext.setAttribute("cx", String.valueOf(geometry.getWidth()));
-      ext.setAttribute("cy", String.valueOf(geometry.getHeight()));
+      boolean freeform = effectivePath != null && !effectivePath.isEmpty();
+      // A freeform's path space is its box: at least 1 EMU each way (a straight run is 0 high)
+      long cx = freeform ? Math.max(1, geometry.getWidth()) : geometry.getWidth();
+      long cy = freeform ? Math.max(1, geometry.getHeight()) : geometry.getHeight();
+      ext.setAttribute("cx", String.valueOf(cx));
+      ext.setAttribute("cy", String.valueOf(cy));
       xfrm.appendChild(ext);
       spPr.appendChild(xfrm);
 
       // Geometry
-      if (effectivePath != null && !effectivePath.isEmpty()) {
-        spPr.appendChild(createCustomGeometry(effectivePath));
+      if (freeform) {
+        Element custGeom = createCustomGeometry(effectivePath);
+        Element path = (Element) custGeom.getElementsByTagNameNS(XMLConstants.DRAWING_NS, "path").item(0);
+        path.setAttribute("w", String.valueOf(cx));
+        path.setAttribute("h", String.valueOf(cy));
+        spPr.appendChild(custGeom);
       } else {
         Element prstGeom = document.createElementNS(XMLConstants.DRAWING_NS, "a:prstGeom");
         String geomType = mapConnectorType(connectorType);
@@ -906,6 +914,16 @@ public class ShapeWriter {
       fontRef.appendChild(fontSchemeClr);
       style.appendChild(fontRef);
       cxnSp.appendChild(style);
+
+      if (freeform) {
+        // PowerPoint won't open a connector (p:cxnSp) with a custom path: a line
+        // along a path of its own is a freeform shape, as PowerPoint writes one
+        document.renameNode(cxnSp, XMLConstants.PRESENTATION_NS, "p:sp");
+        document.renameNode(nvCxnSpPr, XMLConstants.PRESENTATION_NS, "p:nvSpPr");
+        while (cNvCxnSpPr.getFirstChild() != null) cNvCxnSpPr.removeChild(cNvCxnSpPr.getFirstChild());
+        document.renameNode(cNvCxnSpPr, XMLConstants.PRESENTATION_NS, "p:cNvSpPr");
+        cNvPr.setAttribute("name", "Freeform " + spid);
+      }
 
       shapeTree.appendChild(cxnSp);
 

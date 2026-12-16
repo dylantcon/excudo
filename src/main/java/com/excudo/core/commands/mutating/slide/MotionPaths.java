@@ -43,6 +43,8 @@ public final class MotionPaths {
         TravelPath.Route route;
         if (toSpid != null) {
             route = TravelPath.straight(cx, cy, g.getX() + g.getWidth() / 2.0, g.getY() + g.getHeight() / 2.0);
+        } else if (com.excudo.core.model.OpenPaths.isOpenPath(other.getXmlElement())) {
+            route = alongPath(other);
         } else if (isLine(other)) {
             Element xml = other.getXmlElement();
             Element xfrm = firstElement(xml, "xfrm");
@@ -89,6 +91,10 @@ public final class MotionPaths {
         SlideShape line = orchestrator.getShapeRegistry(slide).getData().map(r -> r.getShape(lineSpid)).orElse(null);
         if (line == null || line.getGeometry() == null) throw new IllegalArgumentException("No shape with SPID " + lineSpid + " on slide " + slide);
         if (!isLine(line)) throw new IllegalArgumentException("SPID " + lineSpid + " isn't a line or connector");
+        if (com.excudo.core.model.OpenPaths.isOpenPath(line.getXmlElement())) {
+            TravelPath.Route along = alongPath(line);
+            return reverse ? along.end() : along.start();
+        }
         Element xml = line.getXmlElement();
         Element xfrm = firstElement(xml, "xfrm");
         Element geom = firstElement(xml, "prstGeom");
@@ -106,7 +112,32 @@ public final class MotionPaths {
         Element geom = firstElement(xml, "prstGeom");
         String prst = geom != null ? geom.getAttribute("prst") : "";
         return (xml != null && "cxnSp".equals(xml.getLocalName())) || prst.equals("line")
+            || com.excudo.core.model.OpenPaths.isOpenPath(xml)
             || prst.startsWith("straightConnector") || prst.startsWith("bentConnector") || prst.startsWith("curvedConnector");
+    }
+
+    /** Along a line drawn as a path (a routed arrow): its runs and curves, on the slide. */
+    private static TravelPath.Route alongPath(SlideShape shape) {
+        ShapeGeometry g = shape.getGeometry();
+        String path = com.excudo.core.model.OpenPaths.pathOf(shape.getXmlElement(), g.getWidth(), g.getHeight());
+        if (path == null) throw new IllegalArgumentException("SPID " + shape.getSpid() + "'s path can't be followed");
+        String[] t = path.trim().split("\\s+");
+        TravelPath.Route route = new TravelPath.Route();
+        double ox = g.getX(), oy = g.getY();
+        for (int i = 0; i < t.length; ) {
+            switch (t[i]) {
+                case "M" -> { route.start(ox + Double.parseDouble(t[i + 1]), oy + Double.parseDouble(t[i + 2])); i += 3; }
+                case "L" -> { route.line(ox + Double.parseDouble(t[i + 1]), oy + Double.parseDouble(t[i + 2])); i += 3; }
+                case "C" -> {
+                    route.cubic(ox + Double.parseDouble(t[i + 1]), oy + Double.parseDouble(t[i + 2]),
+                        ox + Double.parseDouble(t[i + 3]), oy + Double.parseDouble(t[i + 4]),
+                        ox + Double.parseDouble(t[i + 5]), oy + Double.parseDouble(t[i + 6]));
+                    i += 7;
+                }
+                default -> i++;
+            }
+        }
+        return route;
     }
 
     private static boolean isRound(SlideShape shape) {

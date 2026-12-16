@@ -104,8 +104,8 @@ public final class ScriptSynthesizer {
         for (SlideStateDiff.ShapeAdded added : diff.added()) {
             ShapeSnapshot s = added.shape();
             if (consumedSpids.contains(s.spid())) continue;
-            if (s.type() == com.excudo.core.model.SlideShape.ShapeType.CONNECTION
-                    && s.connectorAttachment() != null) {
+            // Connectors, and lines drawn as paths (which carry their path the same way)
+            if (s.connectorAttachment() != null) {
                 consumedSpids.add(s.spid());
                 deferredConnectors.add(s);
             }
@@ -464,8 +464,13 @@ public final class ScriptSynthesizer {
         for (ShapeSnapshot s : connectors) {
             com.excudo.core.model.ConnectorAttachment c = s.connectorAttachment();
             String lineColor = extractLineColor(s.style());
+            // Where and how big only: a line drawn as a path carries its path as customPath,
+            // not as the parsed geometry its snapshot has
+            com.excudo.core.model.ShapeGeometry g = s.geometry();
+            com.excudo.core.model.ShapeGeometry box = new com.excudo.core.model.ShapeGeometry(g.getX(), g.getY(),
+                g.getWidth(), g.getHeight(), g.getRotation(), g.isFlipH(), g.isFlipV());
             CommandSpec.AddConnectorSpec spec = new CommandSpec.AddConnectorSpec(
-                slideNumber, c.connectorType(), s.geometry(),
+                slideNumber, c.connectorType(), box,
                 c.headEnd(), c.tailEnd(), lineColor,
                 c.startSpid(), c.startIdx(), c.endSpid(), c.endIdx(),
                 c.customPath(), s.name(), s.spid(),

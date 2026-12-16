@@ -101,7 +101,7 @@ public final class SlideStateBuilder {
             com.excudo.core.model.ConnectorAttachment conn =
                 s.getType() == SlideShape.ShapeType.CONNECTION
                     ? extractConnectorAttachment(s)
-                    : null;
+                    : openPathAttachment(s);
             com.excudo.core.model.BlipRef blip =
                 s.getType() == SlideShape.ShapeType.PICTURE
                     ? extractBlipRef(s, slideNumber)
@@ -236,6 +236,22 @@ public final class SlideStateBuilder {
         return new com.excudo.core.model.ConnectorAttachment(
             connectorType, startSpid, startIdx, endSpid, endIdx,
             headEnd, tailEnd, customPath);
+    }
+
+    /**
+     * A line drawn as a path of its own (a routed arrow, a PowerPoint
+     * freeform line), as a connector carrying that path, so a slide script
+     * copies it as one. Null for anything else, or a path it can't express.
+     */
+    private static com.excudo.core.model.ConnectorAttachment openPathAttachment(SlideShape s) {
+        org.w3c.dom.Element root = s.getXmlElement();
+        if (s.getType() != SlideShape.ShapeType.CUSTOM_GEOMETRY || !com.excudo.core.model.OpenPaths.isOpenPath(root)
+                || s.getGeometry() == null) return null;
+        String path = com.excudo.core.model.OpenPaths.pathOf(root, s.getGeometry().getWidth(), s.getGeometry().getHeight());
+        if (path == null) return null;
+        org.w3c.dom.Element ln = firstDescendantElement(firstDescendantElement(root, "spPr"), "ln");
+        return new com.excudo.core.model.ConnectorAttachment("line", null, null, null, null,
+            ln != null ? lineEndType(ln, "headEnd") : null, ln != null ? lineEndType(ln, "tailEnd") : null, path);
     }
 
     private static String findPresetGeom(org.w3c.dom.Element shape) {
