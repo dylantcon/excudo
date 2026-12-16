@@ -89,8 +89,43 @@ public class ComponentsTest {
         assertTrue(orchestrator.savePresentation(out).isSuccess());
         PPTXDocument reopened = PPTXDocument.loadFromZip(out);
         ComponentDefinition d = ComponentStore.list(reopened).get("project-tile");
-        assertNotNull("kept as a presentation tag", d);
+        assertNotNull("kept in the deck", d);
         assertEquals(java.util.List.of("title"), java.util.List.copyOf(d.params().keySet()));
+        assertTrue("as a custom XML part", reopened.hasPart("customXml/item1.xml"));
+        assertTrue(reopened.hasPart("customXml/itemProps1.xml"));
+    }
+
+    @Test
+    public void componentsMoveBetweenDecks() throws Exception {
+        run(define("{\\\"title\\\":\\\"" + body + ".text\\\"}"));
+        java.nio.file.Path dir = Files.createTempDirectory("components");
+        String library = dir.resolve("tiles.xml").toString().replace('\\', '/');
+        String exported = run("{\"type\":\"export-components\",\"filename\":\"" + library + "\"}");
+        assertTrue(exported, exported.contains("wrote project-tile"));
+        File deck = dir.resolve("source.pptx").toFile();
+        assertTrue(orchestrator.savePresentation(deck).isSuccess());
+
+        // A second deck: nothing in it yet
+        orchestrator = new PPTXOrchestratorImpl();
+        orchestrator.initialize(PresentationScaffolder.scaffoldDocument("excudo"));
+        orchestrator.createSlide(1, "Elsewhere", "slideLayout7");
+        dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new CheckingInvoker(orchestrator));
+        assertTrue(run(place(1, "1in", "1in", "{}")).contains("No component named 'project-tile'"));
+
+        String imported = run("{\"type\":\"import-components\",\"filename\":\"" + library + "\"}");
+        assertTrue(imported, imported.contains("import-components: project-tile (title)"));
+        String placed = run(place(1, "1in", "1in", "{\\\"title\\\":\\\"Api\\\"}"));
+        assertTrue(placed, placed.contains("project-tile is group SPID"));
+
+        String again = run("{\"type\":\"import-components\",\"filename\":\"" + deck.toString().replace('\\', '/') + "\"}");
+        assertTrue("a name it has already is refused: " + again, again.contains("already has project-tile; pass replace true"));
+        String replaced = run("{\"type\":\"import-components\",\"filename\":\""
+            + deck.toString().replace('\\', '/') + "\",\"replace\":true}");
+        assertTrue("straight from another deck: " + replaced, replaced.contains("replaced project-tile"));
+        assertEquals(1, ComponentStore.list(orchestrator.getContext().get().getDocument()).size());
+
+        String missing = run("{\"type\":\"import-components\",\"filename\":\"" + library + "\",\"names\":\"badge\"}");
+        assertTrue(missing, missing.contains("tiles.xml has no component named 'badge'; it has project-tile"));
     }
 
     @Test

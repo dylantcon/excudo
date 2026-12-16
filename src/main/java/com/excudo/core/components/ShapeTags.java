@@ -21,6 +21,11 @@ import java.util.Map;
  */
 public final class ShapeTags {
 
+    static final String P = "http://schemas.openxmlformats.org/presentationml/2006/main";
+    static final String R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    static final String TAGS_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/tags";
+    static final String TAGS_TYPE = "application/vnd.openxmlformats-officedocument.presentationml.tags+xml";
+
     private ShapeTags() {}
 
     /** What {@link #write} added, so it can be taken away again. */
@@ -32,10 +37,10 @@ public final class ShapeTags {
         if (doc == null || shape == null) return out;
         Element ref = tagsRef(shape);
         if (ref == null) return out;
-        String part = partFor(doc, slide, ref.getAttributeNS(ComponentStore.R, "id"));
+        String part = partFor(doc, slide, ref.getAttributeNS(R, "id"));
         Document tags = part == null ? null : doc.getXmlPart(part);
         if (tags == null) return out;
-        NodeList all = tags.getElementsByTagNameNS(ComponentStore.P, "tag");
+        NodeList all = tags.getElementsByTagNameNS(P, "tag");
         for (int i = 0; i < all.getLength(); i++) {
             Element t = (Element) all.item(i);
             out.put(t.getAttribute("name"), t.getAttribute("val"));
@@ -53,26 +58,26 @@ public final class ShapeTags {
         javax.xml.parsers.DocumentBuilderFactory f = javax.xml.parsers.DocumentBuilderFactory.newInstance();
         f.setNamespaceAware(true);
         Document part = f.newDocumentBuilder().newDocument();
-        Element list = part.createElementNS(ComponentStore.P, "p:tagLst");
-        list.setAttributeNS("http://www.w3.org/2000/xmlns/", "xmlns:p", ComponentStore.P);
+        Element list = part.createElementNS(P, "p:tagLst");
+        list.setAttributeNS("http://www.w3.org/2000/xmlns/", "xmlns:p", P);
         part.appendChild(list);
         for (Map.Entry<String, String> e : tags.entrySet()) {
-            Element tag = part.createElementNS(ComponentStore.P, "p:tag");
+            Element tag = part.createElementNS(P, "p:tag");
             tag.setAttribute("name", e.getKey().toUpperCase(Locale.ROOT));
             tag.setAttribute("val", e.getValue());
             list.appendChild(tag);
         }
         doc.putXmlPart(partName, part);
         ContentTypesModel types = doc.getContentTypes();
-        types.addOverride("/" + partName, ComponentStore.TAGS_TYPE);
+        types.addOverride("/" + partName, TAGS_TYPE);
         doc.markContentTypesDirty();
-        String rid = relationships.addMediaRelationship(slide, ComponentStore.TAGS_REL, "../tags/tag" + n + ".xml");
+        String rid = relationships.addMediaRelationship(slide, TAGS_REL, "../tags/tag" + n + ".xml");
 
         // p:custDataLst goes after the placeholder and media elements, before extLst
         Element nvPr = nvPr(shape);
-        Element cust = shape.getOwnerDocument().createElementNS(ComponentStore.P, "p:custDataLst");
-        Element ref = shape.getOwnerDocument().createElementNS(ComponentStore.P, "p:tags");
-        ref.setAttributeNS(ComponentStore.R, "r:id", rid);
+        Element cust = shape.getOwnerDocument().createElementNS(P, "p:custDataLst");
+        Element ref = shape.getOwnerDocument().createElementNS(P, "p:tags");
+        ref.setAttributeNS(R, "r:id", rid);
         cust.appendChild(ref);
         Node extLst = null;
         for (Node c = nvPr.getFirstChild(); c != null; c = c.getNextSibling()) {

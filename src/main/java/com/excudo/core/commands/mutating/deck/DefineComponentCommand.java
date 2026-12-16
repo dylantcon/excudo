@@ -103,7 +103,7 @@ public class DefineComponentCommand implements Command, ReportsNotes {
             PPTXDocument doc = ctx.getDocument();
             ComponentDefinition def = Components.define(orchestrator, slideNumber, groupSpid, name, params);
             boolean replacing = ComponentStore.list(doc).containsKey(def.name());
-            before = PartSnapshot.of(doc, DefineComponentCommand::touches);
+            before = PartSnapshot.of(doc, ComponentStore::touches);
             ComponentStore.put(doc, ctx.getRelationshipManager(), def);
             notes.add("NOTE: define-component: " + def.name() + (replacing ? " replaced" : " defined")
                 + (def.params().isEmpty() ? " with no parameters" : ", parameters " + String.join(", ", def.params().keySet()))
@@ -114,12 +114,6 @@ public class DefineComponentCommand implements Command, ReportsNotes {
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         }
-    }
-
-    /** Parts a definition can create or change. */
-    private static boolean touches(String part) {
-        return part.startsWith("ppt/tags/") || part.equals("ppt/presentation.xml")
-            || part.equals("ppt/_rels/presentation.xml.rels") || part.equals("[Content_Types].xml");
     }
 
     @Override

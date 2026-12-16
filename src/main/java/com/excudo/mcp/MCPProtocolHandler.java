@@ -63,7 +63,8 @@ public class MCPProtocolHandler {
             + "number count to the value its shape shows. set-transition morph glides shapes with the "
             + "same name from the slide before into place.",
         "8. For a design you'll repeat (a tile, a badge, a card), build one, group it, define-component it "
-            + "naming what varies, then place-component it wherever it's needed.",
+            + "naming what varies, then place-component it wherever it's needed. export-components writes them "
+            + "to a library; import-components brings them in from one, or from another deck.",
         "9. Sizes and positions take units (\"1in\", \"72pt\"); a bare number is EMU when it's "
             + "10000 or more (914400 EMU = 1 inch), and points below that.",
         "10. Changes stay in memory until a save command; a save that fails fails its batch. A save "

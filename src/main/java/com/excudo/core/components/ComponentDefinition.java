@@ -1,10 +1,10 @@
 package com.excudo.core.components;
 
-import com.google.gson.Gson;
 import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -79,37 +79,63 @@ public record ComponentDefinition(String name, int sourceGroupSpid, long originX
 
     // ========== Stored form ==========
 
-    private static final Gson GSON = new Gson();
-
-    public String toJson() {
-        JsonObject o = new JsonObject();
-        o.addProperty("name", name);
-        o.addProperty("sourceGroupSpid", sourceGroupSpid);
-        o.addProperty("originX", originX);
-        o.addProperty("originY", originY);
-        o.addProperty("width", width);
-        o.addProperty("height", height);
-        JsonObject ps = new JsonObject();
+    /**
+     * The definition as XML, in {@link ComponentStore#NS}:
+     * {@code <component name width height originX originY sourceGroupSpid>},
+     * a {@code <param name>} with a {@code <binds spid property/>} per
+     * binding, then the {@code <script>} (its JSON as text).
+     */
+    public Element toXml(Document owner) {
+        Element c = owner.createElementNS(ComponentStore.NS, "component");
+        c.setAttribute("name", name);
+        c.setAttribute("width", Long.toString(width));
+        c.setAttribute("height", Long.toString(height));
+        c.setAttribute("originX", Long.toString(originX));
+        c.setAttribute("originY", Long.toString(originY));
+        c.setAttribute("sourceGroupSpid", Integer.toString(sourceGroupSpid));
         params.forEach((k, bs) -> {
-            JsonArray a = new JsonArray();
-            bs.forEach(b -> a.add(b.toString()));
-            ps.add(k, a);
+            Element p = owner.createElementNS(ComponentStore.NS, "param");
+            p.setAttribute("name", k);
+            for (Binding b : bs) {
+                Element e = owner.createElementNS(ComponentStore.NS, "binds");
+                e.setAttribute("spid", Integer.toString(b.spid()));
+                e.setAttribute("property", b.property());
+                p.appendChild(e);
+            }
+            c.appendChild(p);
         });
-        o.add("params", ps);
-        o.add("script", JsonParser.parseString(script));
-        return GSON.toJson(o);
+        Element sc = owner.createElementNS(ComponentStore.NS, "script");
+        sc.setTextContent(script);
+        c.appendChild(sc);
+        return c;
     }
 
-    public static ComponentDefinition fromJson(String json) {
-        JsonObject o = JsonParser.parseString(json).getAsJsonObject();
+    public static ComponentDefinition fromXml(Element c) {
         Map<String, List<Binding>> params = new LinkedHashMap<>();
-        for (Map.Entry<String, JsonElement> e : o.getAsJsonObject("params").entrySet()) {
-            List<Binding> bs = new ArrayList<>();
-            e.getValue().getAsJsonArray().forEach(b -> bs.add(Binding.parse(b.getAsString())));
-            params.put(e.getKey(), bs);
+        String script = null;
+        for (Node n = c.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (!(n instanceof Element e)) continue;
+            if ("param".equals(e.getLocalName())) {
+                List<Binding> bs = new ArrayList<>();
+                for (Node m = e.getFirstChild(); m != null; m = m.getNextSibling()) {
+                    if (m instanceof Element b && "binds".equals(b.getLocalName())) {
+                        bs.add(Binding.parse(b.getAttribute("spid") + "." + b.getAttribute("property")));
+                    }
+                }
+                params.put(e.getAttribute("name"), bs);
+            } else if ("script".equals(e.getLocalName())) {
+                script = e.getTextContent();
+            }
         }
-        return new ComponentDefinition(o.get("name").getAsString(), o.get("sourceGroupSpid").getAsInt(),
-            o.get("originX").getAsLong(), o.get("originY").getAsLong(), o.get("width").getAsLong(),
-            o.get("height").getAsLong(), params, GSON.toJson(o.get("script")));
+        String name = c.getAttribute("name");
+        if (script == null) throw new IllegalArgumentException("Component " + name + " has no script");
+        JsonParser.parseString(script).getAsJsonArray(); // fail here, not when it's placed
+        try {
+            return new ComponentDefinition(name, Integer.parseInt(c.getAttribute("sourceGroupSpid")),
+                Long.parseLong(c.getAttribute("originX")), Long.parseLong(c.getAttribute("originY")),
+                Long.parseLong(c.getAttribute("width")), Long.parseLong(c.getAttribute("height")), params, script);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Component " + name + " is missing a size, origin or group id");
+        }
     }
 }
