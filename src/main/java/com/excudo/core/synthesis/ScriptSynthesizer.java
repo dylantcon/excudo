@@ -469,7 +469,8 @@ public final class ScriptSynthesizer {
                 c.headEnd(), c.tailEnd(), lineColor,
                 c.startSpid(), c.startIdx(), c.endSpid(), c.endIdx(),
                 c.customPath(), s.name(), s.spid(),
-                s.style() != null ? s.style().getLine() : null);
+                s.style() != null ? s.style().getLine() : null,
+                s.style() != null ? s.style().getGlow() : null);
             builder.add(spec);
             addShapeBySpid.put(s.spid(), spec);
 

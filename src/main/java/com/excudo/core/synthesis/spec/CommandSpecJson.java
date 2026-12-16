@@ -373,6 +373,12 @@ public final class CommandSpecJson {
                 s.getAdjustments().forEach(adj::addProperty);
                 o.add("adjust", adj);
             }
+            if (s.getGlow() != null) {
+                JsonObject g = new JsonObject();
+                g.add("color", ctx.serialize(s.getGlow().color(), TextColor.class));
+                g.addProperty("radiusEMU", s.getGlow().radiusEmu());
+                o.add("glow", g);
+            }
             return o;
         }
         @Override
@@ -387,7 +393,13 @@ public final class CommandSpecJson {
                 o.getAsJsonObject("adjust").entrySet()
                     .forEach(e -> adjust.put(e.getKey(), e.getValue().getAsLong()));
             }
-            return ShapeStyle.of(fill, line, ref).withAdjustments(adjust);
+            com.excudo.core.model.ShapeGlow glow = null;
+            if (o.has("glow")) {
+                JsonObject g = o.getAsJsonObject("glow");
+                glow = new com.excudo.core.model.ShapeGlow(ctx.deserialize(g.get("color"), TextColor.class),
+                    g.get("radiusEMU").getAsLong());
+            }
+            return ShapeStyle.of(fill, line, ref).withAdjustments(adjust).withGlow(glow);
         }
     }
 

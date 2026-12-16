@@ -15,6 +15,8 @@ public final class ShapeStyle {
     /** The preset geometry's adjust values (a:avLst gd), such as a rounded
      *  rectangle's corner ("adj"). Empty = the preset's defaults. */
     private final java.util.SortedMap<String, Long> adjustments;
+    /** Its glow (set-glow), or null for none. */
+    private final ShapeGlow glow;
 
     private ShapeStyle(ShapeFill fill, ShapeLine line, ThemeStyleRef themeStyle) {
         this(fill, line, themeStyle, null);
@@ -22,6 +24,12 @@ public final class ShapeStyle {
 
     private ShapeStyle(ShapeFill fill, ShapeLine line, ThemeStyleRef themeStyle,
                        java.util.Map<String, Long> adjustments) {
+        this(fill, line, themeStyle, adjustments, null);
+    }
+
+    private ShapeStyle(ShapeFill fill, ShapeLine line, ThemeStyleRef themeStyle,
+                       java.util.Map<String, Long> adjustments, ShapeGlow glow) {
+        this.glow = glow;
         this.fill = fill;
         this.line = line;
         this.themeStyle = themeStyle;
@@ -32,8 +40,15 @@ public final class ShapeStyle {
 
     /** A copy with these preset adjust values (replacing any it had). */
     public ShapeStyle withAdjustments(java.util.Map<String, Long> adjustments) {
-        return new ShapeStyle(fill, line, themeStyle, adjustments);
+        return new ShapeStyle(fill, line, themeStyle, adjustments, glow);
     }
+
+    /** A copy with this glow (null for none). */
+    public ShapeStyle withGlow(ShapeGlow glow) {
+        return new ShapeStyle(fill, line, themeStyle, adjustments, glow);
+    }
+
+    public ShapeGlow getGlow() { return glow; }
 
     public java.util.SortedMap<String, Long> getAdjustments() { return adjustments; }
 
@@ -77,11 +92,12 @@ public final class ShapeStyle {
         return java.util.Objects.equals(fill, that.fill)
             && java.util.Objects.equals(line, that.line)
             && java.util.Objects.equals(themeStyle, that.themeStyle)
-            && adjustments.equals(that.adjustments);
+            && adjustments.equals(that.adjustments)
+            && java.util.Objects.equals(glow, that.glow);
     }
 
     @Override
     public int hashCode() {
-        return java.util.Objects.hash(fill, line, themeStyle, adjustments);
+        return java.util.Objects.hash(fill, line, themeStyle, adjustments, glow);
     }
 }

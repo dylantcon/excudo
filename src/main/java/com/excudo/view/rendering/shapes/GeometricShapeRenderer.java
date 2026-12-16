@@ -397,6 +397,31 @@ public class GeometricShapeRenderer implements ModelShapeRenderer {
             surface.restore();
         }
 
+        // Glow pass: what the shape paints, thickened by the glow's radius and
+        // blurred, in the glow colour -- a halo round a filled shape, a soft
+        // band along a line. Matched by eye against PowerPoint's own export
+        // (the halo is strongest at the edge and gone by the radius).
+        ShapeStyleExtractor.GlowStyle glow = ShapeStyleExtractor.resolveGlow(shape, slideCtx);
+        if (glow != null && (hasFill || line.isVisible())) {
+            double r = glow.radiusPx();
+            surface.save();
+            if (flip) applyFlip(surface, bounds, geom.isFlipH(), geom.isFlipV());
+            surface.beginBlurLayer(r * 0.6);
+            surface.setFill(glow.color());
+            surface.setStroke(glow.color());
+            surface.setLineJoin(com.excudo.core.rendering.surface.StrokeJoin.ROUND);
+            surface.setLineCap(com.excudo.core.rendering.surface.StrokeCap.ROUND);
+            surface.setLineDashes();
+            for (GeometryResolver.ResolvedPath p : resolved.paths()) {
+                trace(surface, p.segments(), ox, oy);
+                if (hasFill && p.fill() != GeometryPath.FillMode.NONE) surface.fillPath();
+                surface.setLineWidth((line.isVisible() ? line.widthPixels() : 0) + r * 0.9);
+                surface.strokePath();
+            }
+            surface.endBlurLayer();
+            surface.restore();
+        }
+
         // Body: ALL fillable paths first (definition order -- action
         // buttons and 3D-ish presets layer norm/lighten/darken back to
         // front), then ALL strokes on top. PowerPoint never buries a

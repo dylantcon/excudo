@@ -60,7 +60,8 @@ public class MCPProtocolHandler {
             + "shape. animationType draw reveals a line or arrow from its start; travel moves a shape to "
             + "another (toSpid) or along a connector or around a shape (alongSpid); shake shakes it; bounce: true "
             + "makes a fly-in or zoom land with a bounce. flow-along sends dots along a connector on a loop. "
-            + "count-up makes a "
+            + "set-glow gives a shape or line a "
+            + "soft glow; pulse-glow makes it glow on a click, briefly or to stay lit. count-up makes a "
             + "number count to the value its shape shows. set-transition morph glides shapes with the "
             + "same name from the slide before into place.",
         "8. For a design you'll repeat (a tile, a badge, a card), build one, group it, define-component it "

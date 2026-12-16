@@ -806,6 +806,24 @@ public final class ShapeStyleExtractor {
         return null;
     }
 
+    /** A glow: its colour (with its alpha) and how far it reaches, in pixels. */
+    public record GlowStyle(SurfacePaint.Solid color, double radiusPx) {}
+
+    /** The shape's a:glow, from its spPr effect list, or null. */
+    public static GlowStyle resolveGlow(SlideShape shape, SlideRenderContext slideCtx) {
+        if (shape == null || shape.getXmlElement() == null) return null;
+        Element spPr = getChild(shape.getXmlElement(), "p:spPr");
+        Element effectLst = spPr != null ? getChild(spPr, "a:effectLst") : null;
+        Element glow = effectLst != null ? getChild(effectLst, "a:glow") : null;
+        if (glow == null) return null;
+        double radEmu = 0;
+        try { radEmu = Double.parseDouble(glow.getAttribute("rad")); } catch (NumberFormatException ignored) {}
+        if (radEmu <= 0) return null;
+        SurfacePaint parsed = parseColorElement(glow, slideCtx);
+        if (!(parsed instanceof SurfacePaint.Solid color)) return null;
+        return new GlowStyle(color, emuToPx(radEmu));
+    }
+
     /**
      * Extract outer shadow properties from a shape's effectLst.
      * Returns null if no shadow is defined.

@@ -71,7 +71,42 @@ public final class ShapeStyleReader {
         ShapeLine line = readLine(spEl);
         ThemeStyleRef themeRef = readThemeStyleRef(spEl, shape.isTextBox());
 
-        return ShapeStyle.of(fill, line, themeRef).withAdjustments(readAdjustments(spEl));
+        return ShapeStyle.of(fill, line, themeRef).withAdjustments(readAdjustments(spEl)).withGlow(readGlow(spEl));
+    }
+
+    /** The shape's a:glow (spPr effect list), its colour carrying its alpha, or null. */
+    private static com.excudo.core.model.ShapeGlow readGlow(Element spEl) {
+        Element spPr = null, effectLst = null, glow = null;
+        for (org.w3c.dom.Node n = spEl.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof Element e && "spPr".equals(e.getLocalName())) spPr = e;
+        }
+        if (spPr != null) for (org.w3c.dom.Node n = spPr.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof Element e && "effectLst".equals(e.getLocalName())) effectLst = e;
+        }
+        if (effectLst != null) for (org.w3c.dom.Node n = effectLst.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof Element e && "glow".equals(e.getLocalName())) glow = e;
+        }
+        if (glow == null) return null;
+        long rad;
+        try { rad = Long.parseLong(glow.getAttribute("rad")); } catch (NumberFormatException e) { return null; }
+        if (rad <= 0) return null;
+        for (org.w3c.dom.Node n = glow.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (!(n instanceof Element c)) continue;
+            TextColor color = switch (c.getLocalName()) {
+                case "srgbClr" -> TextColor.hex(c.getAttribute("val"));
+                case "schemeClr" -> TextColor.scheme(c.getAttribute("val"));
+                default -> null;
+            };
+            if (color == null) continue;
+            for (org.w3c.dom.Node m = c.getFirstChild(); m != null; m = m.getNextSibling()) {
+                if (m instanceof Element a && "alpha".equals(a.getLocalName())) {
+                    try { color = color.withAlpha(Integer.parseInt(a.getAttribute("val"))); }
+                    catch (NumberFormatException ignored) { /* malformed: opaque */ }
+                }
+            }
+            return new com.excudo.core.model.ShapeGlow(color, rad);
+        }
+        return null;
     }
 
     /** The preset geometry's adjust values: a:prstGeom/a:avLst/a:gd fmla="val N". */

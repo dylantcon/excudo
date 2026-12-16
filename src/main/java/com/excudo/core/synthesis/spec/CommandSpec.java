@@ -528,7 +528,8 @@ public sealed interface CommandSpec permits
             String customPath,
             String name,
             Integer sourceSpidHint,
-            com.excudo.core.model.ShapeLine line) implements CommandSpec {
+            com.excudo.core.model.ShapeLine line,
+            com.excudo.core.model.ShapeGlow glow) implements CommandSpec {
         public AddConnectorSpec {
             validateSlide(slideNumber);
             Objects.requireNonNull(geometry, "geometry");
@@ -540,13 +541,22 @@ public sealed interface CommandSpec permits
                 String headEnd, String tailEnd, String lineColor, Integer startSpid, Integer startIdx,
                 Integer endSpid, Integer endIdx, String customPath, String name, Integer sourceSpidHint) {
             this(slideNumber, connectorType, geometry, headEnd, tailEnd, lineColor, startSpid, startIdx,
-                endSpid, endIdx, customPath, name, sourceSpidHint, null);
+                endSpid, endIdx, customPath, name, sourceSpidHint, null, null);
+        }
+
+        /** With the full line, no glow. */
+        public AddConnectorSpec(int slideNumber, String connectorType, ShapeGeometry geometry,
+                String headEnd, String tailEnd, String lineColor, Integer startSpid, Integer startIdx,
+                Integer endSpid, Integer endIdx, String customPath, String name, Integer sourceSpidHint,
+                com.excudo.core.model.ShapeLine line) {
+            this(slideNumber, connectorType, geometry, headEnd, tailEnd, lineColor, startSpid, startIdx,
+                endSpid, endIdx, customPath, name, sourceSpidHint, line, null);
         }
 
         /** A copy on another slide or with other endpoints, keeping everything else. */
         public AddConnectorSpec with(int slide, Integer startSpid, Integer endSpid) {
             return new AddConnectorSpec(slide, connectorType, geometry, headEnd, tailEnd, lineColor,
-                startSpid, startIdx, endSpid, endIdx, customPath, name, sourceSpidHint, line);
+                startSpid, startIdx, endSpid, endIdx, customPath, name, sourceSpidHint, line, glow);
         }
     }
 

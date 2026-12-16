@@ -52,6 +52,7 @@ public final class ShapeStyleXMLWriter {
             writeFill(doc, spPr, style.getFill());
             writeLine(doc, spPr, style.getLine());
             if (!style.getAdjustments().isEmpty()) writeAdjustments(doc, spPr, style.getAdjustments());
+            if (style.getGlow() != null) writeGlow(doc, spPr, style.getGlow());
         }
 
         // Replace any pre-existing p:style siblings (idempotent re-style). Without this,
@@ -76,6 +77,40 @@ public final class ShapeStyleXMLWriter {
                 shapeElem.appendChild(styleElem);
             }
         }
+    }
+
+    /**
+     * The glow into spPr's a:effectLst (made after the outline if it has
+     * none), replacing any glow it had, ahead of shadows as the schema orders.
+     */
+    public static void writeGlow(Document doc, Element spPr, com.excudo.core.model.ShapeGlow glow) {
+        String a = "http://schemas.openxmlformats.org/drawingml/2006/main";
+        Element effectLst = findChild(spPr, "a:effectLst");
+        if (effectLst == null) {
+            effectLst = doc.createElementNS(a, "a:effectLst");
+            org.w3c.dom.Node before = null;
+            for (org.w3c.dom.Node n = spPr.getFirstChild(); n != null && before == null; n = n.getNextSibling()) {
+                if (n instanceof Element e && java.util.Set.of("scene3d", "sp3d", "extLst").contains(e.getLocalName())) before = e;
+            }
+            spPr.insertBefore(effectLst, before);
+        }
+        removeChildrenByTagName(effectLst, "a:glow");
+        Element g = doc.createElementNS(a, "a:glow");
+        g.setAttribute("rad", Long.toString(glow.radiusEmu()));
+        TextColor c = glow.color();
+        Element clr = doc.createElementNS(a, c.isScheme() ? "a:schemeClr" : "a:srgbClr");
+        clr.setAttribute("val", c.isScheme() ? c.getSchemeVal() : c.getHexVal());
+        if (c.getAlpha() != null) {
+            Element alpha = doc.createElementNS(a, "a:alpha");
+            alpha.setAttribute("val", Integer.toString(c.getAlpha()));
+            clr.appendChild(alpha);
+        }
+        g.appendChild(clr);
+        org.w3c.dom.Node after = null;
+        for (org.w3c.dom.Node n = effectLst.getFirstChild(); n != null && after == null; n = n.getNextSibling()) {
+            if (n instanceof Element e && !java.util.Set.of("blur", "fillOverlay").contains(e.getLocalName())) after = e;
+        }
+        effectLst.insertBefore(g, after);
     }
 
     /** Remove any direct-child fill element ({@code a:solidFill / a:gradFill /

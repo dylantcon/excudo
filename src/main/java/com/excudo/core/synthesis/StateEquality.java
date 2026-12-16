@@ -133,12 +133,13 @@ public final class StateEquality {
         if (a == null || b == null) return false;
         return sameFill(a.getFill(), b.getFill())
             && sameLine(a.getLine(), b.getLine())
-            && sameThemeStyleRef(a.getThemeStyle(), b.getThemeStyle());
+            && sameThemeStyleRef(a.getThemeStyle(), b.getThemeStyle())
+            && java.util.Objects.equals(a.getGlow(), b.getGlow());
     }
 
     private static boolean isHollowStyle(ShapeStyle s) {
         return s == null
-            || (s.getFill() == null && s.getLine() == null && s.getThemeStyle() == null);
+            || (s.getFill() == null && s.getLine() == null && s.getThemeStyle() == null && s.getGlow() == null);
     }
 
     // ========== TextBody ==========

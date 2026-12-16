@@ -110,6 +110,7 @@ public final class SpecToCommandMapper {
                     s.endSpid(), s.endIdx(),
                     s.customPath(), orchestrator);
                 cmd.setLine(s.line());
+                cmd.setGlow(s.glow());
                 yield cmd;
             }
             case CommandSpec.AddPictureSpec s    -> new com.excudo.core.commands.mutating.slide.AddPictureCommand(

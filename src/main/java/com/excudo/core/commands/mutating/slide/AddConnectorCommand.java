@@ -162,6 +162,13 @@ public class AddConnectorCommand implements Command, com.excudo.core.commands.Cr
         this.line = line;
     }
 
+    /** A glow to give the connector once made (a slide script's copy of a glowing wire). */
+    private com.excudo.core.model.ShapeGlow glow;
+
+    public void setGlow(com.excudo.core.model.ShapeGlow glow) {
+        this.glow = glow;
+    }
+
     private final int slideNumber;
     private final String connectorType; // line, straight, elbow, curved
     private final ShapeGeometry geometry;
@@ -208,13 +215,24 @@ public class AddConnectorCommand implements Command, com.excudo.core.commands.Cr
             if (result.isSuccess()) {
                 createdSpid = result.getData().orElse(null);
                 executed = true;
-                if (createdSpid != null && (line != null || (outline != null && !outline.isEmpty()))) {
+                if (createdSpid != null && (line != null || glow != null || (outline != null && !outline.isEmpty()))) {
                     try {
                         if (line != null) {
                             ExecutionResult<Void> lined = orchestrator.updateShapeLine(slideNumber, createdSpid, line);
                             if (!lined.isSuccess()) throw new IllegalStateException(lined.getMessage());
                         }
                         if (outline != null && !outline.isEmpty()) outline.applyTo(orchestrator, slideNumber, createdSpid);
+                        if (glow != null) {
+                            org.w3c.dom.Element cxn = orchestrator.getShapeRegistry(slideNumber).getData()
+                                .map(r -> r.getShape(createdSpid)).map(com.excudo.core.model.SlideShape::getXmlElement)
+                                .orElseThrow(() -> new IllegalStateException("the connector isn't on the slide"));
+                            org.w3c.dom.Element spPr = null;
+                            for (org.w3c.dom.Node n = cxn.getFirstChild(); n != null; n = n.getNextSibling()) {
+                                if (n instanceof org.w3c.dom.Element e && "spPr".equals(e.getLocalName())) spPr = e;
+                            }
+                            com.excudo.xml.builders.ShapeStyleXMLWriter.writeGlow(cxn.getOwnerDocument(), spPr, glow);
+                            orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slideNumber));
+                        }
                     } catch (RuntimeException e) {
                         orchestrator.removeShape(slideNumber, createdSpid);
                         createdSpid = null;
