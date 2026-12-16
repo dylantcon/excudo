@@ -95,9 +95,12 @@ class PCTester:
                   workers: Optional[int] = None) -> bool:
         """Run tests with specified options"""
 
-        # Ensure build directory exists and is up-to-date
-        if not self._ensure_tests_compiled(test_filter):
-            print("X Test compilation failed")
+        # Build first (incremental): tests must run against the code as it is,
+        # not whatever classes the last build left in build/ (main code changed
+        # since, or a fresh checkout with no build at all)
+        from pc_cli.builders.java_builder import PCBuilder
+        if not PCBuilder(self.env).build(verbose=verbose, clean=False):
+            print("X Build failed")
             return False
 
         # Create test output directory
@@ -199,133 +202,6 @@ class PCTester:
             f"-Dexcudo.real.home={Path.home()}",
         ]
 
-    def _ensure_tests_compiled(self, test_filter: Optional[str] = None) -> bool:
-        """Ensure test classes are compiled"""
-        test_build_dir = self.project_root / "build" / "test"
-        
-        # Check if we're in headless mode
-        is_headless_mode = self.env.config.get("headless_only", False)
-        
-        # Always try to compile tests explicitly since main build might skip them
-        if test_filter:
-            print(f"Compiling test classes (filtered by: {test_filter})...")
-        else:
-            print("Compiling test classes...")
-        
-        # Find test source files - filter if specific test requested
-        if test_filter:
-            # Only compile the specific test file(s) matching the filter
-            all_test_files = list(self.project_root.glob("src/test/java/**/*.java"))
-            test_files = []
-            matched_packages = set()
-            for test_file in all_test_files:
-                # Convert file path to class name for filtering
-                relative_path = test_file.relative_to(self.project_root / "src/test/java")
-                class_name = str(relative_path).replace(os.sep, ".").replace(".java", "")
-                if re.search(test_filter, class_name):
-                    test_files.append(test_file)
-                    matched_packages.add(test_file.parent)
-
-            if not test_files:
-                print(f"No test files found matching filter: {test_filter}")
-                return True
-
-            # Include non-Test helper/fixture files from matched packages
-            # (e.g., WriterTestFixtures used by multiple test classes)
-            # Only adds files that don't end in Test.java to avoid pulling in
-            # unrelated test classes with their own dependency chains.
-            helpers_added = 0
-            for pkg_dir in matched_packages:
-                for java_file in pkg_dir.glob("*.java"):
-                    if java_file not in test_files and not java_file.name.endswith("Test.java"):
-                        test_files.append(java_file)
-                        helpers_added += 1
-
-            # Always include shared test utilities (test/utils/) since they may
-            # be imported by tests in any package (e.g., StubPPTXOrchestrator)
-            test_utils_dir = self.project_root / "src/test/java/com/excudo/test/utils"
-            if test_utils_dir.exists() and test_utils_dir not in matched_packages:
-                for java_file in test_utils_dir.glob("*.java"):
-                    if java_file not in test_files:
-                        test_files.append(java_file)
-                        helpers_added += 1
-
-            print(f"Found {len(test_files) - helpers_added} test file(s) matching filter" +
-                  (f" (+{helpers_added} helper(s))" if helpers_added else "") + ":")
-            for tf in test_files:
-                print(f"  {tf.relative_to(self.project_root)}")
-        else:
-            # Find all test source files (original behavior for full compilation)
-            test_files = list(self.project_root.glob("src/test/java/**/*.java"))
-            if not test_files:
-                print("No test files found")
-                return True
-        
-        # Filter out JavaFX-dependent tests if in headless mode
-        if is_headless_mode:
-            view_test_path = self.project_root / "src/test/java/com/excudo/view"
-            original_count = len(test_files)
-            test_files = [f for f in test_files if not str(f).startswith(str(view_test_path))]
-            excluded_count = original_count - len(test_files)
-            
-            if excluded_count > 0:
-                print(f"  Excluding {excluded_count} JavaFX test(s) in headless mode")
-            
-            if not test_files:
-                print("No non-JavaFX tests to compile in headless mode")
-                return True
-        
-        # Create test build directory
-        test_build_dir.mkdir(parents=True, exist_ok=True)
-        
-        # Get compilation classpath
-        lib_classpath = self._get_test_classpath()
-        # Include main classes and previously-compiled test classes in classpath
-        # (filtered compilations may depend on test helpers compiled in earlier full builds)
-        classpath = f"build{os.pathsep}build/test{os.pathsep}{lib_classpath}"
-        javac = self.env.get_javac_executable()
-        
-        # Build compilation command with JavaFX module path if available
-        cmd = [javac, "-cp", classpath]
-        
-        # Add JavaFX module path for test compilation only if not in headless mode
-        if not is_headless_mode:
-            javafx_lib_path = self.project_root / "lib" / "javafx-sdk-21" / "lib"
-            if javafx_lib_path.exists():
-                cmd.extend(["--module-path", str(javafx_lib_path), 
-                           "--add-modules", "javafx.controls,javafx.fxml,javafx.web,javafx.swing"])
-        
-        # Source list goes through a javac @argfile: compiling every test
-        # (276+ absolute paths) inline exceeds the Windows 32K command-line
-        # limit (WinError 206).
-        argfile = test_build_dir / "test-sources.args"
-        argfile.write_text(
-            "\n".join('"' + str(f).replace("\\", "/") + '"' for f in test_files),
-            encoding="utf-8")
-        cmd.extend(["-d", "build/test", f"@{argfile}"])
-        
-        if self.env.config.get("verbose", False):
-            print(f"  Test compilation command: {' '.join(cmd)}")
-            print(f"  Test compilation classpath: {classpath}")
-        
-        try:
-            result = subprocess.run(cmd, cwd=self.project_root, capture_output=True, text=True)
-            if result.returncode != 0:
-                print("X Test compilation failed")
-                if result.stderr:
-                    print("Compilation errors:")
-                    print(result.stderr)
-                if result.stdout:
-                    print("Compilation output:")
-                    print(result.stdout)
-                return False
-            else:
-                print("+ Test classes compiled successfully")
-                return True
-        except Exception as e:
-            print(f"X Test compilation failed: {e}")
-            return False
-    
     def _run_test_batch(self, test_classes: List[str], parallel: bool,
                         coverage: bool, headless: bool,
                         verbose: bool = False, short: bool = False,

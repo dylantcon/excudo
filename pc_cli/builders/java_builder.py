@@ -7,6 +7,8 @@ modular compilation steps, and cross-platform compatibility.
 
 import os
 import re
+import json
+import hashlib
 import shutil
 import platform
 import subprocess
@@ -29,8 +31,49 @@ class PCBuilder:
             shutil.rmtree(self.build_dir)
         return True
         
+    # ========== What changed: by content, not timestamps ==========
+    #
+    # A source needs compiling when its class is missing or its content differs
+    # from what the last successful build compiled. Timestamps can't say that:
+    # git stash/checkout, OneDrive sync and copies all give files mtimes that
+    # don't follow their content, and a restored file older than its class was
+    # silently skipped, so tests ran against code that wasn't there any more.
+
+    @property
+    def _manifest_path(self) -> Path:
+        return self.build_dir / ".source-hashes.json"
+
+    def _manifest(self) -> dict:
+        if not hasattr(self, "_manifest_cache"):
+            try:
+                self._manifest_cache = json.loads(self._manifest_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                self._manifest_cache = {}
+        return self._manifest_cache
+
+    @staticmethod
+    def _hash(src: Path) -> str:
+        return hashlib.sha1(src.read_bytes()).hexdigest()
+
+    def _key(self, src: Path) -> str:
+        return src.relative_to(self.project_root).as_posix()
+
+    def _stale(self, src: Path, class_file: Path) -> bool:
+        """Whether src must be compiled: no class yet, or content unlike the last build's."""
+        if not class_file.exists():
+            return True
+        return self._manifest().get(self._key(src)) != self._hash(src)
+
+    def _record_sources(self) -> None:
+        """After a successful build, note every source's content as compiled."""
+        sources = list(self.project_root.glob("src/main/java/**/*.java"))
+        sources += list(self.project_root.glob("src/test/java/**/*.java"))
+        manifest = {self._key(s): self._hash(s) for s in sources}
+        self._manifest_path.write_text(json.dumps(manifest, indent=0, sort_keys=True), encoding="utf-8")
+        self._manifest_cache = manifest
+
     def _find_changed_test_sources(self, test_files):
-        """Return only test source files whose .class in build/test/ is missing or stale."""
+        """Return only test source files whose .class in build/test/ is missing or whose content changed."""
         changed = []
         for src in test_files:
             rel = src.relative_to(self.project_root)
@@ -40,12 +83,12 @@ class PCBuilder:
             else:
                 class_rel = rel.with_suffix(".class")
             class_file = self.build_dir / "test" / class_rel
-            if not class_file.exists() or src.stat().st_mtime > class_file.stat().st_mtime:
+            if self._stale(src, class_file):
                 changed.append(src)
         return changed
 
     def _find_changed_sources(self, source_files):
-        """Return only source files whose .class is missing or older than .java.
+        """Return only source files whose .class is missing or whose content changed.
         This enables incremental compilation -- javac only sees changed files."""
         changed = []
         for src in source_files:
@@ -60,7 +103,7 @@ class PCBuilder:
 
             # Check both build/ and build/test/
             class_file = self.build_dir / class_rel
-            if not class_file.exists() or src.stat().st_mtime > class_file.stat().st_mtime:
+            if self._stale(src, class_file):
                 changed.append(src)
         return changed
 
@@ -259,11 +302,10 @@ class PCBuilder:
                         print(result.stderr)
                     if result.stdout:
                         print(result.stdout)
-                    # Ensure we don't continue with a failed build
-                    if self.build_dir.exists():
-                        # Remove partial build artifacts to prevent masking errors
-                        print("Removing partial build artifacts...")
-                        shutil.rmtree(self.build_dir)
+                    # Nothing to clean up: the source manifest only records a
+                    # successful build, so whatever failed is compiled again next
+                    # time. (Deleting build/ here used to fail halfway on files
+                    # OneDrive held open, leaving a gutted build behind.)
                     return False
                 elif verbose and result.stderr:
                     # Show warnings/deprecation messages in verbose mode
@@ -333,7 +375,10 @@ class PCBuilder:
         
         # Copy resources
         self._copy_resources()
-        
+
+        # Everything compiled: what the sources say now is what build/ holds
+        self._record_sources()
+
         print("+ Build successful!")
         return True
         
