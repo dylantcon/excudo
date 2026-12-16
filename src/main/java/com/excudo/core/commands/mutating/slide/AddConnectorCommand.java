@@ -184,6 +184,17 @@ public class AddConnectorCommand implements Command, com.excudo.core.commands.Cr
         if (a == null) throw new IllegalArgumentException("Shape with SPID " + from + " not found");
         if (b == null) throw new IllegalArgumentException("Shape with SPID " + to + " not found");
         java.util.List<com.excudo.core.geometry.OrthogonalRouter.Box> obstacles = new java.util.ArrayList<>();
+        // Where lines already meet shapes, so this one meets them somewhere else
+        java.util.List<double[]> taken = new java.util.ArrayList<>();
+        for (com.excudo.core.model.SlideShape s : registry.getAllShapes()) {
+            if (s == null || s.getGeometry() == null || !MotionPaths.isLine(s)) continue;
+            try {
+                taken.add(MotionPaths.lineStart(orchestrator, slide, s.getSpid(), false));
+                taken.add(MotionPaths.lineStart(orchestrator, slide, s.getSpid(), true));
+            } catch (RuntimeException ignored) {
+                // A line whose ends can't be worked out takes no points
+            }
+        }
         for (com.excudo.core.model.SlideShape s : registry.getAllShapes()) {
             if (s == null || s.getGeometry() == null || registry.getParentSpid(s.getSpid()) > 0) continue;
             if (s.getType() == com.excudo.core.model.SlideShape.ShapeType.CONNECTION
@@ -194,7 +205,7 @@ public class AddConnectorCommand implements Command, com.excudo.core.commands.Cr
             obstacles.add(box(g));
         }
         java.util.List<double[]> pts = com.excudo.core.geometry.OrthogonalRouter.route(
-            box(a.getGeometry()), box(b.getGeometry()), obstacles, clearance, 4.0 * clearance);
+            box(a.getGeometry()), box(b.getGeometry()), obstacles, clearance, 4.0 * clearance, taken);
         if (pts == null) {
             throw new IllegalArgumentException("No route from SPID " + from + " to SPID " + to
                 + " clears the shapes in the way by " + new com.excudo.core.model.units.Emu(clearance)

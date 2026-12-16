@@ -73,11 +73,16 @@ public class RoutedConnectorTest {
         int spid = Integer.parseInt(((Element) line.getElementsByTagNameNS("*", "cNvPr").item(0)).getAttribute("id"));
         String out = run("{\"type\":\"flow-along\",\"slideNumber\":1,\"targetSpid\":" + spid + ",\"dots\":2}");
         assertTrue(out, out.startsWith("OK") && out.contains("flow-along: 2 dots"));
-        // The first dot starts where the route does: the middle of the right tile's left side
+        // The first dot starts where the route does (on the right tile), not at its box's corner
+        Element off = (Element) line.getElementsByTagNameNS("*", "off").item(0);
+        Element first = (Element) line.getElementsByTagNameNS("*", "pt").item(0);
+        long startX = Long.parseLong(off.getAttribute("x")) + Long.parseLong(first.getAttribute("x"));
+        long startY = Long.parseLong(off.getAttribute("y")) + Long.parseLong(first.getAttribute("y"));
         int dot = Integer.parseInt(out.replaceAll("(?s).*dots \\(SPIDs (\\d+)-.*", "$1"));
         var g = orchestrator.getShapeRegistry(1).getData().get().getShape(dot).getGeometry();
-        assertEquals(7 * 914400, g.getX() + g.getWidth() / 2, 1);
-        assertEquals(2 * 914400 + 914400 * 3 / 10, g.getY() + g.getHeight() / 2, 1);
+        assertEquals(startX, g.getX() + g.getWidth() / 2, 1);
+        assertEquals(startY, g.getY() + g.getHeight() / 2, 1);
+        assertTrue("on the right tile", startX >= 7 * 914400 && startX <= 9 * 914400);
     }
 
     @Test

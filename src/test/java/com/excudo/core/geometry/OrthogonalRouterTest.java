@@ -45,6 +45,17 @@ public class OrthogonalRouterTest {
     }
 
     @Test
+    public void aTakenPointSendsTheNextRouteFurtherAlong() {
+        List<double[]> first = OrthogonalRouter.route(FROM, TO, List.of(), 10, 40);
+        double[] arrival = first.get(first.size() - 1);
+        List<double[]> second = OrthogonalRouter.route(FROM, TO, List.of(), 10, 40, List.of(first.get(0), arrival));
+        double[] next = second.get(second.size() - 1);
+        assertEquals("still the side that faces it", 600, next[0], 1e-9);
+        assertNotEquals("but not the same point", arrival[1], next[1], 1e-9);
+        assertTrue("at 35% or 65% of the side: " + next[1], Math.abs(next[1] - 17.5) < 1e-9 || Math.abs(next[1] - 32.5) < 1e-9);
+    }
+
+    @Test
     public void cornersAreRounded() {
         List<double[]> pts = List.of(new double[] {0, 0}, new double[] {100, 0}, new double[] {100, 100});
         String path = OrthogonalRouter.path(pts, 0, 0, 20);

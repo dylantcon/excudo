@@ -46,15 +46,30 @@ public final class OrthogonalRouter {
 
     private OrthogonalRouter() {}
 
+    /** Where a route may meet a box: on a side, at a point, costing a little more off the middle. */
+    private record Port(int side, double x, double y, double penalty) {}
+
+    /** Where along a side a route may meet it, best first. */
+    private static final double[] SPOTS = {0.5, 0.35, 0.65, 0.2, 0.8};
+
+    /** As {@link #route(Box, Box, List, double, double, List)} with no points taken. */
+    public static List<double[]> route(Box from, Box to, List<Box> obstacles, double margin, double bendCost) {
+        return route(from, to, obstacles, margin, bendCost, List.of());
+    }
+
     /**
      * The route's points, from a side of {@code from} to a side of {@code to},
-     * corners only. Obstacles that overlap either end are left out (a shape
-     * behind an end, such as its glow). Null if no route exists.
+     * corners only. It meets each box at the middle of a side if it can, else
+     * further along, never at a point in {@code taken} (where other lines
+     * already meet it), so arrows into the same side spread out. Obstacles
+     * that overlap either end are left out (a shape behind an end, such as its
+     * glow). Null if no route exists.
      *
      * @param margin how far runs keep from every box, ends included
      * @param bendCost what a bend costs, as a length
      */
-    public static List<double[]> route(Box from, Box to, List<Box> obstacles, double margin, double bendCost) {
+    public static List<double[]> route(Box from, Box to, List<Box> obstacles, double margin, double bendCost,
+                                       List<double[]> taken) {
         List<Box> blocks = new ArrayList<>();
         for (Box o : obstacles) {
             if (o.overlaps(from) || o.overlaps(to)) continue;
@@ -64,13 +79,11 @@ public final class OrthogonalRouter {
         blocks.add(from.grow(margin));
         blocks.add(to.grow(margin));
 
-        double[][] startPorts = ports(from), endPorts = ports(to);
+        List<Port> startPorts = ports(from, taken, margin), endPorts = ports(to, taken, margin);
         TreeSet<Double> xs = new TreeSet<>(), ys = new TreeSet<>();
         for (Box b : blocks) { xs.add(b.l); xs.add(b.r); ys.add(b.t); ys.add(b.b); }
-        for (int s = 0; s < 4; s++) {
-            double[] a = stub(startPorts[s], s, margin), z = stub(endPorts[s], s, margin);
-            xs.add(a[0]); ys.add(a[1]); xs.add(z[0]); ys.add(z[1]);
-        }
+        for (Port p : startPorts) { double[] a = stub(p, margin); xs.add(a[0]); ys.add(a[1]); }
+        for (Port p : endPorts) { double[] z = stub(p, margin); xs.add(z[0]); ys.add(z[1]); }
         // Channels: midway between neighbouring lines, so a route runs down the middle of a gap
         addMidpoints(xs);
         addMidpoints(ys);
@@ -81,39 +94,45 @@ public final class OrthogonalRouter {
         // Dijkstra over (crossing, heading)
         double[] cost = new double[nx * ny * 4];
         int[] prev = new int[nx * ny * 4];
+        Port[] startOf = new Port[nx * ny * 4];
         Arrays.fill(cost, Double.POSITIVE_INFINITY);
         Arrays.fill(prev, -1);
         PriorityQueue<double[]> queue = new PriorityQueue<>((p, q) -> Double.compare(p[0], q[0]));
-        for (int side = 0; side < 4; side++) {
-            double[] st = stub(startPorts[side], side, margin);
+        for (Port p : startPorts) {
+            double[] st = stub(p, margin);
             int i = Arrays.binarySearch(X, st[0]), j = Arrays.binarySearch(Y, st[1]);
-            if (i < 0 || j < 0 || blockedPoint(blocks, st[0], st[1], from, to)) continue;
-            int state = (j * nx + i) * 4 + outward(side);
-            cost[state] = margin;
-            queue.add(new double[] {margin, state});
+            if (i < 0 || j < 0 || blockedPoint(blocks, st[0], st[1])) continue;
+            int state = (j * nx + i) * 4 + outward(p.side());
+            double c = margin + p.penalty();
+            if (c < cost[state]) {
+                cost[state] = c;
+                startOf[state] = p;
+                queue.add(new double[] {c, state});
+            }
         }
-        int bestEnd = -1;
-        double best = Double.POSITIVE_INFINITY;
-        int[] endState = new int[4];
-        for (int side = 0; side < 4; side++) {
-            double[] en = stub(endPorts[side], side, margin);
+        java.util.Map<Integer, List<Port>> arrivals = new java.util.HashMap<>();
+        for (Port p : endPorts) {
+            double[] en = stub(p, margin);
             int i = Arrays.binarySearch(X, en[0]), j = Arrays.binarySearch(Y, en[1]);
-            endState[side] = i < 0 || j < 0 ? -1 : j * nx + i;
+            if (i >= 0 && j >= 0) arrivals.computeIfAbsent(j * nx + i, k -> new ArrayList<>()).add(p);
         }
+        int bestState = -1;
+        Port bestPort = null;
+        double best = Double.POSITIVE_INFINITY;
         while (!queue.isEmpty()) {
             double[] top = queue.poll();
             int state = (int) top[1];
             if (top[0] > cost[state]) continue;
+            if (top[0] >= best) break;
             int node = state / 4, heading = state % 4;
             int i = node % nx, j = node / nx;
             // Arriving: the last run goes straight into the end's side
-            for (int side = 0; side < 4; side++) {
-                if (endState[side] != node) continue;
-                int in = (outward(side) + 2) % 4;
-                double total = top[0] + margin + (heading == in ? 0 : (heading == (in + 2) % 4 ? 2 : 1) * bendCost);
-                if (total < best) { best = total; bestEnd = state * 4 + side; }
+            for (Port p : arrivals.getOrDefault(node, List.of())) {
+                int in = (outward(p.side()) + 2) % 4;
+                double total = top[0] + margin + p.penalty()
+                    + (heading == in ? 0 : (heading == (in + 2) % 4 ? 2 : 1) * bendCost);
+                if (total < best) { best = total; bestState = state; bestPort = p; }
             }
-            if (top[0] >= best) break;
             for (int d = 0; d < 4; d++) {
                 if (d == (heading + 2) % 4) continue; // no doubling back
                 int ni = i + DX[d], nj = j + DY[d];
@@ -125,33 +144,48 @@ public final class OrthogonalRouter {
                 if (c < cost[ns]) {
                     cost[ns] = c;
                     prev[ns] = state;
+                    startOf[ns] = startOf[state];
                     queue.add(new double[] {c, ns});
                 }
             }
         }
-        if (bestEnd < 0) return null;
+        if (bestPort == null) return null;
 
         // Back from the end to the start, then the ports at either end
-        int last = bestEnd / 4, endSide = bestEnd % 4;
         List<double[]> pts = new ArrayList<>();
-        pts.add(endPorts[endSide]);
-        for (int s = last; s >= 0; s = prev[s]) {
+        pts.add(new double[] {bestPort.x(), bestPort.y()});
+        for (int s = bestState; s >= 0; s = prev[s]) {
             int node = s / 4;
             pts.add(new double[] {X[node % nx], Y[node / nx]});
-            if (prev[s] < 0) {
-                // The start stub's side is the one it heads out of
-                int side = sideFor(s % 4);
-                pts.add(startPorts[side]);
-            }
         }
+        Port start = startOf[bestState];
+        pts.add(new double[] {start.x(), start.y()});
         java.util.Collections.reverse(pts);
         return corners(pts);
     }
 
-    /** Midpoints of each side: top, left, bottom, right (ConnectorRoute's site order). */
-    private static double[][] ports(Box b) {
-        double cx = (b.l + b.r) / 2, cy = (b.t + b.b) / 2;
-        return new double[][] {{cx, b.t}, {b.l, cy}, {cx, b.b}, {b.r, cy}};
+    /**
+     * Where a route may meet the box: spots along each side (top, left,
+     * bottom, right), the middle best, leaving out any within half a margin of
+     * a point already taken.
+     */
+    private static List<Port> ports(Box b, List<double[]> taken, double margin) {
+        List<Port> out = new ArrayList<>();
+        double w = b.r - b.l, h = b.b - b.t;
+        for (int side = 0; side < 4; side++) {
+            boolean across = side == 0 || side == 2;
+            double len = across ? w : h;
+            for (double f : SPOTS) {
+                double x = across ? b.l + w * f : (side == 1 ? b.l : b.r);
+                double y = across ? (side == 0 ? b.t : b.b) : b.t + h * f;
+                boolean free = true;
+                for (double[] t : taken) {
+                    if (Math.abs(t[0] - x) < margin / 2 && Math.abs(t[1] - y) < margin / 2) free = false;
+                }
+                if (free) out.add(new Port(side, x, y, Math.abs(f - 0.5) * len * 0.3));
+            }
+        }
+        return out;
     }
 
     /** The heading out of a side: top up, left left, bottom down, right right. */
@@ -159,13 +193,9 @@ public final class OrthogonalRouter {
         return switch (side) { case 0 -> 3; case 1 -> 2; case 2 -> 1; default -> 0; };
     }
 
-    private static int sideFor(int heading) {
-        return switch (heading) { case 3 -> 0; case 2 -> 1; case 1 -> 2; default -> 3; };
-    }
-
-    private static double[] stub(double[] port, int side, double margin) {
-        int h = outward(side);
-        return new double[] {port[0] + DX[h] * margin, port[1] + DY[h] * margin};
+    private static double[] stub(Port p, double margin) {
+        int h = outward(p.side());
+        return new double[] {p.x() + DX[h] * margin, p.y() + DY[h] * margin};
     }
 
     private static void addMidpoints(TreeSet<Double> values) {
@@ -178,7 +208,7 @@ public final class OrthogonalRouter {
         return false;
     }
 
-    private static boolean blockedPoint(List<Box> blocks, double x, double y, Box from, Box to) {
+    private static boolean blockedPoint(List<Box> blocks, double x, double y) {
         for (Box b : blocks) if (b.contains(x, y)) return true;
         return false;
     }
