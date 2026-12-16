@@ -58,7 +58,7 @@ public class ToolDispatcher {
 
     private static final Set<String> MUTATING_TOOLS = Set.of(
         "execute_commands", "create_code_box", "create_diagram",
-        "create_slide_from_layout", "inject_icon"
+        "create_slide_from_layout", "inject_icon", "undo", "redo"
     );
 
     /** Tools that read the open deck, and so have nothing to say before there is one. */
@@ -171,6 +171,8 @@ public class ToolDispatcher {
                 case "get_group_bounds"          -> handleGetGroupBounds(toolInput);
                 case "synthesize_slide_script"   -> handleSynthesizeSlideScript(toolInput);
                 case "run_slide_script"          -> handleRunSlideScript(toolInput);
+                case "undo"                      -> handleUndoRedo(toolInput, true);
+                case "redo"                      -> handleUndoRedo(toolInput, false);
                 default -> "Unknown tool: " + toolName;
             };
 
@@ -198,7 +200,7 @@ public class ToolDispatcher {
     private void invalidateAfterMutation(String toolName, String toolInput) {
         if (getContextService() == null || !MUTATING_TOOLS.contains(toolName)) return;
 
-        if ("execute_commands".equals(toolName)) {
+        if ("execute_commands".equals(toolName) || "undo".equals(toolName) || "redo".equals(toolName)) {
             // Commands can target any slide -- evict everything
             getContextService().invalidateAllSlides();
         } else {
@@ -980,6 +982,47 @@ public class ToolDispatcher {
                 + " Language: " + langDesc + ", " + lineCount + " lines.";
         } catch (Exception e) {
             return "Error creating code box: " + e.getMessage();
+        }
+    }
+
+    /**
+     * Undo (or redo) the last {@code commands} changes, newest first: each
+     * command an execute_commands batch ran counts as one, as does a whole
+     * run_slide_script or create_code_box. Read-only commands on the way
+     * (synthesize, render) are stepped over without counting.
+     */
+    private String handleUndoRedo(String toolInput, boolean undo) {
+        try {
+            JsonObject input = JsonHelper.parseObject(toolInput);
+            int wanted = JsonHelper.getInt(input, "commands", 1);
+            if (wanted < 1) return "Error: commands is how many to " + (undo ? "undo" : "redo") + ", 1 or more.";
+            String verb = undo ? "Undid" : "Redid";
+            List<String> done = new ArrayList<>();
+            while (done.size() < wanted) {
+                Command next = undo ? commandInvoker.peekUndo() : commandInvoker.peekRedo();
+                if (next == null) break;
+                boolean readOnly = next.getClass().getPackageName().endsWith(".readonly");
+                try {
+                    if (!(undo ? commandInvoker.undo() : commandInvoker.redo())) break;
+                } catch (com.excudo.core.commands.CommandExecutionException e) {
+                    return (done.isEmpty() ? "" : verb + " " + done.size() + ": " + String.join("; ", done) + ". Then ")
+                        + "couldn't " + (undo ? "undo " : "redo ") + next.getDescription() + ": " + e.getMessage();
+                }
+                if (!readOnly) done.add(next.getDescription());
+            }
+            StringBuilder out = new StringBuilder();
+            if (done.isEmpty()) out.append("Nothing to ").append(undo ? "undo." : "redo.");
+            else out.append(verb).append(' ').append(done.size()).append(done.size() == 1 ? " change: " : " changes: ")
+                .append(String.join("; ", done)).append('.');
+            if (done.size() > 0 && done.size() < wanted) out.append(" That was all there was.");
+            Command after = undo ? commandInvoker.peekUndo() : commandInvoker.peekRedo();
+            Command other = undo ? commandInvoker.peekRedo() : commandInvoker.peekUndo();
+            if (after != null) out.append("\nNext ").append(undo ? "undo" : "redo").append(": ").append(after.getDescription());
+            if (other != null) out.append("\n").append(undo ? "redo" : "undo").append(" would ")
+                .append(undo ? "bring back" : "take back").append(": ").append(other.getDescription());
+            return out.toString();
+        } catch (Exception e) {
+            return "Error: " + e.getMessage();
         }
     }
 
@@ -2010,6 +2053,10 @@ public class ToolDispatcher {
         // Reject REPL-only commands. show-shape, show, list, etc. are
         // registered in CommandRegistry for the REPL but aren't llmEnabled,
         // so they shouldn't be callable via execute_commands.
+        if ("undo".equals(commandName) || "redo".equals(commandName)) {
+            return "'" + commandName + "' is its own tool, not a command: call the " + commandName
+                + " tool (after this batch), with commands for how many changes.";
+        }
         if (!schema.isLlmEnabled()) {
             return "'" + commandName + "' is a REPL/internal command and is not callable from execute_commands. "
                 + "Use a dedicated MCP tool or get_command_schemas to find an LLM-callable equivalent.";

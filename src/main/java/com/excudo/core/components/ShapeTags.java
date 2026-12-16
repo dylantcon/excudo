@@ -48,6 +48,49 @@ public final class ShapeTags {
         return out;
     }
 
+    /**
+     * Set one tag, keeping the shape's others: into its tags part, or a new
+     * one if it has none. A null value removes the tag, and the part with it
+     * when it was the last.
+     */
+    public static void set(PPTXDocument doc, RelationshipManager relationships, int slide, Element shape,
+                           String name, String value) throws Exception {
+        String key = name.toUpperCase(Locale.ROOT);
+        Element ref = tagsRef(shape);
+        if (ref == null) {
+            if (value != null) write(doc, relationships, slide, shape, Map.of(key, value));
+            return;
+        }
+        String rid = ref.getAttributeNS(R, "id");
+        String part = partFor(doc, slide, rid);
+        Document tags = part == null ? null : doc.getXmlPart(part);
+        if (tags == null) throw new IllegalStateException("the shape's tags part is missing");
+        Element list = tags.getDocumentElement();
+        Element existing = null;
+        int count = 0;
+        NodeList all = tags.getElementsByTagNameNS(P, "tag");
+        for (int i = 0; i < all.getLength(); i++) {
+            count++;
+            if (key.equals(((Element) all.item(i)).getAttribute("name"))) existing = (Element) all.item(i);
+        }
+        if (value == null) {
+            if (existing == null) return;
+            if (count == 1) {
+                remove(doc, relationships, new Written(slide, part, rid), shape);
+                return;
+            }
+            list.removeChild(existing);
+        } else {
+            if (existing == null) {
+                existing = tags.createElementNS(P, "p:tag");
+                existing.setAttribute("name", key);
+                list.appendChild(existing);
+            }
+            existing.setAttribute("val", value);
+        }
+        doc.markDirty(part);
+    }
+
     /** Give a shape that has no tags these ones: a new part, its relationship and content type, and the reference. */
     public static Written write(PPTXDocument doc, RelationshipManager relationships, int slide, Element shape,
                                 Map<String, String> tags) throws Exception {

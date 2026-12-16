@@ -69,8 +69,35 @@ public class DimCommandTest {
         assertEquals("25000", ((Element) shape(picture).getElementsByTagNameNS("*", "alphaModFix").item(0)).getAttribute("amt"));
 
         run(dim(group, 50));
-        assertEquals("dimming again dims further", List.of("2500"), alphas(muted, "spPr", "solidFill").subList(0, 1));
-        assertEquals(List.of("12500"), alphas(plain, "spPr", "solidFill"));
+        assertEquals("50 is half of how it was designed, not half of now", List.of("10000"), alphas(muted, "spPr", "solidFill"));
+        assertEquals(List.of("50000"), alphas(plain, "spPr", "solidFill"));
+        assertEquals("50", tags().get("EXCUDO.DIM"));
+
+        String back = run(dim(group, 100));
+        assertTrue(back, back.contains("back to full opacity"));
+        assertEquals("the 20% fill is 20% again", List.of("20000"), alphas(muted, "spPr", "solidFill"));
+        assertEquals(List.of("none"), alphas(muted, "ln", "solidFill"));
+        assertEquals(List.of("none"), alphas(plain, "spPr", "solidFill"));
+        assertEquals(List.of("none"), alphas(label, "txBody", "solidFill"));
+        assertEquals(0, shape(picture).getElementsByTagNameNS("*", "alphaModFix").getLength());
+        assertTrue("no dim level left", tags().isEmpty());
+        assertTrue(run(dim(group, 100)).contains("is already at 100%; nothing changed"));
+    }
+
+    @Test
+    public void anInstanceKeepsItsOtherTags() {
+        // A tagged shape (as a component instance is) gets the dim level beside its own tags
+        var ctx = orchestrator.getContext().get();
+        try {
+            com.excudo.core.components.ShapeTags.write(ctx.getDocument(), ctx.getRelationshipManager(), 1, shape(group),
+                java.util.Map.of("EXCUDO.COMPONENT", "tile"));
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+        run(dim(group, 25));
+        assertEquals(java.util.Map.of("EXCUDO.COMPONENT", "tile", "EXCUDO.DIM", "25"), tags());
+        run(dim(group, 100));
+        assertEquals(java.util.Map.of("EXCUDO.COMPONENT", "tile"), tags());
     }
 
     @Test
@@ -95,7 +122,7 @@ public class DimCommandTest {
 
     @Test
     public void mistakesSayWhatIsWrong() {
-        assertTrue(run(dim(group, 0)).contains("opacity is a percent from 1 to 99"));
+        assertTrue(run(dim(group, 0)).contains("opacity is a percent from 1 to 100"));
         assertTrue(run(dim(999, 25)).contains("No shape with SPID 999"));
     }
 
@@ -129,6 +156,10 @@ public class DimCommandTest {
             out.add(a.getLength() == 0 ? "none" : ((Element) a.item(0)).getAttribute("val"));
         }
         return out;
+    }
+
+    private java.util.Map<String, String> tags() {
+        return com.excudo.core.components.ShapeTags.read(orchestrator.getContext().get().getDocument(), 1, shape(group));
     }
 
     private Element shape(int spid) {

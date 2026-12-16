@@ -118,6 +118,25 @@ public class LLMToolDefinitions {
         ));
 
         tools.add(new ToolDefinition(
+            "undo",
+            "Take back the last changes, newest first. Each command an execute_commands batch ran is one "
+            + "change (a batch of 4 is 4), as is a whole run_slide_script, create_code_box or create_diagram. "
+            + "Says what it took back and what redo would bring back.",
+            "{\"type\":\"object\",\"properties\":{"
+            + "\"commands\":{\"type\":\"integer\",\"description\":\"How many changes to take back (default 1).\"}"
+            + "}}"
+        ));
+
+        tools.add(new ToolDefinition(
+            "redo",
+            "Bring back changes undo took back, oldest first. Making a new change after undo clears what "
+            + "redo could bring back.",
+            "{\"type\":\"object\",\"properties\":{"
+            + "\"commands\":{\"type\":\"integer\",\"description\":\"How many changes to bring back (default 1).\"}"
+            + "}}"
+        ));
+
+        tools.add(new ToolDefinition(
             "fetch_tool_schemas",
             "Retrieve full schemas for additional tools listed in DEFERRED TOOLS. Pass tool names to activate them.",
             "{\"type\":\"object\",\"properties\":{\"tool_names\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"Tool names from DEFERRED TOOLS to retrieve\"}},\"required\":[\"tool_names\"]}"

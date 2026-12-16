@@ -134,6 +134,16 @@ public class CommandInvoker {
         }
     }
 
+    /** The command undo would undo next, or null. */
+    public Command peekUndo() {
+        return executedCommands.isEmpty() ? null : executedCommands.peek();
+    }
+
+    /** The command redo would redo next, or null. */
+    public Command peekRedo() {
+        return undoneCommands.isEmpty() ? null : undoneCommands.peek();
+    }
+
     /**
      * Undo the last executed command.
      * 
