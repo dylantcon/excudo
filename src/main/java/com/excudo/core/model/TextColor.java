@@ -2,21 +2,32 @@ package com.excudo.core.model;
 
 /**
  * Text color reference -- either a scheme color name (e.g. "lt1", "dk1")
- * or an sRGB hex value (e.g. "FF0000").
+ * or an sRGB hex value (e.g. "FF0000") -- and how opaque it is (a:alpha, in
+ * thousandths of a percent; null when fully opaque).
  */
 public final class TextColor {
 
     private final String schemeVal;
     private final String hexVal;
+    private final Integer alpha;
 
-    private TextColor(String schemeVal, String hexVal) {
+    private TextColor(String schemeVal, String hexVal, Integer alpha) {
         this.schemeVal = schemeVal;
         this.hexVal = hexVal;
+        this.alpha = alpha == null || alpha >= 100000 ? null : Math.max(0, alpha);
     }
 
     public static TextColor scheme(String val) {
-        return new TextColor(val, null);
+        return new TextColor(val, null, null);
     }
+
+    /** This colour at {@code alpha} thousandths of a percent opaque (100000 or null: fully). */
+    public TextColor withAlpha(Integer alpha) {
+        return new TextColor(schemeVal, hexVal, alpha);
+    }
+
+    /** a:alpha, thousandths of a percent; null when fully opaque. */
+    public Integer getAlpha() { return alpha; }
 
     /** Theme colour names, lower case to their OOXML spelling. */
     private static final java.util.Map<String, String> SCHEME_NAMES = new java.util.HashMap<>();
@@ -39,7 +50,7 @@ public final class TextColor {
 
     public static TextColor hex(String hex) {
         String cleaned = hex.startsWith("#") ? hex.substring(1) : hex;
-        return new TextColor(null, cleaned);
+        return new TextColor(null, cleaned, null);
     }
 
     public boolean isScheme() { return schemeVal != null; }
@@ -51,11 +62,12 @@ public final class TextColor {
         if (this == o) return true;
         if (!(o instanceof TextColor that)) return false;
         return java.util.Objects.equals(schemeVal, that.schemeVal)
-            && java.util.Objects.equals(hexVal, that.hexVal);
+            && java.util.Objects.equals(hexVal, that.hexVal)
+            && java.util.Objects.equals(alpha, that.alpha);
     }
 
     @Override
     public int hashCode() {
-        return java.util.Objects.hash(schemeVal, hexVal);
+        return java.util.Objects.hash(schemeVal, hexVal, alpha);
     }
 }

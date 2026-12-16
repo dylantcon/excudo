@@ -288,15 +288,20 @@ public final class TextBodyXMLWriter {
         // Color fill
         if (run.getColor() != null) {
             Element solidFill = doc.createElementNS(NS, "a:solidFill");
+            Element clr;
             if (run.getColor().isScheme()) {
-                Element schemeClr = doc.createElementNS(NS, "a:schemeClr");
-                schemeClr.setAttribute("val", run.getColor().getSchemeVal());
-                solidFill.appendChild(schemeClr);
+                clr = doc.createElementNS(NS, "a:schemeClr");
+                clr.setAttribute("val", run.getColor().getSchemeVal());
             } else {
-                Element srgbClr = doc.createElementNS(NS, "a:srgbClr");
-                srgbClr.setAttribute("val", run.getColor().getHexVal());
-                solidFill.appendChild(srgbClr);
+                clr = doc.createElementNS(NS, "a:srgbClr");
+                clr.setAttribute("val", run.getColor().getHexVal());
             }
+            if (run.getColor().getAlpha() != null) {
+                Element alpha = doc.createElementNS(NS, "a:alpha");
+                alpha.setAttribute("val", Integer.toString(run.getColor().getAlpha()));
+                clr.appendChild(alpha);
+            }
+            solidFill.appendChild(clr);
             rPr.appendChild(solidFill);
         }
 

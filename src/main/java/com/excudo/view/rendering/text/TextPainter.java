@@ -461,13 +461,14 @@ public final class TextPainter {
 
     private static SurfacePaint paintFromTextColor(TextColor tc, SlideRenderContext slideCtx) {
         if (tc == null) return null;
+        SurfacePaint.Solid solid = null;
         if (tc.getHexVal() != null) {
-            return SurfacePaint.Solid.fromHex(tc.getHexVal());
+            solid = SurfacePaint.Solid.fromHex(tc.getHexVal());
+        } else if (tc.isScheme() && slideCtx != null) {
+            solid = SurfacePaint.Solid.fromHex(slideCtx.resolveSchemeColor(tc.getSchemeVal()));
         }
-        if (tc.isScheme() && slideCtx != null) {
-            return SurfacePaint.Solid.fromHex(slideCtx.resolveSchemeColor(tc.getSchemeVal()));
-        }
-        return null;
+        if (solid != null && tc.getAlpha() != null) solid = solid.withAlpha(tc.getAlpha() / 100000.0);
+        return solid;
     }
 
     // ========== BULLET ==========

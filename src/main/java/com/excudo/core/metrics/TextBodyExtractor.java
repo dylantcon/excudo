@@ -435,13 +435,18 @@ public final class TextBodyExtractor {
             Element solidFill = getFirstChild(rPr, "a:solidFill");
             if (solidFill != null) {
                 Element schemeClr = getFirstChild(solidFill, "a:schemeClr");
-                if (schemeClr != null) {
-                    builder.schemeColor(schemeClr.getAttribute("val"));
-                } else {
-                    Element srgbClr = getFirstChild(solidFill, "a:srgbClr");
-                    if (srgbClr != null) {
-                        builder.hexColor(srgbClr.getAttribute("val"));
+                Element srgbClr = schemeClr == null ? getFirstChild(solidFill, "a:srgbClr") : null;
+                Element clr = schemeClr != null ? schemeClr : srgbClr;
+                if (clr != null) {
+                    TextColor c = schemeClr != null ? TextColor.scheme(clr.getAttribute("val"))
+                        : TextColor.hex(clr.getAttribute("val"));
+                    // How opaque (dim writes it), so it survives a round trip and the renderer sees it
+                    Element alpha = getFirstChild(clr, "a:alpha");
+                    if (alpha != null) {
+                        try { c = c.withAlpha(Integer.parseInt(alpha.getAttribute("val"))); }
+                        catch (NumberFormatException ignored) { /* malformed, skip */ }
                     }
+                    builder.color(c);
                 }
             }
 

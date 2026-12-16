@@ -263,13 +263,15 @@ public final class CommandSpecJson {
             JsonObject o = new JsonObject();
             if (c.isScheme()) { o.addProperty("scheme", c.getSchemeVal()); }
             else              { o.addProperty("hex", c.getHexVal()); }
+            if (c.getAlpha() != null) o.addProperty("alpha", c.getAlpha());
             return o;
         }
         @Override
         public TextColor deserialize(JsonElement el, Type t, JsonDeserializationContext ctx) {
             JsonObject o = el.getAsJsonObject();
-            if (o.has("scheme")) return TextColor.scheme(o.get("scheme").getAsString());
-            return TextColor.hex(o.get("hex").getAsString());
+            TextColor c = o.has("scheme") ? TextColor.scheme(o.get("scheme").getAsString())
+                : TextColor.hex(o.get("hex").getAsString());
+            return o.has("alpha") ? c.withAlpha(o.get("alpha").getAsInt()) : c;
         }
     }
 
