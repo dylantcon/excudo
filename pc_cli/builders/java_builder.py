@@ -181,52 +181,22 @@ class PCBuilder:
 
         javac = self.env.get_javac_executable()
 
-        # Compilation order (matches build.sh logic)
-        compile_steps = [
-            ("exceptions", "src/main/java/com/excudo/exceptions/*.java"),
-            # Unit types (FontSize, Angle, Percent) depend on nothing, so they go
-            # first and every package after can use them
-            ("core units", "src/main/java/com/excudo/core/model/units/*.java"),
-            ("core utils", "src/main/java/com/excudo/core/utils/*.java"),
-            ("core color", "src/main/java/com/excudo/core/color/*.java"),
-            ("core config", "src/main/java/com/excudo/core/config/*.java"),
-            # core model and core geometry form a directory-level dependency
-            # cycle (model.ShapeGeometry -> geometry.GeometryDefinition, while
-            # ArrangeEngine et al. -> model.SlideShape), so neither may compile
-            # before the other: they must share one javac invocation. Splitting
-            # them again will pass incremental local builds (stale classes in
-            # build/ mask the ordering) but break every clean/CI build.
-            ("core model + geometry", "src/main/java/com/excudo/core/model/*.java src/main/java/com/excudo/core/model/math/*.java src/main/java/com/excudo/core/geometry/*.java"),
-            ("utils", "src/main/java/com/excudo/utils/*.java"),
-            ("XML builders", "src/main/java/com/excudo/xml/builders/*.java"),
-            ("XML shapes", "src/main/java/com/excudo/xml/shapes/*.java"),
-            ("core animations", "src/main/java/com/excudo/core/animations/*.java"),
-            ("animation interfaces", "src/main/java/com/excudo/xml/writers/animations/*.java src/main/java/com/excudo/xml/writers/animations/abstracts/*.java"),
-            ("parsers", "src/main/java/com/excudo/xml/parsers/*.java"),
-            ("animation factories", "src/main/java/com/excudo/xml/writers/animations/concrete/*.java"),
-            ("writers", "src/main/java/com/excudo/xml/writers/*.java"),
-            ("core services", "src/main/java/com/excudo/core/services/*.java"),
-            ("core themes", "src/main/java/com/excudo/core/themes/*.java"),
-            ("theme writers", "src/main/java/com/excudo/xml/writers/themes/*.java"),
-            ("core validation", "src/main/java/com/excudo/core/validation/*.java"),
-            ("core results", "src/main/java/com/excudo/core/results/*.java"),
-            ("core operations", "src/main/java/com/excudo/core/operations/*.java"),
-            ("core metrics", "src/main/java/com/excudo/core/metrics/*.java src/main/java/com/excudo/core/metrics/math/*.java"),
-            ("core rendering surface", "src/main/java/com/excudo/core/rendering/surface/*.java"),
-            # rendering/lines (dash/arrowhead/compound stroke geometry)
-            # depends on core.geometry only; compiled with the rendering
-            # step so view-layer stroke consumers see it.
-            ("core rendering", "src/main/java/com/excudo/core/rendering/*.java src/main/java/com/excudo/core/rendering/lines/*.java"),
-            ("smartcontent", "src/main/java/com/excudo/core/smartcontent/*.java"),
-            ("core parsing", "src/main/java/com/excudo/core/parsing/*.java"),
-            ("prism4j grammars", "src/main/java/com/excudo/core/llm/prism/*.java"),
-            ("mermaid ast", "src/main/java/com/excudo/core/mermaid/ast/*.java src/main/java/com/excudo/core/mermaid/ast/sequence/*.java"),
-            ("mermaid parser", "src/main/java/com/excudo/core/mermaid/parser/*.java src/main/java/com/excudo/core/mermaid/parser/flowchart/*.java src/main/java/com/excudo/core/mermaid/parser/sequence/*.java"),
-            ("mermaid layout", "src/main/java/com/excudo/core/mermaid/layout/*.java src/main/java/com/excudo/core/mermaid/layout/flowchart/*.java src/main/java/com/excudo/core/mermaid/layout/common/*.java src/main/java/com/excudo/core/mermaid/layout/sequence/*.java"),
-            ("mermaid emitter", "src/main/java/com/excudo/core/mermaid/emitter/*.java"),
-            ("application core", "src/main/java/com/excudo/core/inspection/*.java src/main/java/com/excudo/core/introspection/*.java src/main/java/com/excudo/core/synthesis/*.java src/main/java/com/excudo/core/synthesis/spec/*.java src/main/java/com/excudo/core/orchestration/*.java src/main/java/com/excudo/core/commands/**/*.java src/main/java/com/excudo/core/commands/*.java src/main/java/com/excudo/core/llm/*.java src/main/java/com/excudo/mcp/*.java src/main/java/com/excudo/mcp/config/*.java src/main/java/com/excudo/console/*.java src/main/java/com/excudo/console/utils/*.java src/main/java/com/excudo/cli/*.java"),
-        ]
-        
+        # Every main source outside the JavaFX view (compiled next, with its
+        # modules) and the top-level application class (after that), in one
+        # javac call. javac resolves dependencies between them itself. The
+        # build used to compile ~30 hand-ordered directory steps, where a
+        # package could only use packages from earlier steps: every misplaced
+        # class became an ordering constraint, cycles had to share a step, and
+        # a wrong order passed locally (stale classes in build/ hid it) but
+        # broke clean and CI builds. Packages missing from the list were
+        # never compiled at all.
+        root = self.project_root / "src/main/java/com/excudo"
+        app_sources = sorted(
+            f for f in root.glob("**/*.java")
+            if f.parent != root and "view" not in f.relative_to(root).parts[:1]
+        )
+        compile_steps = [("application", app_sources)]
+
         classpath = self.env.get_classpath()
         javac_flags = ["-Xlint:deprecation", "-Xlint:unchecked", "-Xlint:-options"]
         
@@ -241,16 +211,8 @@ class PCBuilder:
         # This is what let a stale XMLConstants/parser change ship phantom test
         # failures until a manual clean build.
         force_rest = False
-        for step_name, pattern in compile_steps:
-            # Expand glob patterns (handle multiple patterns separated by spaces)
-            source_files = []
-            patterns = pattern.split() if ' ' in pattern else [pattern]
-            for p in patterns:
-                source_files.extend(list(self.project_root.glob(p)))
-
+        for step_name, source_files in compile_steps:
             if not source_files:
-                if verbose:
-                    print(f"  No files found for pattern: {pattern}")
                 continue
 
             # Incremental: only recompile files whose .class is stale or
