@@ -32,13 +32,17 @@ public class ExportComponentsCommand implements Command, ReportsNotes {
         .description("Library file to write (.xml); replaced if it exists").required().build();
     static final Parameter<String> NAMES = Parameter.ofString("names")
         .description("Components to export, comma-separated; all of them if left out").required(false).build();
+    static final Parameter<Boolean> OVERWRITE = Parameter.ofBool("overwrite")
+        .description("Write even though the file changed on disk since this session read or wrote it, "
+            + "replacing those changes").required(false).build();
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Export the deck's components to a library file")
         .llmEnabled(true)
         .llmDescription("Write components (define-component) to an .xml library, so other decks can use them: "
-            + "import-components reads it, or reads another deck directly.")
-        .parameter(FILENAME).parameter(NAMES)
+            + "import-components reads it, or reads another deck directly. Replaces the file, but refuses one "
+            + "someone else changed since this session read or wrote it, unless overwrite is true.")
+        .parameter(FILENAME).parameter(NAMES).parameter(OVERWRITE)
         .example("export-components tiles.xml")
         .example("export-components tiles.xml --names project-tile,badge")
         .build();
@@ -46,7 +50,8 @@ public class ExportComponentsCommand implements Command, ReportsNotes {
     public static final String NAME = CommandClassRegistry.nameOf(ExportComponentsCommand.class);
 
     public static Command fromParameters(CommandParameters p, CommandContext ctx) {
-        return new ExportComponentsCommand(p.get(FILENAME), names(p.opt(NAMES).orElse(null)), ctx.orchestrator());
+        return new ExportComponentsCommand(p.get(FILENAME), names(p.opt(NAMES).orElse(null)), ctx.orchestrator())
+            .withOverwrite(p.opt(OVERWRITE).orElse(false));
     }
 
     /** "a, b" or ["a","b"] to [a, b]; empty for none. */
@@ -82,6 +87,12 @@ public class ExportComponentsCommand implements Command, ReportsNotes {
     private final PPTXOrchestrator orchestrator;
     private final List<String> notes = new ArrayList<>();
     private boolean executed;
+    private boolean overwrite;
+
+    public ExportComponentsCommand withOverwrite(boolean overwrite) {
+        this.overwrite = overwrite;
+        return this;
+    }
 
     public ExportComponentsCommand(String filename, List<String> names, PPTXOrchestrator orchestrator) {
         this.filename = filename;
@@ -101,11 +112,17 @@ public class ExportComponentsCommand implements Command, ReportsNotes {
             if (all.isEmpty()) throw new IllegalArgumentException("The deck has no components; define one with define-component");
             List<ComponentDefinition> chosen = pick(all, names, "The deck");
             File file = new File(filename);
+            if (!overwrite && com.excudo.core.utils.FileStamps.changedSince(file)) {
+                throw new IllegalArgumentException(file.getAbsolutePath() + " changed on disk since this session read "
+                    + "or wrote it: someone else has written to it. Exporting would replace their changes. Export "
+                    + "under another name, or pass overwrite: true to replace them.");
+            }
             if (file.getAbsoluteFile().getParentFile() != null) file.getAbsoluteFile().getParentFile().mkdirs();
             var t = TransformerFactory.newInstance().newTransformer();
             t.setOutputProperty(OutputKeys.INDENT, "yes");
             t.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
             t.transform(new DOMSource(ComponentStore.library(chosen)), new StreamResult(file));
+            com.excudo.core.utils.FileStamps.remember(file);
             notes.add("NOTE: export-components: wrote " + chosen.stream().map(ComponentDefinition::name).toList()
                 .toString().replaceAll("[\\[\\]]", "") + " to " + file.getAbsolutePath()
                 + "; import-components brings them into another deck.");

@@ -124,6 +124,15 @@ public class ComponentsTest {
         assertTrue("straight from another deck: " + replaced, replaced.contains("replaced project-tile"));
         assertEquals(1, ComponentStore.list(orchestrator.getContext().get().getDocument()).size());
 
+        // Someone else edits the library: exporting over it is refused, unless overwrite
+        java.nio.file.Files.writeString(java.nio.file.Path.of(library),
+            java.nio.file.Files.readString(java.nio.file.Path.of(library)) + "\n<!-- edited by hand -->\n");
+        String refused = run("{\"type\":\"export-components\",\"filename\":\"" + library + "\"}");
+        assertTrue(refused, refused.contains("changed on disk since this session read or wrote it"));
+        String forced = run("{\"type\":\"export-components\",\"filename\":\"" + library + "\",\"overwrite\":true}");
+        assertTrue(forced, forced.contains("wrote project-tile"));
+        assertFalse(java.nio.file.Files.readString(java.nio.file.Path.of(library)).contains("edited by hand"));
+
         String missing = run("{\"type\":\"import-components\",\"filename\":\"" + library + "\",\"names\":\"badge\"}");
         assertTrue(missing, missing.contains("tiles.xml has no component named 'badge'; it has project-tile"));
     }

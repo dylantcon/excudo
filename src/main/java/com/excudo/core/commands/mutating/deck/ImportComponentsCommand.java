@@ -74,6 +74,10 @@ public class ImportComponentsCommand implements Command, ReportsNotes {
             PPTXDocument doc = ctx.getDocument();
             File file = new File(filename);
             Map<String, ComponentDefinition> there = ComponentStore.readFile(file);
+            // Read now, so a later export to it can tell if someone else writes it meanwhile
+            if (file.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".xml")) {
+                com.excudo.core.utils.FileStamps.remember(file);
+            }
             if (there.isEmpty()) throw new IllegalArgumentException(file.getName() + " has no components");
             List<ComponentDefinition> chosen = ExportComponentsCommand.pick(there, names, file.getName());
             Map<String, ComponentDefinition> here = ComponentStore.list(doc);
