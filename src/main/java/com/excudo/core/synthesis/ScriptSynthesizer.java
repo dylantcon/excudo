@@ -52,6 +52,16 @@ public final class ScriptSynthesizer {
      * right slide get emitted even though the diff is slide-agnostic.
      */
     public static Result synthesize(SlideStateDiff diff, int slideNumber) {
+        return synthesize(diff, slideNumber, null);
+    }
+
+    /**
+     * As {@link #synthesize(SlideStateDiff, int)}, knowing which components
+     * the deck has: an instance of one it doesn't (removed from the library
+     * since it was placed) is copied shape by shape, since placing it again
+     * couldn't work. Null skips that check.
+     */
+    public static Result synthesize(SlideStateDiff diff, int slideNumber, Set<String> components) {
         CommandScript.Builder builder = CommandScript.builder();
         java.util.List<String> warnings = new java.util.ArrayList<>();
 
@@ -67,7 +77,7 @@ public final class ScriptSynthesizer {
         // SPIDs is the union of (a) the tagged group itself and
         // (b) every child of that group in the added set.
         Set<Integer> consumedSpids = new HashSet<>();
-        emitComponentInstances(diff, slideNumber, builder, addShapeBySpid, consumedSpids, warnings);
+        emitComponentInstances(diff, slideNumber, builder, addShapeBySpid, consumedSpids, warnings, components);
         emitCompoundPrimitives(diff, slideNumber, builder, consumedSpids, warnings);
 
         // TABLE shapes (a:tbl graphicFrames, parsed since A6) are
@@ -129,7 +139,7 @@ public final class ScriptSynthesizer {
      */
     private static void emitComponentInstances(SlideStateDiff diff, int slideNumber,
             CommandScript.Builder builder, Map<Integer, CommandSpec> addShapeBySpid,
-            Set<Integer> consumedSpids, java.util.List<String> warnings) {
+            Set<Integer> consumedSpids, java.util.List<String> warnings, Set<String> components) {
         Map<Integer, ShapeSnapshot> added = new java.util.LinkedHashMap<>();
         for (SlideStateDiff.ShapeAdded a : diff.added()) added.put(a.shape().spid(), a.shape());
         java.util.List<ShapeSnapshot> groups = new java.util.ArrayList<>();
@@ -158,9 +168,12 @@ public final class ScriptSynthesizer {
                 if ((c.startSpid() != null && inside.contains(c.startSpid()))
                         || (c.endSpid() != null && inside.contains(c.endSpid()))) referenced = true;
             }
-            if (!asPlaced || referenced) {
+            boolean known = components == null || components.contains(component);
+            if (!known || !asPlaced || referenced) {
                 warnings.add("Component " + component + " (group SPID " + g.spid() + ") is copied shape by shape: "
-                    + (!asPlaced ? "it was edited after it was placed" : "an effect or connector refers to a shape inside it")
+                    + (!known ? "the deck's library doesn't have it any more"
+                        : !asPlaced ? "it was edited after it was placed"
+                        : "an effect or connector refers to a shape inside it")
                     + ".");
                 continue;
             }

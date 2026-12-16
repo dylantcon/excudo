@@ -66,7 +66,8 @@ public class SynthesizeSlideScriptCommand implements Command {
                 "Could not resolve SlideState for slide " + slideNumber);
         }
         SlideStateDiff diff = SlideStateDiffer.diff(baseline, current);
-        ScriptSynthesizer.Result result = ScriptSynthesizer.synthesize(diff, slideNumber);
+        ScriptSynthesizer.Result result = ScriptSynthesizer.synthesize(diff, slideNumber,
+            com.excudo.core.components.LibraryStore.componentNames(orchestrator));
 
         List<CommandSpec> order = result.script().topologicalOrder();
         specCount = order.size();

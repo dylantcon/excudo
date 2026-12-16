@@ -183,6 +183,34 @@ public class ComponentsTest {
         assertLikeLayerMap(2, "Elsewhere", "Core");
     }
 
+    @Test
+    public void removingFromTheLibraryLeavesWhatsPlaced() {
+        run(define("{\\\"title\\\":\\\"" + body + ".text\\\"}"));
+        run(place(2, "1in", "3in", "{\\\"title\\\":\\\"Api\\\"}"));
+        run(place(2, "4in", "3in", "{\\\"title\\\":\\\"Web\\\"}"));
+        run(save(2, "pair", "{}"));
+
+        String needed = run(remove("project-tile"));
+        assertTrue("what something uses stays: " + needed, needed.contains("pair uses project-tile. Remove it too, or first"));
+        String unknown = run(remove("badge"));
+        assertTrue(unknown, unknown.contains("The deck has no component or slide script named 'badge'; it has project-tile, pair"));
+
+        String removed = run(remove("pair,project-tile"));
+        assertTrue(removed, removed.contains("removed slide script pair, component project-tile. Already placed: 2 project-tile"));
+        assertTrue(LibraryStore.read(orchestrator.getContext().get().getDocument()).isEmpty());
+        assertFalse(dispatcher.dispatch("get_presentation_overview", "{}").contains("Components ("));
+        assertEquals("the shapes stay", 2, instances(2).size());
+
+        String synth = dispatcher.dispatch("synthesize_slide_script", "{\"slideNumber\":2}");
+        assertFalse("a removed component can't be placed again: " + synth, synth.contains("PlaceComponentSpec"));
+        assertTrue(synth, synth.contains("copied shape by shape: the deck's library doesn't have it any more"));
+        assertTrue(run(place(2, "1in", "1in", "{}")).contains("No component named 'project-tile'"));
+    }
+
+    private static String remove(String names) {
+        return "{\"type\":\"remove-from-library\",\"names\":\"" + names + "\"}";
+    }
+
     private void assertLikeLayerMap(int slide, String heading, String first) {
         Document xml = orchestrator.getContext().get().getDocument().getSlideDocument(slide);
         assertTrue("the heading: " + heading, xml.getDocumentElement().getTextContent().contains(heading));

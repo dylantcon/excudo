@@ -66,7 +66,7 @@ public class MCPProtocolHandler {
             + "naming what varies, then place-component it wherever it's needed. For a slide you'll repeat, "
             + "save-slide-script it naming what varies, then run_slide_script it by name with new values. "
             + "export-library writes components and slide scripts to a library file; import-library brings "
-            + "them in from one, or from another deck.",
+            + "them in from one, or from another deck; remove-from-library takes them out.",
         "9. Sizes and positions take units (\"1in\", \"72pt\"); a bare number is EMU when it's "
             + "10000 or more (914400 EMU = 1 inch), and points below that.",
         "10. Changes stay in memory until a save command; a save that fails fails its batch. A save "

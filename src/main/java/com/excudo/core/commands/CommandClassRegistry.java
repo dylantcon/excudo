@@ -61,6 +61,7 @@ public final class CommandClassRegistry {
         registerCommandClass(com.excudo.core.commands.mutating.slide.PlaceComponentCommand.class);
         registerCommandClass(com.excudo.core.commands.mutating.deck.SaveSlideScriptCommand.class);
         registerCommandClass(com.excudo.core.commands.mutating.deck.ImportLibraryCommand.class);
+        registerCommandClass(com.excudo.core.commands.mutating.deck.RemoveFromLibraryCommand.class);
         registerCommandClass(com.excudo.core.commands.meta.ExportLibraryCommand.class);
         registerCommandClass(com.excudo.core.commands.mutating.deck.MoveSlideCommand.class);
         registerCommandClass(com.excudo.core.commands.meta.UndoCommand.class);

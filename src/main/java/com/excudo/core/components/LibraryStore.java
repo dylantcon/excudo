@@ -88,6 +88,12 @@ public final class LibraryStore {
         return read(doc).components();
     }
 
+    /** The names of the open deck's components; empty with no deck open. */
+    public static java.util.Set<String> componentNames(com.excudo.core.orchestration.PPTXOrchestrator orchestrator) {
+        return orchestrator.getContext().map(c -> components(c.getDocument()).keySet())
+            .map(java.util.Set::copyOf).orElse(java.util.Set.of());
+    }
+
     public static ComponentDefinition component(PPTXDocument doc, String name) {
         Map<String, ComponentDefinition> all = components(doc);
         ComponentDefinition d = all.get(ComponentDefinition.normalizeName(name));
@@ -139,6 +145,27 @@ public final class LibraryStore {
         }
         if (existing != null) root.replaceChild(replacement, existing);
         else root.appendChild(replacement);
+        doc.markDirty(part);
+    }
+
+    /** Take entries out of the library. Names it doesn't have are refused. */
+    public static void remove(PPTXDocument doc, java.util.Collection<String> names) {
+        String part = partName(doc);
+        Library now = read(doc);
+        for (String n : names) {
+            if (now.entry(n) == null) {
+                throw new IllegalArgumentException("The deck has no component or slide script named '" + n + "'"
+                    + (now.isEmpty() ? "" : "; it has " + String.join(", ", now.all().keySet())));
+            }
+        }
+        java.util.Set<String> gone = new java.util.HashSet<>();
+        for (String n : names) gone.add(LibraryEntry.normalizeName(n));
+        Element root = doc.getXmlPart(part).getDocumentElement();
+        for (Node n = root.getFirstChild(); n != null; ) {
+            Node next = n.getNextSibling();
+            if (n instanceof Element e && gone.contains(e.getAttribute("name"))) root.removeChild(e);
+            n = next;
+        }
         doc.markDirty(part);
     }
 

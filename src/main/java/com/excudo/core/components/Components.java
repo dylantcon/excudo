@@ -69,7 +69,8 @@ public final class Components {
         SlideState empty = new SlideState(slide, Map.of(), List.of(), null, current.baseline());
         SlideState only = new SlideState(slide, mine, List.of(), null, current.baseline());
         String script = CommandSpecJson.toJsonArray(
-            ScriptSynthesizer.synthesize(SlideStateDiffer.diff(empty, only), slide).script().topologicalOrder());
+            ScriptSynthesizer.synthesize(SlideStateDiffer.diff(empty, only), slide,
+                LibraryStore.componentNames(orchestrator)).script().topologicalOrder());
 
         Map<String, List<LibraryEntry.Binding>> bindings = bindings(script, params,
             spid -> mine.containsKey(spid) && spid != groupSpid, "group " + groupSpid,
@@ -148,7 +149,8 @@ public final class Components {
         SlideState current = states.current(slide);
         SlideState baseline = states.baseline(slide);
         if (current == null || baseline == null) throw new IllegalArgumentException("No slide " + slide);
-        var result = ScriptSynthesizer.synthesize(SlideStateDiffer.diff(baseline, current), slide);
+        var result = ScriptSynthesizer.synthesize(SlideStateDiffer.diff(baseline, current), slide,
+            LibraryStore.componentNames(orchestrator));
         warnings.addAll(result.warnings());
         String script = CommandSpecJson.toJsonArray(result.script().topologicalOrder());
         if (JsonParser.parseString(script).getAsJsonArray().isEmpty()) {
