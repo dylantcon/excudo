@@ -57,6 +57,8 @@ public final class CommandClassRegistry {
         registerCommandClass(com.excudo.core.commands.mutating.slide.HighlightCodeCommand.class);
         registerCommandClass(com.excudo.core.commands.mutating.slide.CountUpCommand.class);
         registerCommandClass(com.excudo.core.commands.mutating.slide.FlowAlongCommand.class);
+        registerCommandClass(com.excudo.core.commands.mutating.deck.DefineComponentCommand.class);
+        registerCommandClass(com.excudo.core.commands.mutating.slide.PlaceComponentCommand.class);
         registerCommandClass(com.excudo.core.commands.mutating.deck.MoveSlideCommand.class);
         registerCommandClass(com.excudo.core.commands.meta.UndoCommand.class);
         registerCommandClass(com.excudo.core.commands.mutating.slide.RemoveShapeCommand.class);

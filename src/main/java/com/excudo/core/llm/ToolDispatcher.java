@@ -232,6 +232,18 @@ public class ToolDispatcher {
             sb.append("Slides: ").append(ctx.getSlideNumbers().size()).append("\n");
             sb.append("Slide size: ").append(com.excudo.core.model.SlideSize.of(
                 orchestrator.getContext().map(c -> c.getDocument()).orElse(null)).describe()).append("\n");
+            var components = orchestrator.getContext().map(c -> c.getDocument())
+                .map(com.excudo.core.components.ComponentStore::list).orElse(java.util.Map.of());
+            if (!components.isEmpty()) {
+                sb.append("Components (place-component):\n");
+                for (var d : components.values()) {
+                    sb.append("  ").append(d.name()).append(" - ")
+                      .append(new com.excudo.core.model.units.Emu(d.width())).append(" x ")
+                      .append(new com.excudo.core.model.units.Emu(d.height()))
+                      .append(d.params().isEmpty() ? "" : ", parameters: " + String.join(", ", d.params().keySet()))
+                      .append("\n");
+                }
+            }
             sb.append("Slide numbers: ").append(ctx.getSlideNumbers()).append("\n");
             // Include layout descriptions inline so the model can pick layouts
             // without needing a separate get_available_layouts call
