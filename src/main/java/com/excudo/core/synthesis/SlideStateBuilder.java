@@ -93,7 +93,18 @@ public final class SlideStateBuilder {
     private Map<Integer, ShapeSnapshot> buildShapeSnapshots(ShapeRegistry registry, int slideNumber) {
         Map<Integer, ShapeSnapshot> out = new LinkedHashMap<>();
         if (registry == null) return out;
-        for (SlideShape s : registry.getAllShapes()) {
+        // In the order they're stacked on the slide (document order): the registry
+        // lists shapes as they were added, which a reorder since doesn't change
+        java.util.List<SlideShape> stacked = new java.util.ArrayList<>(registry.getAllShapes());
+        stacked.removeIf(java.util.Objects::isNull);
+        stacked.sort((x, y) -> {
+            org.w3c.dom.Element ex = x.getXmlElement(), ey = y.getXmlElement();
+            if (ex == null || ey == null || ex == ey) return 0;
+            short pos = ex.compareDocumentPosition(ey);
+            return (pos & org.w3c.dom.Node.DOCUMENT_POSITION_FOLLOWING) != 0 ? -1
+                : (pos & org.w3c.dom.Node.DOCUMENT_POSITION_PRECEDING) != 0 ? 1 : 0;
+        });
+        for (SlideShape s : stacked) {
             if (s == null) continue;
             int parentSpid = registry.getParentSpid(s.getSpid());
             Integer parent = parentSpid > 0 ? parentSpid : null;

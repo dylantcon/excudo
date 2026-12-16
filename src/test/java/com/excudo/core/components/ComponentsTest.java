@@ -94,6 +94,10 @@ public class ComponentsTest {
         assertEquals(java.util.List.of("title"), java.util.List.copyOf(d.params().keySet()));
         assertTrue("as a custom XML part", reopened.hasPart("customXml/item1.xml"));
         assertTrue(reopened.hasPart("customXml/itemProps1.xml"));
+        Document props = reopened.getXmlPart("customXml/itemProps1.xml");
+        assertNotNull("its itemProps is well-formed XML", props);
+        assertEquals("http://schemas.openxmlformats.org/officeDocument/2006/customXml",
+            props.getDocumentElement().getNamespaceURI());
     }
 
     @Test
@@ -181,6 +185,32 @@ public class ComponentsTest {
         String ranThere = runScript(2, "layer-map", "{\"heading\":\"Elsewhere\",\"first\":\"Core\"}");
         assertTrue(ranThere, ranThere.startsWith("Ran"));
         assertLikeLayerMap(2, "Elsewhere", "Core");
+    }
+
+    @Test
+    public void aClonedSlideKeepsItsStackingOrder() {
+        run(define("{\\\"title\\\":\\\"" + body + ".text\\\"}"));
+        int api = spid(run(place(2, "1in", "3in", "{\\\"title\\\":\\\"Api\\\"}")));
+        // A pulse puts a glowing copy behind the instance: placed again, the instance must stay on top
+        run("{\"type\":\"pulse-glow\",\"slideNumber\":2,\"targetSpid\":" + api + ",\"color\":\"3FB950\"}");
+        String synth = dispatcher.dispatch("synthesize_slide_script", "{\"slideNumber\":2}");
+        String json = synth.substring(synth.indexOf('[', synth.indexOf("JSON for run_slide_script")), synth.lastIndexOf(']') + 1);
+        orchestrator.createSlide(3, "Copy", "slideLayout7");
+        com.google.gson.JsonObject in = new com.google.gson.JsonObject();
+        in.addProperty("slideNumber", 3);
+        in.addProperty("script", json);
+        assertTrue(dispatcher.dispatch("run_slide_script", in.toString()).startsWith("Ran"));
+        java.util.List<String> order = new java.util.ArrayList<>();
+        org.w3c.dom.Node tree = orchestrator.getContext().get().getDocument().getSlideDocument(3)
+            .getElementsByTagNameNS("*", "spTree").item(0);
+        for (org.w3c.dom.Node n = tree.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof Element e && e.getElementsByTagNameNS("*", "cNvPr").getLength() > 0
+                    && !"nvGrpSpPr".equals(e.getLocalName())) {
+                order.add(name(e));
+            }
+        }
+        assertTrue("the glow, then the tile on it: " + order,
+            order.indexOf("project-tile") > order.indexOf("excudo:glow " + api) && order.indexOf("excudo:glow " + api) >= 0);
     }
 
     @Test

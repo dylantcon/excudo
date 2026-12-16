@@ -17,8 +17,8 @@ import java.util.Set;
  * <p>No IO, no orchestrator access, no logging. All state comparisons
  * go through {@link StateEquality} so that a single semantic change
  * to equality behavior propagates consistently. Deterministic output
- * ordering: shape-related deltas are sorted by SPID so two runs over
- * the same input produce byte-identical JSON downstream.
+ * ordering: added shapes in stacking order, other shape deltas sorted by
+ * SPID, so two runs over the same input produce byte-identical JSON.
  */
 public final class SlideStateDiffer {
 
@@ -56,11 +56,11 @@ public final class SlideStateDiffer {
         Map<Integer, ShapeSnapshot> base = baseline.shapes();
         Map<Integer, ShapeSnapshot> curr = current.shapes();
 
-        // Added: in current, not in baseline. Sorted by SPID for
-        // deterministic output.
+        // Added: in current, not in baseline, in the order they're stacked
+        // (the snapshot's document order): as deterministic as SPID order,
+        // and what a script needs to make them so they stack the same way.
         List<Integer> addedSpids = new ArrayList<>();
         for (int spid : curr.keySet()) if (!base.containsKey(spid)) addedSpids.add(spid);
-        addedSpids.sort(Integer::compare);
         for (int spid : addedSpids) {
             added.add(new SlideStateDiff.ShapeAdded(curr.get(spid)));
         }

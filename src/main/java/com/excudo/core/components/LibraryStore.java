@@ -248,6 +248,8 @@ public final class LibraryStore {
 
         Document p = newDocument();
         Element ds = p.createElementNS(DS, "ds:datastoreItem");
+        // Declared on the root: the serializer doesn't add a prefix's declaration by itself
+        ds.setAttributeNS("http://www.w3.org/2000/xmlns/", "xmlns:ds", DS);
         // An id that's the same each time this part is made, so redo makes the same file
         ds.setAttributeNS(DS, "ds:itemID", "{" + UUID.nameUUIDFromBytes((NS + item).getBytes(StandardCharsets.UTF_8))
             .toString().toUpperCase(java.util.Locale.ROOT) + "}");

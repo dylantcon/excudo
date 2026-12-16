@@ -134,6 +134,29 @@ public class GlowTest {
         assertEquals("and the pulse: " + anims, 2, anims.split("\\| FADE").length - 1);
     }
 
+    @Test
+    public void aGroupsGlowHasItsOwnShapesAndSurvivesCloning() {
+        run("{\"type\":\"pulse-glow\",\"slideNumber\":1,\"targetSpid\":" + group + ",\"color\":\"3FB950\"}");
+        PPTXDocument doc = orchestrator.getContext().get().getDocument();
+        NodeList ids = doc.getSlideDocument(1).getElementsByTagNameNS("*", "cNvPr");
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < ids.getLength(); i++) {
+            String id = ((Element) ids.item(i)).getAttribute("id");
+            assertTrue("every shape has its own id; " + id + " twice", seen.add(id));
+        }
+        String synth = dispatcher.dispatch("synthesize_slide_script", "{\"slideNumber\":1}");
+        String json = synth.substring(synth.indexOf('[', synth.indexOf("JSON for run_slide_script")), synth.lastIndexOf(']') + 1);
+        orchestrator.createSlide(2, "Copy", "slideLayout7");
+        JsonObject in = new JsonObject();
+        in.addProperty("slideNumber", 2);
+        in.addProperty("script", json);
+        assertTrue(dispatcher.dispatch("run_slide_script", in.toString()).startsWith("Ran"));
+        assertEquals("the glow's two shapes came along", 2,
+            doc.getSlideDocument(2).getElementsByTagNameNS("*", "glow").getLength());
+        String anims = dispatcher.dispatch("get_slide_animations", "{\"slideNumber\":2}");
+        assertEquals("and its fades: " + anims, 2, anims.split("\\| FADE").length - 1);
+    }
+
     // ========== Helpers ==========
 
     private Element glowOf(int spid) {

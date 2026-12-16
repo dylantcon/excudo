@@ -39,7 +39,10 @@ public record SlideState(
 
     public SlideState {
         if (slideNumber < 1) throw new IllegalArgumentException("slideNumber must be >= 1");
-        shapes      = shapes      != null ? Map.copyOf(shapes)             : Collections.emptyMap();
+        // In the order given (the slide's stacking order): Map.copyOf's order is
+        // randomised per JVM run, which made a script's order vary run to run
+        shapes      = shapes      != null ? Collections.unmodifiableMap(new java.util.LinkedHashMap<>(shapes))
+                                          : Collections.emptyMap();
         animations  = animations  != null ? List.copyOf(animations)        : Collections.emptyList();
         Objects.requireNonNull(baseline, "baseline");
     }

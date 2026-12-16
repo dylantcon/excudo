@@ -119,6 +119,7 @@ public final class ScriptSynthesizer {
         // Groups before animations: an effect on a group needs the group made
         emitGroupDeltas(diff, slideNumber, builder, addShapeBySpid, consumedSpids);
         emitShapeTags(diff, slideNumber, builder, addShapeBySpid);
+        emitStackingOrder(diff, builder, addShapeBySpid);
         emitAnimationAdds(diff, slideNumber, builder, addShapeBySpid);
         emitAnimationRemovals(diff, slideNumber, builder, warnings);
         emitAnimationTimingChanges(diff, slideNumber, builder, warnings);
@@ -208,6 +209,35 @@ public final class ScriptSynthesizer {
             CommandSpec tags = new CommandSpec.SetShapeTagsSpec(slideNumber, s.spid(), s.tags());
             builder.add(tags);
             builder.dependsOn(tags, creator);
+        }
+    }
+
+    /**
+     * Made in the order they're stacked: each top-level shape the script
+     * makes (with everything inside it) after the one below it, since a new
+     * shape goes on top. Without this, components placed in their own pass
+     * came out under shapes stacked beneath them (a glow meant to sit behind
+     * a tile covered it). A connector joined to shapes already waits for
+     * them, so it stays out of the chain rather than risk a loop.
+     */
+    private static void emitStackingOrder(SlideStateDiff diff, CommandScript.Builder builder,
+            Map<Integer, CommandSpec> addShapeBySpid) {
+        Map<Integer, ShapeSnapshot> added = new java.util.LinkedHashMap<>();
+        for (SlideStateDiff.ShapeAdded a : diff.added()) added.put(a.shape().spid(), a.shape());
+        CommandSpec below = null;
+        for (ShapeSnapshot s : added.values()) {
+            if (s.parentGroupSpid() != null) continue;
+            CommandSpec creator = addShapeBySpid.get(s.spid());
+            if (creator == null) continue;
+            if (creator instanceof CommandSpec.AddConnectorSpec c && (c.startSpid() != null || c.endSpid() != null)) continue;
+            if (below != null) {
+                builder.dependsOn(creator, below);
+                for (Integer inside : descendants(added, s.spid())) {
+                    CommandSpec part = addShapeBySpid.get(inside);
+                    if (part != null && part != creator && part != below) builder.dependsOn(part, below);
+                }
+            }
+            below = creator;
         }
     }
 

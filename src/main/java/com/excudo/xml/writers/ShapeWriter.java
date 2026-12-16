@@ -1244,6 +1244,19 @@ public class ShapeWriter {
         String existingName = cNvPr.getAttribute("name");
         cNvPr.setAttribute("name", existingName + " Copy");
       }
+      // A group's members need ids of their own too: kept, they'd be the original's
+      // members a second time, and anything reading the slide by id would take the
+      // copy's shapes for the original's
+      NodeList ids = clone.getElementsByTagNameNS("*", "cNvPr");
+      int next = newSpid;
+      for (int i = 0; i < ids.getLength(); i++) {
+        Element member = (Element) ids.item(i);
+        if (member == cNvPr) continue;
+        next++;
+        member.setAttribute("id", String.valueOf(next));
+        if (spidManager != null) spidManager.registerSpid(next, -1, "duplicated_shape");
+      }
+      if (spidManager == null) nextAvailableSpid = Math.max(nextAvailableSpid, next + 1);
 
       Element xfrm = (Element) xpath.evaluate(".//a:xfrm", clone, XPathConstants.NODE);
       if (xfrm != null) {
