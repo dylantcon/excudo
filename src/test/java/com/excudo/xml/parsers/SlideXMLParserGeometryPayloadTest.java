@@ -85,13 +85,19 @@ public class SlideXMLParserGeometryPayloadTest {
 
     @Test
     public void presetOutsideTheShapeTypeEnumStillCarriesItsRawName() throws Exception {
-        // gear6 is a real ECMA-376 preset the ShapeType enum does not
-        // model (fromOoxmlPreset returns CUSTOM_GEOMETRY). The renderer
-        // must still receive the true name via the geometry payload.
-        Document doc = slideDoc(sp(2, "Gear", "<a:prstGeom prst=\"gear6\"><a:avLst/></a:prstGeom>"));
+        // The enum models every shape preset; connector presets (add-connector's)
+        // are the ones left out (fromOoxmlPreset returns CUSTOM_GEOMETRY). The
+        // renderer must still receive the true name via the geometry payload.
+        Document doc = slideDoc(sp(2, "Bend", "<a:prstGeom prst=\"bentConnector4\"><a:avLst/></a:prstGeom>"));
         SlideShape s = shape(doc, 2);
         assertEquals(SlideShape.ShapeType.CUSTOM_GEOMETRY, s.getType());
-        assertEquals("gear6", s.getGeometry().getPresetName());
+        assertEquals("bentConnector4", s.getGeometry().getPresetName());
+    }
+
+    @Test
+    public void everyShapePresetHasItsOwnType() throws Exception {
+        Document doc = slideDoc(sp(2, "Gear", "<a:prstGeom prst=\"gear6\"><a:avLst/></a:prstGeom>"));
+        assertEquals(SlideShape.ShapeType.GEAR_6, shape(doc, 2).getType());
     }
 
     @Test

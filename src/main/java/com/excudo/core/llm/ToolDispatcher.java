@@ -1086,7 +1086,7 @@ public class ToolDispatcher {
                 || n.equals("CONNECTION") || n.equals("CUSTOM_GEOMETRY"));
         groups.put("Flowchart", n -> n.startsWith("FLOWCHART_"));
         groups.put("Action buttons", n -> n.startsWith("ACTION_BUTTON_"));
-        groups.put("Stars and explosions", n -> n.startsWith("STAR_") || n.startsWith("EXPLOSION_"));
+        groups.put("Stars and explosions", n -> n.startsWith("STAR_") || n.startsWith("IRREGULAR_SEAL_"));
         groups.put("Arrow callouts", n -> n.contains("ARROW_CALLOUT"));
         groups.put("Arrows", n -> n.contains("ARROW"));
         groups.put("Other callouts", n -> n.contains("CALLOUT"));

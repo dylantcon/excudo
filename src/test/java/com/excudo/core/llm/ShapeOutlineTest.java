@@ -57,6 +57,27 @@ public class ShapeOutlineTest {
     }
 
     @Test
+    public void shapesAreNamedAsPowerPointNamesThem() {
+        for (String name : new String[] {"rect", "roundRect", "rounded-rectangle", "ROUNDED_RECTANGLE", "gear6", "can", "cube"}) {
+            add("\"shapeType\":\"" + name + "\",\"x\":\"1in\",\"y\":\"1in\",\"width\":\"1in\",\"height\":\"1in\"");
+        }
+        Element gear = lastShapeOfPreset("gear6");
+        assertNotNull("gear6 is a preset add-shape takes", gear);
+        String out = ShapeUnitsTest.run(dispatcher, "[{\"type\":\"add-shape\",\"slideNumber\":1,\"shapeType\":\"gaer6\","
+            + "\"x\":\"1in\",\"y\":\"1in\",\"width\":\"1in\",\"height\":\"1in\"}]");
+        assertTrue(out, out.contains("'gaer6' isn't a shape; did you mean gear6"));
+    }
+
+    private Element lastShapeOfPreset(String preset) {
+        NodeList geoms = orchestrator.getContext().get().getDocument().getSlideDocument(1)
+            .getElementsByTagNameNS("*", "prstGeom");
+        for (int i = geoms.getLength() - 1; i >= 0; i--) {
+            if (preset.equals(((Element) geoms.item(i)).getAttribute("prst"))) return (Element) geoms.item(i);
+        }
+        return null;
+    }
+
+    @Test
     public void noFillAndNoOutline() {
         int bare = add("\"shapeType\":\"RECTANGLE\",\"x\":\"1in\",\"y\":\"1in\",\"width\":\"2in\",\"height\":\"1in\","
             + "\"text\":\"687\",\"fillColor\":\"none\",\"lineColor\":\"transparent\"");

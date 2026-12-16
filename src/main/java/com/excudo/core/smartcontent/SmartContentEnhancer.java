@@ -347,7 +347,7 @@ public class SmartContentEnhancer {
         if (containsCreativeOrInnovation(combinedText)) {
             // Use interesting shapes for creative content
             recommendations.add(new DecorativeShapeRecommendation(
-                SlideShape.ShapeType.EXPLOSION_8_POINTS,
+                SlideShape.ShapeType.IRREGULAR_SEAL_1,
                 DEFAULT_ICON_SIZE * 5/4, DEFAULT_ICON_SIZE * 5/4,
                 IntelligentLayoutEngine.PlacementPreference.AUTO,
                 "Creative content - adding innovation visual"

@@ -199,7 +199,17 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
             || "TEXTBOX".equals(normalizedTypeStr);
         SlideShape.ShapeType shapeType = isTextBoxAlias
             ? SlideShape.ShapeType.RECTANGLE
-            : SlideShape.ShapeType.valueOf(normalizedTypeStr);
+            : SlideShape.ShapeType.parse(shapeTypeRaw);
+        if (shapeType == null) {
+            java.util.List<String> names = new java.util.ArrayList<>();
+            for (SlideShape.ShapeType t : SlideShape.ShapeType.values()) {
+                if (t.hasOoxmlPreset()) names.add(t.getOoxmlPreset());
+            }
+            java.util.List<String> close = com.excudo.core.utils.FuzzyMatcher.findTopMatches(shapeTypeRaw.trim(), names, 4, 3);
+            throw new IllegalArgumentException("'" + shapeTypeRaw + "' isn't a shape" + (close.isEmpty() ? ""
+                : "; did you mean " + String.join(", ", close) + "?") + " Any of PowerPoint's preset names works "
+                + "(rect, roundRect, ellipse, can, cube, gear6, chevron, ...).");
+        }
 
         String text = p.get(TEXT);
         ShapeGeometry geometry = new ShapeGeometry(

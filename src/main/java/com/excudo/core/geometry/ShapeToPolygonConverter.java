@@ -110,9 +110,9 @@ public class ShapeToPolygonConverter {
                 return createWave(geometry, false);
             case DOUBLE_WAVE:
                 return createWave(geometry, true);
-            case EXPLOSION_8_POINTS:
+            case IRREGULAR_SEAL_1:
                 return createExplosion(geometry, 8);
-            case EXPLOSION_14_POINTS:
+            case IRREGULAR_SEAL_2:
                 return createExplosion(geometry, 14);
             default:
                 // For rectangular shapes and others, create a simple rectangle

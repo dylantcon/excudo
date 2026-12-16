@@ -81,7 +81,7 @@ public class ListShapeTypesCommand implements Command {
             SlideShape.ShapeType.STAR_10_POINTS, SlideShape.ShapeType.STAR_12_POINTS,
             SlideShape.ShapeType.STAR_16_POINTS, SlideShape.ShapeType.STAR_24_POINTS,
             SlideShape.ShapeType.STAR_32_POINTS,
-            SlideShape.ShapeType.EXPLOSION_8_POINTS, SlideShape.ShapeType.EXPLOSION_14_POINTS);
+            SlideShape.ShapeType.IRREGULAR_SEAL_1, SlideShape.ShapeType.IRREGULAR_SEAL_2);
 
         printCategory("CALLOUTS",
             SlideShape.ShapeType.RECTANGULAR_CALLOUT, SlideShape.ShapeType.ROUNDED_RECTANGULAR_CALLOUT,

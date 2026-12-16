@@ -59,8 +59,9 @@ public class SlideShape {
     // Stars and Explosions  
     STAR_4_POINTS("star4"), STAR_5_POINTS("star5"), STAR_6_POINTS("star6"), STAR_7_POINTS("star7"),
     STAR_8_POINTS("star8"), STAR_10_POINTS("star10"), STAR_12_POINTS("star12"), STAR_16_POINTS("star16"),
-    STAR_24_POINTS("star24"), STAR_32_POINTS("star32"), EXPLOSION_8_POINTS("explosion1"), 
-    EXPLOSION_14_POINTS("explosion2"),
+    STAR_24_POINTS("star24"), STAR_32_POINTS("star32"),
+    // Explosions are IRREGULAR_SEAL_1 and _2 (irregularSeal1/2): OOXML has no
+    // explosion1/2, which two constants here once wrote
     
     // Banners and Ribbons
     RIBBON("ribbon"), RIBBON_2("ribbon2"), ELLIPSE_RIBBON("ellipseRibbon"), 
@@ -99,6 +100,14 @@ public class SlideShape {
     SMILEY_FACE("smileyFace"), IRREGULAR_SEAL_1("irregularSeal1"), IRREGULAR_SEAL_2("irregularSeal2"),
     NO_SMOKING("noSmoking"), RIGHT_TRIANGLE("rtTriangle"), 
     TEARDROP("teardrop"), HOME_PLATE("homePlate"), CHEVRON("chevron"), CAN("can"), CUBE("cube"),
+    // The rest of OOXML's presets (ST_ShapeType), so add-shape takes every one the
+    // renderer can draw; connectors are add-connector's
+    GEAR_6("gear6"), GEAR_9("gear9"), FUNNEL("funnel"), PIE_WEDGE("pieWedge"), SWOOSH_ARROW("swooshArrow"),
+    LEFT_CIRCULAR_ARROW("leftCircularArrow"), LEFT_RIGHT_CIRCULAR_ARROW("leftRightCircularArrow"),
+    LEFT_RIGHT_RIBBON("leftRightRibbon"), NON_ISOSCELES_TRAPEZOID("nonIsoscelesTrapezoid"),
+    UP_DOWN_ARROW_CALLOUT("upDownArrowCallout"), PLAQUE_TABS("plaqueTabs"), SQUARE_TABS("squareTabs"),
+    CORNER_TABS("cornerTabs"), CHART_PLUS("chartPlus"), CHART_STAR("chartStar"), CHART_X("chartX"),
+    LINE_INV("lineInv"),
     
     // Connectors  
     STRAIGHT_CONNECTOR("straightConnector1"), ELBOW_CONNECTOR("bentConnector3"),
@@ -129,6 +138,26 @@ public class SlideShape {
       return ooxmlPreset != null;
     }
     
+    /**
+     * The shape a person or agent named: an enum name (ROUNDED_RECTANGLE),
+     * OOXML's own preset name (roundRect, gear6, can), either with spaces or
+     * hyphens (rounded-rectangle), case ignored. Only shapes add-shape can
+     * draw (those with a preset). Null for a name that isn't one.
+     */
+    public static ShapeType parse(String name) {
+      String raw = name == null ? "" : name.trim();
+      String key = raw.replaceAll("[\\s-]+", "_").toUpperCase(java.util.Locale.ROOT);
+      String flat = key.replace("_", "");
+      for (ShapeType t : values()) {
+        if (!t.hasOoxmlPreset()) continue;
+        if (t.name().equals(key) || t.name().replace("_", "").equals(flat)
+            || t.ooxmlPreset.equalsIgnoreCase(raw) || t.ooxmlPreset.equalsIgnoreCase(flat)) {
+          return t;
+        }
+      }
+      return null;
+    }
+
     /**
      * Get ShapeType from OOXML preset string
      */
