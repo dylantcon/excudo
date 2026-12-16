@@ -48,12 +48,6 @@ jobs:
     - name: Fetch dependencies (JARs, fonts, JavaFX SDK)
       run: python3 pc.py deps
 
-    - name: Extract test PPTX files
-      run: |
-        cd test-pptx-samples
-        [ ! -d "generalist_extracted" ] && mkdir -p generalist_extracted && unzip -q -o generalist_test_file.pptx -d generalist_extracted && echo "Extracted generalist_test_file.pptx"
-        [ ! -d "textel-and-shape-crud-oracle-file_extracted" ] && mkdir -p textel-and-shape-crud-oracle-file_extracted && unzip -q -o textel-and-shape-crud-oracle-file.pptx -d textel-and-shape-crud-oracle-file_extracted && echo "Extracted textel-and-shape-crud-oracle-file.pptx"
-
     - name: Build project
       run: python3 pc.py build
     
@@ -112,8 +106,8 @@ jobs:
     
     - name: Install Python dependencies
       run: |
-        python3 -m pip install --upgrade pip
-        pip install -r requirements.txt
+        python -m pip install --upgrade pip
+        python -m pip install -r requirements.txt
     
     - name: Install system dependencies (Ubuntu)
       if: matrix.os == 'ubuntu-latest'
@@ -132,38 +126,13 @@ jobs:
         restore-keys: |
           ${{ runner.os }}-deps-
 
-    - name: Fetch dependencies (Unix)
-      if: runner.os != 'Windows'
-      run: python3 pc.py deps
-
-    - name: Fetch dependencies (Windows)
-      if: runner.os == 'Windows'
+    # Sample decks are extracted by the tests themselves (FixtureDecks), in
+    # Java, so no unzip is needed on any runner. setup-python provides
+    # `python` on all three systems, so one step serves each.
+    - name: Fetch dependencies
       run: python pc.py deps
 
-    - name: Extract test PPTX files (Unix)
-      if: runner.os != 'Windows'
-      run: |
-        cd test-pptx-samples
-        [ ! -d "generalist_extracted" ] && mkdir -p generalist_extracted && unzip -q -o generalist_test_file.pptx -d generalist_extracted && echo "Extracted generalist_test_file.pptx"
-        [ ! -d "textel-and-shape-crud-oracle-file_extracted" ] && mkdir -p textel-and-shape-crud-oracle-file_extracted && unzip -q -o textel-and-shape-crud-oracle-file.pptx -d textel-and-shape-crud-oracle-file_extracted && echo "Extracted textel-and-shape-crud-oracle-file.pptx"
-
-    - name: Extract test PPTX files (Windows)
-      if: runner.os == 'Windows'
-      shell: bash
-      run: |
-        cd test-pptx-samples
-        [ ! -d "generalist_extracted" ] && mkdir -p generalist_extracted && unzip -q -o generalist_test_file.pptx -d generalist_extracted && echo "Extracted generalist_test_file.pptx"
-        [ ! -d "textel-and-shape-crud-oracle-file_extracted" ] && mkdir -p textel-and-shape-crud-oracle-file_extracted && unzip -q -o textel-and-shape-crud-oracle-file.pptx -d textel-and-shape-crud-oracle-file_extracted && echo "Extracted textel-and-shape-crud-oracle-file.pptx"
-
-    - name: Build project (Unix)
-      if: runner.os != 'Windows'
-      run: python3 pc.py build --verbose
-      env:
-        # Ensure JavaFX classes are compiled even in headless environment
-        JAVA_TOOL_OPTIONS: "-Djava.awt.headless=true"
-    
-    - name: Build project (Windows)
-      if: runner.os == 'Windows'
+    - name: Build project
       run: python pc.py build --verbose
       env:
         # Ensure JavaFX classes are compiled even in headless environment
