@@ -93,6 +93,8 @@ public class ApplyThemeCommand implements Command {
     };
 
     private final String themeId;
+    /** A definition to apply as it is (create-theme's), instead of one looked up by themeId. */
+    private final ThemeDefinition definition;
     private final Integer masterNumber;
     private final PPTXOrchestrator orchestrator;
     private final CommandDisplay display;
@@ -118,7 +120,19 @@ public class ApplyThemeCommand implements Command {
             throw new IllegalArgumentException("PPTXOrchestrator cannot be null");
         }
         this.themeId = themeId.toLowerCase();
+        this.definition = null;
         this.masterNumber = masterNumber;
+        this.orchestrator = orchestrator;
+        this.display = display;
+    }
+
+    /** Apply this definition as it is, to every master: what create-theme makes, not yet in the library. */
+    public ApplyThemeCommand(ThemeDefinition definition, PPTXOrchestrator orchestrator, CommandDisplay display) {
+        if (definition == null) throw new IllegalArgumentException("A theme definition is needed");
+        if (orchestrator == null) throw new IllegalArgumentException("PPTXOrchestrator cannot be null");
+        this.themeId = definition.getId();
+        this.definition = definition;
+        this.masterNumber = null;
         this.orchestrator = orchestrator;
         this.display = display;
     }
@@ -130,11 +144,11 @@ public class ApplyThemeCommand implements Command {
         }
 
         try {
-            if (!ThemeLoader.exists(themeId)) {
+            if (definition == null && !ThemeLoader.exists(themeId)) {
                 throw new CommandExecutionException(getDescription(), "execute",
                         "Unknown theme: '" + themeId + "'. Available: " + ThemeLoader.getAvailableIds());
             }
-            ThemeDefinition theme = ThemeLoader.get(themeId);
+            ThemeDefinition theme = definition != null ? definition : ThemeLoader.get(themeId);
 
             java.util.Optional<com.excudo.core.orchestration.OrchestrationContext> ctxOpt = orchestrator.getContext();
             if (ctxOpt.isEmpty() || ctxOpt.get().getDocument() == null) {

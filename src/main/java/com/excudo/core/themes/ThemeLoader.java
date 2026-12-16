@@ -15,8 +15,10 @@ import java.util.stream.Stream;
  * Loads theme definitions from JSON files on disk.
  *
  * Theme storage layout:
- *   themes/builtin/  -- 3 built-in themes tracked in git
- *   themes/custom/   -- user-defined themes (gitignored)
+ *   themes/builtin/        -- built-in themes, tracked in git with the code
+ *   ~/.excudo/themes/      -- the user's own library (save-theme), outside the
+ *                             code; -Dexcudo.themes.dir or EXCUDO_THEMES_DIR
+ *                             put it elsewhere
  *
  * JSON format maps directly to ThemeDefinition builder fields.
  * Themes are identified by filename (without .json extension).
@@ -26,6 +28,15 @@ public final class ThemeLoader {
     private static final ComponentLogger logger = Logger.console();
 
     private static File projectRoot;
+
+    /** Where the user's own themes live: never in the code's checkout. */
+    public static File customDir() {
+        String dir = System.getProperty("excudo.themes.dir");
+        if (dir == null || dir.isBlank()) dir = System.getenv("EXCUDO_THEMES_DIR");
+        if (dir == null || dir.isBlank()) dir = System.getProperty("user.home") + File.separator + ".excudo"
+            + File.separator + "themes";
+        return new File(dir);
+    }
     private static final Map<String, ThemeDefinition> loadedThemes = new LinkedHashMap<>();
     private static boolean initialized = false;
 
@@ -55,18 +66,14 @@ public final class ThemeLoader {
     public static synchronized void reload() {
         loadedThemes.clear();
 
-        if (projectRoot == null) {
-            logger.warn("ThemeLoader: project root not set, using hardcoded fallback");
-            loadedThemes.putAll(BundledThemes.getHardcodedThemes());
-            initialized = true;
-            return;
-        }
-
-        File builtinDir = new File(projectRoot, "themes/builtin");
-        File customDir = new File(projectRoot, "themes/custom");
+        File builtinDir = projectRoot == null ? null : new File(projectRoot, "themes/builtin");
+        File customDir = customDir();
 
         // Load builtin themes first (lower priority)
-        if (builtinDir.isDirectory()) {
+        if (builtinDir == null) {
+            logger.warn("ThemeLoader: project root not set, using hardcoded fallback");
+            loadedThemes.putAll(BundledThemes.getHardcodedThemes());
+        } else if (builtinDir.isDirectory()) {
             loadThemesFromDirectory(builtinDir, true);
         } else {
             logger.warn("ThemeLoader: builtin themes directory not found at " + builtinDir.getAbsolutePath()
@@ -112,10 +119,7 @@ public final class ThemeLoader {
      * Save a theme definition to the custom themes directory.
      */
     public static void saveCustomTheme(ThemeDefinition theme) throws IOException {
-        if (projectRoot == null) {
-            throw new IOException("Project root not set -- cannot save custom themes");
-        }
-        File customDir = new File(projectRoot, "themes/custom");
+        File customDir = customDir();
         if (!customDir.exists()) {
             customDir.mkdirs();
         }
@@ -130,12 +134,11 @@ public final class ThemeLoader {
      * Delete a custom theme. Refuses to delete builtin themes.
      */
     public static boolean deleteCustomTheme(String id) {
-        if (projectRoot == null) return false;
-        File customFile = new File(projectRoot, "themes/custom/" + id.toLowerCase() + ".json");
+        File customFile = new File(customDir(), id.toLowerCase() + ".json");
         if (customFile.exists() && customFile.delete()) {
             // Only remove from cache if it was a custom theme (not shadowing builtin)
-            File builtinFile = new File(projectRoot, "themes/builtin/" + id.toLowerCase() + ".json");
-            if (builtinFile.exists()) {
+            File builtinFile = projectRoot == null ? null : new File(projectRoot, "themes/builtin/" + id.toLowerCase() + ".json");
+            if (builtinFile != null && builtinFile.exists()) {
                 // Reload to restore builtin version
                 reload();
             } else {
@@ -148,8 +151,7 @@ public final class ThemeLoader {
     }
 
     public static boolean isCustomTheme(String id) {
-        if (projectRoot == null) return false;
-        return new File(projectRoot, "themes/custom/" + id.toLowerCase() + ".json").exists();
+        return new File(customDir(), id.toLowerCase() + ".json").exists();
     }
 
     // ========== Private Helpers ==========

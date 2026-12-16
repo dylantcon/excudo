@@ -62,9 +62,8 @@ public class ExposedCommandsTest {
     @Test
     public void aCustomThemeCarriesTheDecksColours() {
         ok("{\"type\":\"create-theme\",\"id\":\"" + THEME + "\",\"baseTheme\":\"excudo\"}");
-        ok("{\"type\":\"edit-theme\",\"themeId\":\"" + THEME + "\",\"property\":\"color.accent1\",\"value\":\"58A6FF\"}");
-        ok("{\"type\":\"edit-theme\",\"themeId\":\"" + THEME + "\",\"property\":\"majorFont\",\"value\":\"Segoe UI\"}");
-        ok("{\"type\":\"apply-theme\",\"themeId\":\"" + THEME + "\"}");
+        ok("{\"type\":\"edit-theme\",\"property\":\"color.accent1\",\"value\":\"58A6FF\"}");
+        ok("{\"type\":\"edit-theme\",\"property\":\"majorFont\",\"value\":\"Segoe UI\"}");
         String theme = serialize(orchestrator.getContext().get().getDocument().getXmlPart("ppt/theme/theme1.xml")
             .getDocumentElement());
         assertTrue(theme, theme.contains("58A6FF"));
@@ -74,9 +73,9 @@ public class ExposedCommandsTest {
     @Test
     public void aThemeMistakeFailsTheBatch() {
         String out = ShapeUnitsTest.run(dispatcher,
-            "[{\"type\":\"edit-theme\",\"themeId\":\"excudo\",\"property\":\"color.accent1\",\"value\":\"58A6FF\"}]");
-        assertFalse("a builtin theme can't be edited, and the agent hears so: " + out, out.startsWith("OK"));
-        assertTrue(out, out.contains("builtin"));
+            "[{\"type\":\"edit-theme\",\"property\":\"color.accent1\",\"value\":\"not-a-colour\"}]");
+        assertFalse("a bad colour fails the batch, and the agent hears why: " + out, out.startsWith("OK"));
+        assertTrue(out, out.contains("needs six hex digits"));
     }
 
     @Test

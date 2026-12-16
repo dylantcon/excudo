@@ -53,6 +53,51 @@ public final class BundledThemes {
 
     // ==================== MINIMAL THEME ====================
 
+    /**
+     * A theme from scratch: what PowerPoint gives a blank presentation (its
+     * Office colours, Aptos fonts, plain text styles and the standard
+     * layouts), to shape with edit-theme. create-theme without a base.
+     */
+    public static ThemeDefinition scratch(String id, String displayName) {
+        Map<String, String> colors = new LinkedHashMap<>();
+        colors.put("dk1", "000000");
+        colors.put("lt1", "FFFFFF");
+        colors.put("dk2", "0E2841");
+        colors.put("lt2", "E8E8E8");
+        colors.put("accent1", "156082");
+        colors.put("accent2", "E97132");
+        colors.put("accent3", "196B24");
+        colors.put("accent4", "0F9ED5");
+        colors.put("accent5", "A02B93");
+        colors.put("accent6", "4EA72E");
+        colors.put("hlink", "467886");
+        colors.put("folHlink", "96607D");
+        TextLevelStyle[] title = new TextLevelStyle[9];
+        TextLevelStyle[] body = new TextLevelStyle[9];
+        TextLevelStyle[] other = new TextLevelStyle[9];
+        int[] bodySizes = {28, 24, 20, 18, 18, 18, 18, 18, 18};
+        for (int i = 0; i < 9; i++) {
+            title[i] = TextLevelStyle.builder(i).fontSizePt(i == 0 ? 44 : 18).colorRef("tx1").noBullet()
+                .lineSpacing(90000).build();
+            body[i] = TextLevelStyle.builder(i).fontSizePt(bodySizes[i]).colorRef("tx1").bullet("\u2022", "Arial")
+                .marginLeft(228600 + 457200 * i).indent(-228600).lineSpacing(90000).spaceBefore(i == 0 ? 1000 : 500)
+                .build();
+            other[i] = TextLevelStyle.builder(i).fontSizePt(18).colorRef("tx1").noBullet().marginLeft(457200 * i).build();
+        }
+        return ThemeDefinition.builder(id)
+                .displayName(displayName)
+                .colorScheme(colors)
+                .majorFont("Aptos Display")
+                .minorFont("Aptos")
+                .titleStyle(title)
+                .bodyStyle(body)
+                .otherStyle(other)
+                .layouts(createDefaultLayouts())
+                .backgroundFillIndex(1)
+                .darkBackground(false)
+                .build();
+    }
+
     private static ThemeDefinition createMinimal() {
         Map<String, String> colors = new LinkedHashMap<>();
         colors.put("dk1", "1A1A1A");

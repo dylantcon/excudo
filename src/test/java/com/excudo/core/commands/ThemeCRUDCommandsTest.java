@@ -1,8 +1,5 @@
 package com.excudo.core.commands;
 
-import com.excudo.core.commands.mutating.theme.CreateThemeCommand;
-import com.excudo.core.commands.mutating.theme.DeleteThemeCommand;
-import com.excudo.core.commands.mutating.theme.EditThemeCommand;
 import com.excudo.core.commands.readonly.ShowThemeCommand;
 
 import com.excudo.core.themes.BundledThemes;
@@ -26,6 +23,7 @@ import java.util.List;
 public class ThemeCRUDCommandsTest {
 
     private File tempDir;
+    private File themesDir;
     private TestDisplay display;
 
     @Before
@@ -37,12 +35,15 @@ public class ThemeCRUDCommandsTest {
         Files.writeString(new File(tempDir, "themes/builtin/minimal.json").toPath(), minimalJson);
         String corpJson = ThemeJsonSerializer.serialize(BundledThemes.get("corporate"));
         Files.writeString(new File(tempDir, "themes/builtin/corporate.json").toPath(), corpJson);
+        themesDir = new File(tempDir, "library");
+        System.setProperty("excudo.themes.dir", themesDir.getPath());
         ThemeLoader.initialize(tempDir);
         display = new TestDisplay();
     }
 
     @After
     public void tearDown() {
+        System.clearProperty("excudo.themes.dir");
         ThemeLoader.initialize(); // Restore real project root
         deleteRecursive(tempDir);
     }
@@ -66,88 +67,112 @@ public class ThemeCRUDCommandsTest {
         assertTrue(display.hasError());
     }
 
-    @Test
-    public void createTheme_savesToDisk() {
-        CreateThemeCommand cmd = new CreateThemeCommand("test-new", "minimal", "Test New Theme", display);
-        cmd.execute();
-        assertTrue(cmd.isExecuted());
-        assertTrue(ThemeLoader.exists("test-new"));
-        assertTrue(ThemeLoader.isCustomTheme("test-new"));
+    // ========== The deck's theme (create-theme, edit-theme): in memory, undoable ==========
 
-        ThemeDefinition created = ThemeLoader.get("test-new");
-        assertEquals("Test New Theme", created.getDisplayName());
-        assertEquals("Inter", created.getMajorFont()); // inherited from minimal
-        assertEquals(10, created.getLayouts().size());
+    @Test
+    public void createTheme_fromScratchIsPowerPointsBlankTheme() {
+        String out = run("{\"type\":\"create-theme\",\"id\":\"my-theme\"}");
+        assertTrue(out, out.contains("the deck now has theme my-theme (from scratch"));
+        String theme = deckTheme();
+        assertTrue(theme, theme.contains("156082") && theme.contains("Aptos"));
+        assertFalse("nothing written to the library", ThemeLoader.exists("my-theme"));
     }
 
     @Test
-    public void createTheme_duplicateId_showsError() {
-        // Create first
-        new CreateThemeCommand("dup-test", "minimal", "First", display).execute();
-        display.clear();
-        // Try duplicate: it fails, so a batch over MCP reports it rather than OK
+    public void createTheme_copiesALibraryThemeWithChanges() {
+        String out = run("{\"type\":\"create-theme\",\"id\":\"mine\",\"baseTheme\":\"corporate\","
+            + "\"colors\":\"{\\\"accent1\\\":\\\"FF5733\\\"}\",\"majorFont\":\"Georgia\"}");
+        assertTrue(out, out.contains("copied from corporate"));
+        String theme = deckTheme();
+        assertTrue(theme, theme.contains("FF5733") && theme.contains("Georgia"));
+        assertFalse(ThemeLoader.exists("mine"));
+        assertTrue(run("{\"type\":\"create-theme\",\"id\":\"x\",\"baseTheme\":\"nope\"}")
+            .contains("No theme 'nope' in the library"));
+        assertTrue(run("{\"type\":\"create-theme\",\"id\":\"x\",\"colors\":\"{\\\"accent9\\\":\\\"FF5733\\\"}\"}")
+            .contains("'accent9' isn't a theme colour slot"));
+    }
+
+    @Test
+    public void editTheme_changesTheDecksThemeInMemory() {
+        String out = run("{\"type\":\"edit-theme\",\"property\":\"color.accent1\",\"value\":\"#ff5733\"}");
+        assertTrue(out, out.startsWith("OK"));
+        assertTrue(deckTheme().contains("FF5733"));
+        run("{\"type\":\"edit-theme\",\"property\":\"majorFont\",\"value\":\"Georgia\"}");
+        assertTrue(deckTheme().contains("Georgia"));
+        assertTrue(new File(themesDir, "excudo.json").exists() == false);
+        String old = run("{\"type\":\"edit-theme\",\"themeId\":\"excudo\",\"property\":\"color.accent1\",\"value\":\"58A6FF\"}");
+        assertTrue("the old form explains the new one: " + old, old.contains("edit-theme now edits the open deck's theme"));
+        assertTrue(run("{\"type\":\"edit-theme\",\"property\":\"color.accent1\",\"value\":\"red\"}")
+            .contains("needs six hex digits"));
+    }
+
+    // ========== The library (save-theme, delete-theme): files, not undone ==========
+
+    @Test
+    public void saveTheme_putsTheDecksThemeInTheLibrary() {
+        run("{\"type\":\"create-theme\",\"id\":\"abar\",\"colors\":\"{\\\"accent1\\\":\\\"58A6FF\\\"}\"}");
+        String out = run("{\"type\":\"save-theme\",\"themeId\":\"abar\"}");
+        assertTrue(out, out.contains("save-theme: saved the deck's theme as abar"));
+        assertTrue(new File(themesDir, "abar.json").exists());
+        ThemeDefinition saved = ThemeLoader.get("abar");
+        assertEquals("58A6FF", saved.getColorScheme().get("accent1"));
+        assertEquals("Aptos Display", saved.getMajorFont());
+        assertEquals(BundledThemes.createDefaultLayouts().size(), saved.getLayouts().size());
+
+        assertTrue(run("{\"type\":\"save-theme\",\"themeId\":\"abar\"}").contains("already has 'abar'; pass overwrite true"));
+        assertTrue(run("{\"type\":\"save-theme\",\"themeId\":\"abar\",\"overwrite\":true}").startsWith("OK"));
+        assertTrue(run("{\"type\":\"save-theme\",\"themeId\":\"minimal\"}").contains("'minimal' is a built-in theme"));
+
+        // Another deck takes it on
+        newDeck();
+        assertTrue(run("{\"type\":\"apply-theme\",\"themeId\":\"abar\"}").startsWith("OK"));
+        assertTrue(deckTheme().contains("58A6FF"));
+    }
+
+    @Test
+    public void deleteTheme_removesALibraryThemeOnly() {
+        run("{\"type\":\"save-theme\",\"themeId\":\"gone\"}");
+        assertTrue(ThemeLoader.exists("gone"));
+        assertTrue(run("{\"type\":\"delete-theme\",\"themeId\":\"gone\"}").contains("removed gone from the library"));
+        assertFalse(ThemeLoader.exists("gone"));
+        assertTrue(run("{\"type\":\"delete-theme\",\"themeId\":\"minimal\"}").contains("is built in"));
+        assertTrue(run("{\"type\":\"delete-theme\",\"themeId\":\"never\"}").contains("No theme 'never'"));
+    }
+
+    // ========== Helpers ==========
+
+    private com.excudo.core.orchestration.PPTXOrchestratorImpl orchestrator;
+    private com.excudo.core.llm.ToolDispatcher dispatcher;
+
+    private void newDeck() {
         try {
-            new CreateThemeCommand("dup-test", "minimal", "Second", display).execute();
-            fail("expected a duplicate id to fail");
-        } catch (com.excudo.core.commands.CommandExecutionException e) {
-            assertTrue(e.getMessage(), e.getMessage().contains("already exists"));
+            orchestrator = new com.excudo.core.orchestration.PPTXOrchestratorImpl();
+            orchestrator.initialize(com.excudo.core.orchestration.PresentationScaffolder.scaffoldDocument("minimal"));
+            orchestrator.createSlide(1, "Theme", "slideLayout1");
+            dispatcher = new com.excudo.core.llm.ToolDispatcher(orchestrator, new CommandFactory(orchestrator),
+                new com.excudo.test.utils.CheckingInvoker(orchestrator));
+        } catch (Exception e) {
+            throw new AssertionError(e);
         }
     }
 
-    @Test
-    public void editTheme_modifiesColor() throws IOException {
-        // Create custom theme first
-        new CreateThemeCommand("edit-test", "minimal", "Edit Test", display).execute();
-        display.clear();
-
-        EditThemeCommand cmd = new EditThemeCommand("edit-test", "color.accent1", "FF5733", display);
-        cmd.execute();
-        assertTrue(cmd.isExecuted());
-        assertFalse(display.hasError());
-
-        ThemeDefinition edited = ThemeLoader.get("edit-test");
-        assertEquals("FF5733", edited.getColor("accent1"));
+    private String run(String command) {
+        if (dispatcher == null) newDeck();
+        com.google.gson.JsonObject input = new com.google.gson.JsonObject();
+        input.addProperty("commands", "[" + command + "]");
+        return dispatcher.dispatch("execute_commands", input.toString());
     }
 
-    @Test
-    public void editTheme_modifiesFont() throws IOException {
-        new CreateThemeCommand("font-test", "minimal", "Font Test", display).execute();
-        display.clear();
-
-        new EditThemeCommand("font-test", "majorFont", "Georgia", display).execute();
-        assertFalse(display.hasError());
-
-        assertEquals("Georgia", ThemeLoader.get("font-test").getMajorFont());
-    }
-
-    @Test
-    public void editTheme_refusesBuiltin() {
-        EditThemeCommand cmd = new EditThemeCommand("minimal", "majorFont", "Arial", display);
+    private String deckTheme() {
         try {
-            cmd.execute();
-            fail("expected a builtin theme to be refused");
-        } catch (com.excudo.core.commands.CommandExecutionException e) {
-            assertTrue(e.getMessage(), e.getMessage().contains("builtin"));
+            var t = javax.xml.transform.TransformerFactory.newInstance().newTransformer();
+            java.io.StringWriter w = new java.io.StringWriter();
+            t.transform(new javax.xml.transform.dom.DOMSource(orchestrator.getContext().get().getDocument()
+                .getXmlPart("ppt/theme/theme1.xml")), new javax.xml.transform.stream.StreamResult(w));
+            return w.toString();
+        } catch (Exception e) {
+            throw new AssertionError(e);
         }
-    }
-
-    @Test
-    public void deleteTheme_removesCustom() {
-        new CreateThemeCommand("del-test", "minimal", "Del Test", display).execute();
-        assertTrue(ThemeLoader.exists("del-test"));
-        display.clear();
-
-        new DeleteThemeCommand("del-test", display).execute();
-        assertFalse(ThemeLoader.exists("del-test"));
-        assertFalse(display.hasError());
-    }
-
-    @Test
-    public void deleteTheme_refusesBuiltin() {
-        new DeleteThemeCommand("minimal", display).execute();
-        assertTrue(display.hasError());
-        assertTrue(display.getLastError().contains("builtin"));
-        assertTrue(ThemeLoader.exists("minimal"));
     }
 
     // Test display helper

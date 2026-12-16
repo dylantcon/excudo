@@ -115,7 +115,8 @@ public final class CommandClassRegistry {
         registerCommandClass(com.excudo.core.commands.readonly.ShowThemeCommand.class);
         registerCommandClass(com.excudo.core.commands.readonly.ShowMasterCommand.class);
         registerCommandClass(com.excudo.core.commands.mutating.theme.ApplyThemeCommand.class);
-        registerCommandClass(com.excudo.core.commands.mutating.theme.DeleteThemeCommand.class);
+        registerCommandClass(com.excudo.core.commands.meta.DeleteThemeCommand.class);
+        registerCommandClass(com.excudo.core.commands.meta.SaveThemeCommand.class);
         registerCommandClass(com.excudo.core.commands.mutating.layout.DeleteLayoutCommand.class);
         registerCommandClass(com.excudo.core.commands.mutating.layout.RenameLayoutCommand.class);
         registerCommandClass(com.excudo.core.commands.mutating.layout.DuplicateLayoutCommand.class);

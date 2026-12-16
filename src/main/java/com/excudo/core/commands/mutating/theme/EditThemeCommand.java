@@ -1,161 +1,166 @@
 package com.excudo.core.commands.mutating.theme;
 
-import com.excudo.core.commands.meta.UndoCommand;
 import com.excudo.core.commands.Command;
-import com.excudo.core.parsing.Parameter;
-import com.excudo.core.parsing.CommandSchema;
-import com.excudo.core.parsing.CommandParameters;
-import com.excudo.core.commands.CommandContext;
 import com.excudo.core.commands.CommandClassRegistry;
-import com.excudo.core.commands.CommandDisplay;
+import com.excudo.core.commands.CommandContext;
 import com.excudo.core.commands.CommandExecutionException;
+import com.excudo.core.commands.ReportsNotes;
+import com.excudo.core.model.PPTXDocument;
+import com.excudo.core.model.PartSnapshot;
+import com.excudo.core.orchestration.PPTXOrchestrator;
+import com.excudo.core.parsing.CommandParameters;
+import com.excudo.core.parsing.CommandSchema;
+import com.excudo.core.parsing.Parameter;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
 
-import com.excudo.core.themes.ThemeLoader;
-import com.excudo.core.themes.ThemeDefinition;
-
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
- * GoF Command for editing theme properties (colors, fonts, displayName).
- * Refuses to edit builtin themes directly.
+ * Change one colour or font of the open deck's theme, in memory: the theme
+ * part its slide masters use. Every slide drawn from the theme follows. Undo
+ * puts the theme back; save writes it with the deck; save-theme puts it in the
+ * library.
  */
-public class EditThemeCommand implements Command {
+public class EditThemeCommand implements Command, ReportsNotes {
 
-    static final Parameter<String> THEME_ID = Parameter.ofString("themeId")
-        .description("Theme ID to edit").required().build();
+    private static final String A = "http://schemas.openxmlformats.org/drawingml/2006/main";
+
     static final Parameter<String> PROPERTY = Parameter.ofString("property")
-        .description("Property to edit (color.<name>, majorFont, minorFont, displayName)")
-        .required().build();
+        .description("color.<slot> (dk1, lt1, dk2, lt2, accent1-accent6, hlink, folHlink), majorFont, minorFont "
+            + "or displayName").required().build();
     static final Parameter<String> VALUE = Parameter.ofString("value")
-        .description("New value").required().build();
+        .description("Six hex digits for a colour, a font family for a font, any text for the name").required().build();
+    static final Parameter<String> THEME_ID = Parameter.ofString("themeId")
+        .description("No longer used: edit-theme edits the open deck's theme").required(false).build();
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
-        .description("Edit a custom theme property")
+        .description("Change a colour or font of the deck's theme")
         .llmEnabled(true)
-        .llmDescription("Set one colour or font of a custom theme (create-theme makes one). property: "
-            + "color.dk1 (main text on light, background on dark), color.lt1, color.dk2, color.lt2, "
-            + "color.accent1 to color.accent6, color.hlink, color.folHlink; majorFont (headings), minorFont (body); "
-            + "displayName. value: six hex digits for a colour, a font family name for a font. "
-            + "apply-theme afterwards to use it.")
-        .parameter(THEME_ID).parameter(PROPERTY).parameter(VALUE)
-        .example("edit-theme my-theme color.accent1 FF5733")
-        .example("edit-theme my-theme majorFont Georgia")
+        .llmDescription("Change one colour or font of the open deck's theme, in memory: every slide drawn from it "
+            + "follows. property: color.dk1 (main text on light, background on dark), color.lt1, color.dk2, "
+            + "color.lt2, color.accent1 to color.accent6, color.hlink, color.folHlink; majorFont (headings), "
+            + "minorFont (body); displayName. value: six hex digits for a colour, a font family name for a font. "
+            + "Undo takes it back; save-theme puts the theme in the library for other decks.")
+        .parameter(PROPERTY).parameter(VALUE).parameter(THEME_ID)
+        .example("edit-theme color.accent1 FF5733")
+        .example("edit-theme majorFont Georgia")
         .build();
 
     public static final String NAME = CommandClassRegistry.nameOf(EditThemeCommand.class);
 
     public static Command fromParameters(CommandParameters p, CommandContext ctx) {
-        return new EditThemeCommand(p.get(THEME_ID), p.get(PROPERTY), p.get(VALUE),
-            ctx.displayOrSilent());
+        if (p.opt(THEME_ID).isPresent()) {
+            throw new IllegalArgumentException("edit-theme now edits the open deck's theme, in memory, so it takes no "
+                + "themeId. To change a library theme: apply-theme it, edit-theme, then save-theme it again "
+                + "(overwrite true).");
+        }
+        return new EditThemeCommand(p.get(PROPERTY), p.get(VALUE), ctx.orchestrator());
     }
 
-
-    private final String themeId;
     private final String property;
     private final String value;
-    private final CommandDisplay display;
-    private boolean executed = false;
+    private final PPTXOrchestrator orchestrator;
+    private final List<String> notes = new ArrayList<>();
+    private PartSnapshot before;
+    private boolean executed;
 
-    public EditThemeCommand(String themeId, String property, String value, CommandDisplay display) {
-        if (themeId == null || themeId.isBlank()) {
-            throw new IllegalArgumentException("Theme ID must not be empty");
-        }
-        if (property == null || property.isBlank()) {
-            throw new IllegalArgumentException("Property must not be empty");
-        }
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("Value must not be empty");
-        }
-        if (display == null) {
-            throw new IllegalArgumentException("CommandDisplay cannot be null");
-        }
-        this.themeId = themeId.toLowerCase();
-        this.property = property;
-        this.value = value;
-        this.display = display;
+    public EditThemeCommand(String property, String value, PPTXOrchestrator orchestrator) {
+        if (property == null || property.isBlank()) throw new IllegalArgumentException("Name a property to change");
+        if (value == null || value.isBlank()) throw new IllegalArgumentException("Give a value");
+        this.property = property.trim();
+        this.value = value.trim();
+        this.orchestrator = orchestrator;
     }
 
     @Override
     public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-
+        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
         try {
-            if (!ThemeLoader.exists(themeId)) {
-                throw new CommandExecutionException(getDescription(), "execute",
-                        "Unknown theme: '" + themeId + "'. Available: " + ThemeLoader.getAvailableIds());
+            PPTXDocument doc = orchestrator.getContext().orElseThrow(() -> new IllegalStateException("No presentation open"))
+                .getDocument();
+            Set<String> themes = mastersThemes(doc);
+            if (themes.isEmpty()) throw new IllegalArgumentException("The deck's masters have no theme to edit");
+            // Checked before anything changes
+            String slot = null, hex = null, fontKind = null;
+            if (property.toLowerCase(java.util.Locale.ROOT).startsWith("color.")) {
+                slot = CreateThemeCommand.slot(property.substring(6));
+                hex = CreateThemeCommand.hex(value, slot);
+            } else if (property.equalsIgnoreCase("majorFont") || property.equalsIgnoreCase("minorFont")) {
+                fontKind = property.equalsIgnoreCase("majorFont") ? "majorFont" : "minorFont";
+            } else if (!property.equalsIgnoreCase("displayName")) {
+                throw new IllegalArgumentException("Unknown property '" + property
+                    + "': use color.<slot>, majorFont, minorFont or displayName");
             }
-
-            if (!ThemeLoader.isCustomTheme(themeId)) {
-                throw new CommandExecutionException(getDescription(), "execute",
-                        "Theme '" + themeId + "' is builtin. Use 'create-theme' to make a custom copy first.");
-            }
-
-            ThemeDefinition theme = ThemeLoader.get(themeId);
-            ThemeDefinition.Builder builder = theme.toBuilder();
-
-            if (property.startsWith("color.")) {
-                String colorName = property.substring(6);
-                Map<String, String> colors = new LinkedHashMap<>(theme.getColorScheme());
-                if (!colors.containsKey(colorName)) {
-                    throw new CommandExecutionException(getDescription(), "execute",
-                            "Unknown color name: '" + colorName + "'. Valid: " + colors.keySet());
+            before = PartSnapshot.of(doc, themes::contains);
+            for (String part : themes) {
+                Document theme = doc.getXmlPart(part);
+                Element root = theme.getDocumentElement();
+                if (slot != null) {
+                    Element el = first(first(root, "clrScheme"), slot);
+                    if (el == null) throw new IllegalStateException(part + " has no " + slot + " colour");
+                    while (el.getFirstChild() != null) el.removeChild(el.getFirstChild());
+                    Element srgb = theme.createElementNS(A, "a:srgbClr");
+                    srgb.setAttribute("val", hex);
+                    el.appendChild(srgb);
+                } else if (fontKind != null) {
+                    Element latin = first(first(first(root, "fontScheme"), fontKind), "latin");
+                    if (latin == null) throw new IllegalStateException(part + " has no " + fontKind);
+                    latin.setAttribute("typeface", value);
+                } else {
+                    root.setAttribute("name", value);
                 }
-                if (!value.matches("[0-9A-Fa-f]{6}")) {
-                    throw new CommandExecutionException(getDescription(), "execute",
-                            "Color value must be 6-digit hex (e.g., FF5733). Got: " + value);
-                }
-                colors.put(colorName, value.toUpperCase());
-                builder.colorScheme(colors);
-                display.displaySuccess("Set " + themeId + " " + colorName + " = #" + value.toUpperCase());
-            } else if ("majorFont".equals(property)) {
-                builder.majorFont(value);
-                display.displaySuccess("Set " + themeId + " majorFont = " + value);
-            } else if ("minorFont".equals(property)) {
-                builder.minorFont(value);
-                display.displaySuccess("Set " + themeId + " minorFont = " + value);
-            } else if ("displayName".equals(property)) {
-                builder.displayName(value);
-                display.displaySuccess("Set " + themeId + " displayName = " + value);
-            } else {
-                throw new CommandExecutionException(getDescription(), "execute",
-                        "Unknown property: '" + property
-                        + "'. Supported: color.<name>, majorFont, minorFont, displayName");
+                // A theme part changing tells the deck to restyle what's drawn from it
+                doc.markDirty(part);
             }
-
-            ThemeDefinition updated = builder.build();
-            ThemeLoader.saveCustomTheme(updated);
-
+            notes.add("NOTE: edit-theme: " + property + " = " + (hex != null ? hex : value) + " in the deck's theme.");
             executed = true;
-
-        } catch (CommandExecutionException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new CommandExecutionException(getDescription(), "execute",
-                    "Failed to edit theme: " + e.getMessage(), e);
+        } catch (RuntimeException e) {
+            if (before != null) before.restore();
+            throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         }
+    }
+
+    /** The theme parts the deck's slide masters use. */
+    private static Set<String> mastersThemes(PPTXDocument doc) {
+        Set<String> out = new TreeSet<>();
+        for (String part : doc.getPartNamesByPrefix("ppt/slideMasters/_rels/")) {
+            Document rels = doc.getXmlPart(part);
+            if (rels == null) continue;
+            NodeList rs = rels.getElementsByTagNameNS("*", "Relationship");
+            for (int i = 0; i < rs.getLength(); i++) {
+                Element r = (Element) rs.item(i);
+                if (r.getAttribute("Type").endsWith("/theme")) {
+                    String target = r.getAttribute("Target").replaceFirst("^\\.\\./", "");
+                    out.add("ppt/" + target);
+                }
+            }
+        }
+        out.removeIf(p -> doc.getXmlPart(p) == null);
+        return out;
+    }
+
+    private static Element first(Element parent, String local) {
+        if (parent == null) return null;
+        NodeList l = parent.getElementsByTagNameNS(A, local);
+        return l.getLength() == 0 ? null : (Element) l.item(0);
     }
 
     @Override
     public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "Undo not supported for theme editing");
+        if (!executed) throw new CommandExecutionException(getDescription(), "undo", "Not executed");
+        before.restore();
+        notes.clear();
+        executed = false;
     }
 
-    @Override
-    public boolean canUndo() {
-        return false;
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-
-    @Override
-    public String getDescription() {
-        return "Edit theme '" + themeId + "' " + property + "=" + value;
-    }
+    @Override public boolean canUndo() { return executed; }
+    @Override public boolean isExecuted() { return executed; }
+    @Override public String getDescription() { return "Edit theme " + property + " = " + value; }
+    @Override public List<String> getNotes() { return List.copyOf(notes); }
 }
