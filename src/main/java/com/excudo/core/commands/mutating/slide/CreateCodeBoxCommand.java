@@ -236,7 +236,9 @@ public class CreateCodeBoxCommand implements Command {
             long lineNumTextWidth = monoFont != null
                 ? monoFont.measureStringWidthEmu(widestLineNum, fontSize)
                 : widestLineNum.length() * charW;
-            long lineNumWidth = lineNumTextWidth + 2L * INSET_EMU;
+            // An inset to spare, as the code panel has: at exactly the text's width,
+            // PowerPoint wrapped two-digit numbers
+            long lineNumWidth = lineNumTextWidth + 3L * INSET_EMU;
 
             // Code panel: width sized to the longest source line.
             long longestCodeLine = 0;
