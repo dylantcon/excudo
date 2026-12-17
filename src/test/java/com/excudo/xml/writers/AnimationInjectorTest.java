@@ -333,14 +333,13 @@ class AnimationInjectorTest {
   }
 
   @Test
-  @DisplayName("with-previous animation gets its own intermediate container")
-  void testAnimationGroup_withPreviousSeparateContainer() throws Exception {
+  @DisplayName("with-previous animation shares the block of the one it plays with, as PowerPoint writes it")
+  void testAnimationGroup_withPreviousSharesContainer() throws Exception {
     // Inject on-click + with-previous into same click trigger
     injector.injectAnimation(buildBinding(41, "fade", "in", "500", "0", 1, "on-click"), DEFAULT_GEO);
     injector.injectAnimation(buildBinding(42, "fade", "in", "500", "0", 1, "with-previous"), DEFAULT_GEO);
 
-    // Each animation should have its own intermediate p:par with delay="0"
-    // under the single click trigger
+    // Under the single click trigger
     NodeList clickTriggers = (NodeList) xpath.evaluate(
         "//p:seq[@concurrent='1']/p:cTn[@nodeType='mainSeq']/p:childTnLst/p:par",
         slideDocument, XPathConstants.NODESET);
@@ -351,8 +350,8 @@ class AnimationInjectorTest {
     NodeList intermediates = (NodeList) xpath.evaluate(
         "./p:cTn/p:childTnLst/p:par[p:cTn/p:stCondLst/p:cond[@delay='0']]",
         clickTriggers.item(0), XPathConstants.NODESET);
-    assertEquals(2, intermediates.getLength(),
-        "Each animation needs its own intermediate container");
+    assertEquals(1, intermediates.getLength(),
+        "PowerPoint plays blocks one after another, so the two share one");
   }
 
   // ========== Paragraph-level animation constraints (MS-OI29500 cTn(h)) ==========

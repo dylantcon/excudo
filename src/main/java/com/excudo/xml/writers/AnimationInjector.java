@@ -85,7 +85,8 @@ public class AnimationInjector implements TimingNodeIdGenerator {
       }
 
       Element clickNode;
-      Element placeAfterIntermediate = null;
+      Element withBlock = null;   // the block of effects withId's is in
+      Element withEffect = null;  // and that effect itself
       String withId = binding.getEffectParam(AnimationBinding.PARAM_WITH_ANIMATION_ID);
       String afterId = binding.getEffectParam(AnimationBinding.PARAM_AFTER_ANIMATION_ID);
       String beforeId = binding.getEffectParam(AnimationBinding.PARAM_BEFORE_ANIMATION_ID);
@@ -93,7 +94,8 @@ public class AnimationInjector implements TimingNodeIdGenerator {
         // Join the referenced animation's click, right after it
         Element[] placement = locateInMainSequence(timingElement, withId);
         clickNode = placement[0];
-        placeAfterIntermediate = placement[1];
+        withBlock = placement[1];
+        withEffect = placement[2];
       } else if (afterId != null || beforeId != null) {
         // A new click next to the referenced animation's click
         Element refClick = locateInMainSequence(timingElement, afterId != null ? afterId : beforeId)[0];
@@ -112,14 +114,21 @@ public class AnimationInjector implements TimingNodeIdGenerator {
         clickNode = createNewClickTrigger(timingElement, 0);
       }
 
-      // Create intermediate container FIRST so its timing node ID
+      // A with-previous effect goes in the block of the one it plays with.
+      // PowerPoint plays blocks one after another, so in one of its own it
+      // would become a later step as soon as the click was edited there.
+      // Anything else opens a block, made FIRST so its timing node ID
       // precedes the factory's IDs in document order (per oracle)
-      Element intermediateContainer = createIntermediateContainer();
-      if (placeAfterIntermediate != null) {
-        placeAfterIntermediate.getParentNode().insertBefore(
-            intermediateContainer, placeAfterIntermediate.getNextSibling());
-      } else {
-        appendToClickTrigger(clickNode, intermediateContainer);
+      Element intermediateContainer = !binding.isWithPrevious() ? null
+          : withBlock != null ? withBlock
+          : (Element) xpath.evaluate("./p:cTn/p:childTnLst/p:par[last()]", clickNode, XPathConstants.NODE);
+      if (intermediateContainer == null) {
+        intermediateContainer = createIntermediateContainer();
+        if (withBlock != null) {
+          withBlock.getParentNode().insertBefore(intermediateContainer, withBlock.getNextSibling());
+        } else {
+          appendToClickTrigger(clickNode, intermediateContainer);
+        }
       }
 
       AnimationType enumType = binding.getAnimationType();
@@ -143,10 +152,12 @@ public class AnimationInjector implements TimingNodeIdGenerator {
         childTnLst.appendChild(animationElement);
       }
 
-      // Append animation container into the intermediate's childTnLst
+      // Into the block: after the effect it's with, or last
       Element intermediateChildTnLst = (Element) xpath.evaluate(
           "./p:cTn/p:childTnLst", intermediateContainer, XPathConstants.NODE);
-      intermediateChildTnLst.appendChild(container);
+      intermediateChildTnLst.insertBefore(container,
+          withEffect != null && intermediateContainer == withBlock ? withEffect.getNextSibling() : null);
+      ClickTiming.settle(clickNode);
 
       // Build list entries are created for shape-level animations (entrance, exit, emphasis).
       // Oracle (slides 89, 90, 115-118): emphasis animations DO have grpId + bldP.
@@ -214,6 +225,7 @@ public class AnimationInjector implements TimingNodeIdGenerator {
         Element intermediateChildTnLst = (Element) xpath.evaluate(
             "./p:cTn/p:childTnLst", intermediateContainer, XPathConstants.NODE);
         intermediateChildTnLst.appendChild(animationEffect);
+        ClickTiming.settle(clickNode);
       } catch (XPathExpressionException ex) {
         throw new XMLParsingException("Failed to append paragraph animation to intermediate container", ex);
       }
@@ -333,6 +345,7 @@ public class AnimationInjector implements TimingNodeIdGenerator {
         Element next = (Element) xpath.evaluate(".//p:cTn[@presetClass]", leadClickPar, XPathConstants.NODE);
         if (next != null) next.setAttribute("nodeType", "clickEffect");
       }
+      if (leadClickPar.getParentNode() != null) ClickTiming.settle(leadClickPar);
 
       // 7. Clean up bldLst if needed
       if (grpId != null && spid >= 0) {
@@ -446,6 +459,10 @@ public class AnimationInjector implements TimingNodeIdGenerator {
             throw new XMLParsingException("Unsupported animation property: " + key);
         }
       }
+      // What comes after it in the click now starts sooner or later
+      Element click = (Element) xpath.evaluate(
+          "ancestor::p:par[parent::p:childTnLst/parent::p:cTn/@nodeType='mainSeq']", targetCTn, XPathConstants.NODE);
+      if (click != null) ClickTiming.settle(click);
     } catch (XPathExpressionException e) {
       throw new XMLParsingException("Failed to update animation properties for id=" + timingNodeId, e);
     }
@@ -537,8 +554,17 @@ public class AnimationInjector implements TimingNodeIdGenerator {
     for (int i = 0; i < innerCTns.getLength(); i++) {
       Element inner = (Element) innerCTns.item(i);
       // Skip the preset cTn itself if it has dur -- only update behavior-level dur
-      if (inner != presetCTn) {
+      if (inner == presetCTn) continue;
+      boolean instant = "1".equals(inner.getAttribute("dur"))
+          && inner.getParentNode().getParentNode() instanceof Element set && "set".equals(set.getLocalName());
+      if (!instant) {
         inner.setAttribute("dur", newDuration);
+        continue;
+      }
+      // Showing or hiding is instant whatever the duration; an exit hides as it ends
+      Element cond = (Element) xpath.evaluate("./p:stCondLst/p:cond", inner, XPathConstants.NODE);
+      if (cond != null && !"0".equals(cond.getAttribute("delay")) && newDuration.matches("[1-9]\\d*")) {
+        cond.setAttribute("delay", String.valueOf(Long.parseLong(newDuration) - 1));
       }
     }
   }
@@ -841,7 +867,7 @@ public class AnimationInjector implements TimingNodeIdGenerator {
 
   /**
    * Resolve an animation id (its preset cTn id, as get_slide_animations lists
-   * it) to {click par, intermediate par} in the main sequence.
+   * it) to {click par, intermediate par, effect par} in the main sequence.
    */
   private Element[] locateInMainSequence(Element timingElement, String animationId)
       throws XMLParsingException, XPathExpressionException {
@@ -851,15 +877,16 @@ public class AnimationInjector implements TimingNodeIdGenerator {
       throw new XMLParsingException("No animation with id " + animationId
           + " on this slide (use the 'id' column of get_slide_animations)");
     }
-    Element below = null;
+    Element below = null, effect = null;
     for (Node n = ref.getParentNode(); n != null && n.getNodeType() == Node.ELEMENT_NODE; n = n.getParentNode()) {
       Element el = (Element) n;
       if (!"p:par".equals(el.getNodeName())) continue;
       Node list = el.getParentNode();
       Node owner = list != null ? list.getParentNode() : null;
       if (owner instanceof Element o && "mainSeq".equals(o.getAttribute("nodeType"))) {
-        return new Element[] { el, below };
+        return new Element[] { el, below, effect };
       }
+      effect = below;
       below = el;
     }
     throw new XMLParsingException("Animation " + animationId + " is not in the slide's main click sequence");
@@ -920,8 +947,8 @@ public class AnimationInjector implements TimingNodeIdGenerator {
   // ========== ANIMATION INJECTION ==========
 
   /**
-   * Create a new intermediate container (p:par with delay="0").
-   * Per oracle, each animation gets its own intermediate container.
+   * Create a new intermediate container: a block of effects that start
+   * together. ClickTiming sets when.
    */
   private Element createIntermediateContainer() {
     Element intermediateContainer = document.createElementNS(XMLConstants.PRESENTATION_NS, "p:par");

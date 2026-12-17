@@ -363,7 +363,7 @@ public class SpecToCommandMapperTest {
     public void setAnimationTimingSpec_updatesDurationInPlace() {
         int spid = addRect(0, 0, 1_000_000, 1_000_000);
         var b = AnimationBinding.builder()
-            .target(spid).type(AnimationType.APPEAR).entrance().durationMs(500).build();
+            .target(spid).type(AnimationType.FADE).entrance().durationMs(500).build();
         orchestrator.addAnimation(1, b, null);
         int cTn = lastParsedSlide(1).getAnimationBindings().get(0).getTimingNodeId();
         Command cmd = mapper.toCommand(new CommandSpec.SetAnimationTimingSpec(

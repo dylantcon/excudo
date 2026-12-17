@@ -314,6 +314,85 @@ public class RealDeckFindingsTest {
         return (Element) shape(spid).getXmlElement().getElementsByTagNameNS("*", name).item(0);
     }
 
+    /**
+     * After-previous effects all started on the click. Each chain here was made
+     * in PowerPoint too, and the times are the ones it wrote.
+     */
+    @Test
+    public void anAfterPreviousEffectStartsWhenTheOneBeforeEnds() {
+        int[] s = new int[5];
+        for (int i = 0; i < 5; i++) s[i] = spid(ok("{\"type\":\"add-shape\",\"slideNumber\":1,\"shapeType\":\"rect\",\"x\":\"" + (1 + 2 * i)
+            + "in\",\"y\":\"1in\",\"width\":\"1in\",\"height\":\"1in\",\"text\":\"one two three\"}"));
+        fade(s[0], "on-click", 500, ",\"delayMs\":300"); fade(s[1], "after-previous", 500, ",\"delayMs\":250"); fade(s[2], "after-previous", 500, "");
+        assertEquals("delays count", "0:c 800:a 1550:a", click(1));
+        fade(s[0], "on-click", 500, ",\"repeat\":\"3\""); fade(s[1], "after-previous", 500, "");
+        assertEquals("so do repeats", "0:c 1500:a", click(2));
+        fade(s[0], "on-click", 2000, ""); fade(s[1], "with-previous", 400, ""); fade(s[2], "after-previous", 500, "");
+        fade(s[3], "with-previous", 200, ",\"delayMs\":100"); fade(s[4], "after-previous", 500, "");
+        assertEquals("with-previous shares the block it starts with; the longest counts", "0:cw 2000:aw 2500:a", click(3));
+        fade(s[0], "on-click", 500, ",\"textBy\":\"letter\""); fade(s[1], "after-previous", 500, "");
+        assertEquals("eleven letters, 50 ms apart", "0:c 1000:a", click(4));
+        ok("{\"type\":\"add-animation\",\"slideNumber\":1,\"targetSpid\":" + s[0] + ",\"animationType\":\"appear\",\"direction\":\"out\",\"delayMs\":400}");
+        fade(s[1], "after-previous", 500, "");
+        assertEquals("an instant effect takes no time", "0:c 400:a", click(5));
+    }
+
+    @Test
+    public void timesFollowWhenAnEffectChangesOrGoes() {
+        int[] s = {box("1in", "1in"), box("3in", "1in"), box("5in", "1in"), box("7in", "1in")};
+        fade(s[0], "on-click", 500, ""); fade(s[1], "after-previous", 700, ""); fade(s[2], "with-previous", 300, ""); fade(s[3], "after-previous", 500, "");
+        assertEquals("0:c 500:aw 1200:a", click(1));
+        List<Integer> ids = effects();
+        ok("{\"type\":\"update-animation\",\"slideNumber\":1,\"timingNodeId\":" + ids.get(0) + ",\"property\":\"duration\",\"value\":\"900\"}");
+        assertEquals("0:c 900:aw 1600:a", click(1));
+        // The harness undoes this too, and wants the sequence back as it was
+        ok("{\"type\":\"remove-animation\",\"slideNumber\":1,\"timingNodeId\":" + ids.get(1) + "}");
+        assertEquals("what was with it is now with the one before", "0:cw 900:a", click(1));
+    }
+
+    private void fade(int spid, String trigger, int ms, String more) {
+        ok("{\"type\":\"add-animation\",\"slideNumber\":1,\"targetSpid\":" + spid + ",\"animationType\":\"fade\",\"trigger\":\"" + trigger
+            + "\",\"durationMs\":" + ms + more + "}");
+    }
+
+    private static List<Element> kids(Element parent, String name) {
+        List<Element> out = new java.util.ArrayList<>();
+        for (org.w3c.dom.Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof Element e && name.equals(e.getLocalName())) out.add(e);
+        }
+        return out;
+    }
+
+    /** The blocks inside a timing par. */
+    private static List<Element> blocks(Element par) {
+        return kids(kids(kids(par, "cTn").get(0), "childTnLst").get(0), "par");
+    }
+
+    private Element mainSequence() {
+        return (Element) doc().getSlideDocument(1).getElementsByTagNameNS("*", "seq").item(0);
+    }
+
+    /** A click's blocks: when each starts, and its effects (click, with, after) by first letter. */
+    private String click(int number) {
+        StringBuilder out = new StringBuilder();
+        for (Element block : blocks(blocks(mainSequence()).get(number - 1))) {
+            Element cond = (Element) block.getElementsByTagNameNS("*", "cond").item(0);
+            out.append(out.isEmpty() ? "" : " ").append(cond.getAttribute("delay")).append(':');
+            for (Element effect : blocks(block)) out.append(kids(effect, "cTn").get(0).getAttribute("nodeType").charAt(0));
+        }
+        return out.toString();
+    }
+
+    private List<Integer> effects() {
+        List<Integer> out = new java.util.ArrayList<>();
+        NodeList nodes = mainSequence().getElementsByTagNameNS("*", "cTn");
+        for (int i = 0; i < nodes.getLength(); i++) {
+            Element e = (Element) nodes.item(i);
+            if (e.hasAttribute("presetClass")) out.add(Integer.parseInt(e.getAttribute("id")));
+        }
+        return out;
+    }
+
     // ========== Helpers ==========
 
     private com.excudo.core.model.SlideShape shape(int spid) {

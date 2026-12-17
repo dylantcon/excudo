@@ -360,7 +360,6 @@ public class AnimationBinding {
     private int deceleration = DEFAULT_DECELERATION;
     private boolean autoReverse = DEFAULT_AUTO_REVERSE;
     private int repeatCount = DEFAULT_REPEAT_COUNT;
-    private String previousAnimationDuration = null;
     private Map<String, String> effectParams = new HashMap<>();
 
     public Builder() {}
@@ -383,7 +382,6 @@ public class AnimationBinding {
       this.deceleration = existing.deceleration;
       this.autoReverse = existing.autoReverse;
       this.repeatCount = existing.repeatCount;
-      this.previousAnimationDuration = null; // Not preserved from existing object
       this.effectParams = new HashMap<>(existing.effectParams);
     }
     
@@ -461,13 +459,6 @@ public class AnimationBinding {
     public Builder afterPrevious() {
       this.clickTrigger = -1;
       this.animationGroup = "after-previous";
-      return this;
-    }
-    
-    public Builder afterPrevious(String previousDuration) {
-      this.clickTrigger = -1;
-      this.animationGroup = "after-previous";
-      this.previousAnimationDuration = previousDuration;
       return this;
     }
     
@@ -584,8 +575,8 @@ public class AnimationBinding {
      * 
      * PowerPoint timing rules:
      * - on-click: delay="indefinite" (creates new click trigger)
-     * - with-previous: delay="0" (starts immediately with click)
-     * - after-previous: delay="0" for now (TODO: calculate based on previous animation duration)
+     * - with-previous: delay="0" (starts with the effect before it)
+     * - after-previous: delay="0" (the block it opens carries the time the one before ends)
      * 
      * @param animationGroup The animation group ("on-click", "with-previous", "after-previous")
      * @param builderDelay The delay value set by the builder (if explicitly set)
@@ -607,11 +598,7 @@ public class AnimationBinding {
         case "with-previous":
           return "0";
         case "after-previous":
-          if (previousAnimationDuration != null) {
-            return previousAnimationDuration;
-          } else {
-            return "0";
-          }
+          return "0";
         default:
           return "0";
       }
