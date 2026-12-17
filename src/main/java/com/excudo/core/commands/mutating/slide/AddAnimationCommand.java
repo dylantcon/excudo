@@ -683,7 +683,9 @@ public class AddAnimationCommand implements Command {
             }
             
             // Set animation direction/type
-            switch (direction) {
+            // An emphasis effect is one whatever direction it was given ("in" is only
+            // the default): written as an entrance, it hides its shape until it plays
+            switch (AnimationType.parseType(animationType).isEmphasis() ? "emphasis" : direction) {
                 case "out":
                 case "exit":
                     builder.exit();
