@@ -78,6 +78,18 @@ public class Prism_csharp {
           token("punctuation", pattern(compile("[<>(),.:]")))
         )
       )),
+      // [Domain, Contracts]: every name in the list, where the class-name rule
+      // below only sees the one after the bracket
+      token("name-list", pattern(
+        compile("\\[\\s*[A-Z]\\w*(?:\\.\\w+)*(?:\\s*,\\s*[A-Z]\\w*(?:\\.\\w+)*)+\\s*,?\\s*\\]"),
+        false,
+        false,
+        null,
+        grammar("inside",
+          token("class-name", pattern(compile("\\b[A-Z]\\w*(?:\\.\\w+)*\\b"), false, false, null, classNameInsidePunctuation)),
+          token("punctuation", pattern(compile("[\\[\\],]")))
+        )
+      )),
       token("preprocessor", pattern(
         compile("(^\\s*)#.*", MULTILINE),
         true,
