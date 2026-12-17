@@ -38,7 +38,8 @@ public class DefineComponentCommand implements Command, ReportsNotes {
         .description("What to call it (project-tile); defining a name again replaces it").required().build();
     static final Parameter<String> PARAMS = Parameter.ofString("params")
         .description("What varies, as a JSON object: parameter name to a shape id and property, or a list of them, "
-            + "e.g. {\"title\":\"12.text\",\"hue\":[\"10.fill\",\"11.line\"]}. Properties: text, fill, line, fontColor.")
+            + "e.g. {\"title\":\"12.text\",\"hue\":[\"10.fill\",\"11.line\"]}. Properties: text, fill, line, fontColor; "
+            + "for a line or connector, line (its colour).")
         .required(false).build();
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()

@@ -190,6 +190,11 @@ public final class Components {
                     throw new IllegalArgumentException(prefix + "'" + b.property() + "' isn't a property a parameter can set; "
                         + "use one of " + String.join(", ", LibraryEntry.Binding.SHAPE_PROPERTIES)
                         + ", or bind to a placed component's parameter");
+                } else if (connectorSpec(specs, b.spid()) != null) {
+                    if (!b.property().equals("line")) {
+                        throw new IllegalArgumentException(prefix + "SPID " + b.spid() + " is a connector: a parameter "
+                            + "can set its line, not its " + b.property());
+                    }
                 } else if (addShapeSpec(specs, b.spid()) == null
                         && !(List.of("text", "fontColor").contains(b.property()) && setTextSpec(specs, b.spid()) != null)) {
                     throw new IllegalArgumentException(prefix + "the script doesn't make SPID " + b.spid()
@@ -226,6 +231,17 @@ public final class Components {
         if (placed != null) {
             // A component placed in the script: the value is one of its own
             child(placed, "values").addProperty(b.property(), value);
+            return;
+        }
+        JsonObject connector = connectorSpec(specs, b.spid());
+        if (connector != null) {
+            JsonObject color = color(value);
+            // Both say it: the plain colour (hex only) and the full line
+            connector.remove("lineColor");
+            if (color.has("hex")) connector.add("lineColor", color.get("hex"));
+            JsonObject line = child(connector, "line");
+            line.remove("none");
+            line.add("color", color);
             return;
         }
         JsonObject add = addShapeSpec(specs, b.spid());
@@ -294,23 +310,23 @@ public final class Components {
         return o.getAsJsonObject(key);
     }
 
-    private static final Set<String> ADD_SPECS = Set.of("AddShapeSpec");
-
     static JsonObject addShapeSpec(JsonArray specs, int spid) {
-        for (JsonElement e : specs) {
-            JsonObject o = e.getAsJsonObject();
-            if (ADD_SPECS.contains(o.get("_type").getAsString()) && o.has("sourceSpidHint")
-                    && o.get("sourceSpidHint").getAsInt() == spid) {
-                return o;
-            }
-        }
-        return null;
+        return making(specs, "AddShapeSpec", spid);
+    }
+
+    private static JsonObject connectorSpec(JsonArray specs, int spid) {
+        return making(specs, "AddConnectorSpec", spid);
     }
 
     private static JsonObject placeSpec(JsonArray specs, int spid) {
+        return making(specs, "PlaceComponentSpec", spid);
+    }
+
+    /** The spec of that type that makes the source's shape {@code spid}, or null. */
+    private static JsonObject making(JsonArray specs, String type, int spid) {
         for (JsonElement e : specs) {
             JsonObject o = e.getAsJsonObject();
-            if ("PlaceComponentSpec".equals(o.get("_type").getAsString()) && o.has("sourceSpidHint")
+            if (type.equals(o.get("_type").getAsString()) && o.has("sourceSpidHint")
                     && o.get("sourceSpidHint").getAsInt() == spid) {
                 return o;
             }
