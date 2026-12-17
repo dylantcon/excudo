@@ -179,6 +179,8 @@ public class ShapeWriter {
   /**
    * Replace a shape's entire text body with a richly-formatted TextBody model.
    * Removes the existing p:txBody and appends a new one built from the model.
+   * A model without body properties (null) keeps the shape's own a:bodyPr and
+   * a:lstStyle.
    */
   public void replaceTextBody(int spid, TextBody textBody) throws XMLParsingException {
     try {
@@ -195,6 +197,13 @@ public class ShapeWriter {
 
       // Create new txBody from model
       Element newTxBody = TextBodyXMLWriter.write(document, textBody);
+      if (textBody.getBodyProperties() == null && existingTxBody != null) {
+        for (String kept : List.of("a:bodyPr", "a:lstStyle")) {
+          Element own = (Element) xpath.evaluate("./" + kept, existingTxBody, XPathConstants.NODE);
+          Element blank = (Element) xpath.evaluate("./" + kept, newTxBody, XPathConstants.NODE);
+          if (own != null) newTxBody.replaceChild(own, blank);
+        }
+      }
       shape.appendChild(newTxBody);
     } catch (XPathExpressionException e) {
       throw new XMLParsingException("Failed to replace text body", e);

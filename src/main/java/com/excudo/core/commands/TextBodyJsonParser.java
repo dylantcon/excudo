@@ -28,7 +28,8 @@ public final class TextBodyJsonParser {
             throw new IllegalArgumentException("Expected JSON array at top level");
         }
 
-        TextBody.Builder bodyBuilder = TextBody.builder();
+        // Only the text is given here: the shape keeps its wrap, alignment and insets
+        TextBody.Builder bodyBuilder = TextBody.builder().bodyProperties(null);
         for (Map<String, Object> paraMap : paragraphs) {
             bodyBuilder.addParagraph(buildParagraph(paraMap));
         }

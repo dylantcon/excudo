@@ -40,6 +40,7 @@ public final class TextBody {
     }
 
     public List<TextParagraph> getParagraphs() { return paragraphs; }
+    /** Wrap, alignment, insets; null to leave a shape's own as they are when its text is replaced. */
     public BodyProperties getBodyProperties() { return bodyProperties; }
     public boolean isPlaceholder() { return placeholder; }
 
