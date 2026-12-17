@@ -117,7 +117,163 @@ public class RealDeckFindingsTest {
         assertEquals(List.of("Api", "Application", "Infrastructure", "Contracts", "Hosting"), names);
     }
 
+    /** Frames went behind the card: steps back were counted over what's inside groups too. */
+    @Test
+    public void countUpFramesSitRightUnderTheNumber() {
+        for (int i = 0; i < 2; i++) ok("{\"type\":\"group-shapes\",\"slideNumber\":1,\"spids\":\"" + box("8in", "1in") + "," + box("8in", "2in") + "\"}");
+        int card = box("1in", "1in"), number = number("1in", "1in");
+        ok("{\"type\":\"count-up\",\"slideNumber\":1,\"targetSpid\":" + number + ",\"frames\":4}");
+        List<String> order = siblings(number);
+        int at = order.indexOf(Integer.toString(number));
+        assertEquals("the four frames come between the card and its number", order.indexOf(Integer.toString(card)), at - 5);
+
+        // In a group that has moved, so its members' coordinates aren't the slide's
+        int card2 = box("1in", "4in"), number2 = number("1in", "4in");
+        int group = spid(ok("{\"type\":\"group-shapes\",\"slideNumber\":1,\"spids\":\"" + card2 + "," + number2 + "\"}"));
+        ok("{\"type\":\"move-shape\",\"slideNumber\":1,\"targetSpid\":" + group + ",\"x\":\"4in\",\"y\":\"5in\"}");
+        int frame = spid(ok("{\"type\":\"count-up\",\"slideNumber\":1,\"targetSpid\":" + number2 + ",\"frames\":4}"));
+        var shapes = orchestrator.getShapeRegistry(1).getData().get();
+        assertEquals("a frame joins the number's group", group, shapes.getParentSpid(frame));
+        assertEquals(shapes.getShape(number2).getGeometry().getX(), shapes.getShape(frame).getGeometry().getX());
+        assertEquals(6, siblings(number2).size());
+    }
+
+    /** Disappear set its shape visible, so a count's numbers piled up. The harness checks every effect for it too. */
+    @Test
+    public void exitsHideTheirShape() {
+        int a = box("1in", "1in");
+        for (String type : List.of("appear", "fly", "zoom", "fade", "wipe")) {
+            ok("{\"type\":\"add-animation\",\"slideNumber\":1,\"targetSpid\":" + a + ",\"animationType\":\"" + type + "\",\"direction\":\"out\"}");
+            NodeList sets = doc().getSlideDocument(1).getElementsByTagNameNS("*", "set");
+            Element last = (Element) sets.item(sets.getLength() - 1);
+            assertEquals(type, "hidden", ((Element) last.getElementsByTagNameNS("*", "strVal").item(0)).getAttribute("val"));
+        }
+    }
+
+    /** Given no direction, transparency was written as an entrance, which hides its shape until it plays. */
+    @Test
+    public void anEmphasisEffectIsNeverAnEntrance() {
+        int a = box("1in", "1in");
+        for (String type : List.of("transparency", "pulse", "spin")) {
+            ok("{\"type\":\"add-animation\",\"slideNumber\":1,\"targetSpid\":" + a + ",\"animationType\":\"" + type + "\"}");
+        }
+        NodeList nodes = doc().getSlideDocument(1).getElementsByTagNameNS("*", "cTn");
+        for (int i = 0; i < nodes.getLength(); i++) {
+            String c = ((Element) nodes.item(i)).getAttribute("presetClass");
+            assertTrue(c, c.isEmpty() || c.equals("emph"));
+        }
+    }
+
+    @Test
+    public void aRotatedShapeDoesntRotateItsGroup() {
+        int a = box("1in", "1in"), b = box("3in", "1in");
+        ok("{\"type\":\"rotate-shape\",\"slideNumber\":1,\"targetSpid\":" + b + ",\"degrees\":90}");
+        int group = spid(ok("{\"type\":\"group-shapes\",\"slideNumber\":1,\"spids\":\"" + a + "," + b + "\"}"));
+        ok("{\"type\":\"define-component\",\"slideNumber\":1,\"targetSpid\":" + group + ",\"name\":\"turned\"}");
+        int placed = spid(ok("{\"type\":\"place-component\",\"slideNumber\":1,\"name\":\"turned\",\"x\":\"6in\",\"y\":\"1in\"}"));
+        assertEquals(0, geometry(group).getRotationDegrees(), 0);
+        assertEquals(0, geometry(placed).getRotationDegrees(), 0);
+        Element xfrm = (Element) shape(placed).getXmlElement().getElementsByTagNameNS("*", "xfrm").item(0);
+        assertEquals("", xfrm.getAttribute("rot"));
+    }
+
+    @Test
+    public void codeLinesThatFitAreNeverBroken() {
+        String code = "x".repeat(90);
+        String made = codeBox(code, "");
+        assertEquals("none", codeWrap(made));
+        assertFalse(made, made.contains("WARNING"));
+        String narrow = codeBox(code, ",\"width\":\"2in\"");
+        assertEquals("one asked for narrower still wraps", "square", codeWrap(narrow));
+        assertTrue(narrow, narrow.contains("The longest line needs"));
+    }
+
+    @Test
+    public void textIsThereWhenItStartsWithSpaces() {
+        int a = box("1in", "1in");
+        ok("{\"type\":\"set-text\",\"slideNumber\":1,\"targetSpid\":" + a + ",\"paragraphs\":[{\"runs\":[{\"text\":\"    \"},{\"text\":\"indented\"}]}]}");
+        assertTrue(shape(a).hasText());
+        assertTrue(shape(a).getTextContent(), shape(a).getTextContent().contains("indented"));
+    }
+
+    @Test
+    public void setTextKeepsWrapAndAlignment() {
+        int a = box("1in", "1in");
+        ok("{\"type\":\"set-body-props\",\"slideNumber\":1,\"targetSpid\":" + a + ",\"anchor\":\"b\",\"wrap\":\"none\"}");
+        ok("{\"type\":\"set-text\",\"slideNumber\":1,\"targetSpid\":" + a + ",\"paragraphs\":[{\"runs\":[{\"text\":\"new\"}]}]}");
+        Element body = (Element) shape(a).getXmlElement().getElementsByTagNameNS("*", "bodyPr").item(0);
+        assertEquals("none", body.getAttribute("wrap"));
+        assertEquals("b", body.getAttribute("anchor"));
+    }
+
+    @Test
+    public void visualBasicIsColoured() {
+        List<String> tokens = com.excudo.core.llm.CompoundShapeTools.CodeTokenizer
+            .tokenizeLine("Dim x As New Dictionary(Of String, Bill) ' it's \"new\"", "vb").stream()
+            .filter(t -> t.type() != null && !t.type().equals("punctuation") && !t.type().equals("types"))
+            .map(t -> t.type() + ":" + t.text()).toList();
+        assertEquals(List.of("keyword:Dim", "keyword:As", "keyword:New", "class-name:Dictionary", "keyword:Of",
+            "keyword:String", "class-name:Bill", "comment:' it's \"new\""), tokens);
+        assertTrue(dispatcher.dispatch("create_code_box", "{\"slideNumber\":1,\"code\":\"a = 1\",\"language\":\"cobol\"}")
+            .contains("no colouring for 'cobol'"));
+        assertFalse(dispatcher.dispatch("create_code_box", "{\"slideNumber\":1,\"code\":\"a = 1\",\"language\":\"text\"}")
+            .contains("WARNING"));
+    }
+
+    @Test
+    public void aComponentParameterColoursAConnector() {
+        int a = box("1in", "1in");
+        int line = spid(ok("{\"type\":\"add-connector\",\"slideNumber\":1,\"connectorType\":\"line\",\"x1\":\"1in\",\"y1\":\"3in\",\"x2\":\"3in\",\"y2\":\"3in\",\"lineColor\":\"8B949E\"}"));
+        int group = spid(ok("{\"type\":\"group-shapes\",\"slideNumber\":1,\"spids\":\"" + a + "," + line + "\"}"));
+        ok("{\"type\":\"define-component\",\"slideNumber\":1,\"targetSpid\":" + group + ",\"name\":\"wire\",\"params\":\"{\\\"hue\\\":\\\"" + line + ".line\\\"}\"}");
+        for (String hue : List.of("F0883E", "accent2")) {
+            int placed = spid(ok("{\"type\":\"place-component\",\"slideNumber\":1,\"name\":\"wire\",\"values\":\"{\\\"hue\\\":\\\"" + hue + "\\\"}\"}"));
+            Element cxn = (Element) shape(placed).getXmlElement().getElementsByTagNameNS("*", "cxnSp").item(0);
+            Element ln = (Element) cxn.getElementsByTagNameNS("*", "ln").item(0);
+            Element color = (Element) ((Element) ln.getElementsByTagNameNS("*", "solidFill").item(0)).getElementsByTagNameNS("*", "*").item(0);
+            assertEquals(hue, color.getAttribute("val"));
+        }
+    }
+
     // ========== Helpers ==========
+
+    private com.excudo.core.model.SlideShape shape(int spid) {
+        return orchestrator.getShapeRegistry(1).getData().get().getShape(spid);
+    }
+
+    private com.excudo.core.model.ShapeGeometry geometry(int spid) {
+        return shape(spid).getGeometry();
+    }
+
+    private int number(String x, String y) {
+        return spid(ok("{\"type\":\"add-shape\",\"slideNumber\":1,\"shapeType\":\"rect\",\"x\":\"" + x + "\",\"y\":\"" + y
+            + "\",\"width\":\"1.5in\",\"height\":\"0.6in\",\"fillColor\":\"none\",\"text\":\"687\"}"));
+    }
+
+    /** Ids of the shapes beside this one, back to front, itself included. */
+    private List<String> siblings(int spid) {
+        List<String> out = new java.util.ArrayList<>();
+        for (org.w3c.dom.Node n = shape(spid).getXmlElement().getParentNode().getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof Element e && List.of("sp", "grpSp", "cxnSp", "pic").contains(e.getLocalName())) {
+                out.add(((Element) e.getElementsByTagNameNS("*", "cNvPr").item(0)).getAttribute("id"));
+            }
+        }
+        return out;
+    }
+
+    private String codeBox(String code, String more) {
+        String out = dispatcher.dispatch("create_code_box", "{\"slideNumber\":1,\"code\":\"" + code + "\"" + more + "}");
+        assertTrue(out, out.startsWith("Created"));
+        return out;
+    }
+
+    private String codeWrap(String made) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("group SPID (\\d+)").matcher(made);
+        assertTrue(made, m.find());
+        NodeList bodies = shape(Integer.parseInt(m.group(1))).getXmlElement().getElementsByTagNameNS("*", "bodyPr");
+        return ((Element) bodies.item(bodies.getLength() - 1)).getAttribute("wrap");
+    }
+
 
     private int instance() {
         int a = box("1in", "1in"), b = box("1.1in", "1.1in");

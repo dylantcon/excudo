@@ -55,7 +55,7 @@ public class CheckingInvoker extends CommandInvoker {
         broken.removeAll(brokenBefore);
         if (!broken.isEmpty()) {
             throw new AssertionError("'" + command.getDescription() + "' (" + command.getClass().getSimpleName()
-                + ") left a file PowerPoint won't open:\n  " + String.join("\n  ", broken));
+                + ") left a file PowerPoint won't open, or plays wrong:\n  " + String.join("\n  ", broken));
         }
         if (before == null || !command.isExecuted() || !command.canUndo() || !canUndo()) return;
         Map<String, String> after = snapshot();
@@ -71,7 +71,8 @@ public class CheckingInvoker extends CommandInvoker {
      * What the schema can't see and PowerPoint refuses to open: a tags part two
      * shapes share, a relationship to a part that isn't there, a relationship id
      * a slide uses but doesn't have, a content type for a missing part, two
-     * shapes on a slide with one id.
+     * shapes on a slide with one id. And an effect that plays as nothing: an exit
+     * that never hides its shape, or an entrance that never shows it.
      */
     private java.util.Set<String> packageErrors() {
         java.util.Set<String> errors = new java.util.TreeSet<>();
@@ -115,6 +116,16 @@ public class CheckingInvoker extends CommandInvoker {
                     org.w3c.dom.Element e = (org.w3c.dom.Element) all.item(i);
                     if ("cNvPr".equals(e.getLocalName()) && !ids.add(e.getAttribute("id"))) {
                         errors.add(part + " has two shapes with id " + e.getAttribute("id"));
+                    }
+                    String effect = e.getAttribute("presetClass");
+                    if (effect.equals("exit") || effect.equals("entr")) {
+                        String ends = effect.equals("exit") ? "hidden" : "visible";
+                        boolean sets = false;
+                        org.w3c.dom.NodeList vals = e.getElementsByTagNameNS("*", "strVal");
+                        for (int v = 0; v < vals.getLength(); v++) {
+                            sets |= ends.equals(((org.w3c.dom.Element) vals.item(v)).getAttribute("val"));
+                        }
+                        if (!sets) errors.add(part + " has an " + effect + " effect (" + e.getAttribute("id") + ") that never makes its shape " + ends);
                     }
                     org.w3c.dom.NamedNodeMap as = e.getAttributes();
                     for (int a = 0; a < as.getLength(); a++) {
