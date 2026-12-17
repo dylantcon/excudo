@@ -250,7 +250,6 @@ public abstract class AbstractAnimationFactory implements com.excudo.core.animat
      * @return The p:set element
      */
     protected final Element createVisibilitySet(Document document, AnimationBinding binding, String visibility) {
-        Element set = document.createElementNS(PRESENTATION_NS, "p:set");
 
         // Exit animations: delay visibility:hidden until near the end of the effect
         // so the fade/wipe plays visibly before the shape disappears.
@@ -267,6 +266,12 @@ public abstract class AbstractAnimationFactory implements com.excudo.core.animat
                 // Non-numeric duration (e.g. "indefinite") -- keep delay=0
             }
         }
+        return createVisibilitySet(document, binding, visibility, delay);
+    }
+
+    /** As above, {@code delay} milliseconds into the effect. */
+    protected final Element createVisibilitySet(Document document, AnimationBinding binding, String visibility, String delay) {
+        Element set = document.createElementNS(PRESENTATION_NS, "p:set");
 
         // Create common behavior with minimal duration for visibility change.
         // Uses ForSet variant which always includes stCondLst per oracle pattern.

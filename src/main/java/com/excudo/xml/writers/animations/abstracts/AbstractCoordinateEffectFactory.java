@@ -48,6 +48,11 @@ public abstract class AbstractCoordinateEffectFactory extends AbstractAnimationF
         if (visualEffect != null) {
             elements.add(visualEffect);
         }
+
+        // An exit ends with the shape gone, not just off the slide or tiny
+        if (binding.isExitAnimation()) {
+            elements.add(createVisibilitySet(document, binding, "hidden"));
+        }
         
         return elements;
     }

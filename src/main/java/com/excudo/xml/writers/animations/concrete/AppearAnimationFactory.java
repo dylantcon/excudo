@@ -35,7 +35,7 @@ public class AppearAnimationFactory extends AbstractVisibilityAnimationFactory {
     /**
      * Create visibility set for APPEAR animations.
      * Based on slide_001_Appear_By_Paragraph.xml structure.
-     * PowerPoint uses style.visibility = "visible" for appear animations.
+     * PowerPoint uses style.visibility = "visible" for appear animations, "hidden" for disappear.
      * 
      * @param document The XML document
      * @param binding The animation binding
@@ -43,7 +43,10 @@ public class AppearAnimationFactory extends AbstractVisibilityAnimationFactory {
      */
     @Override
     protected Element createSetElement(Document document, AnimationBinding binding) {
-        return createVisibilitySet(document, binding, "visible");
+        // Backwards it's Disappear: gone at once, there being nothing to play first
+        return binding.isExitAnimation()
+            ? createVisibilitySet(document, binding, "hidden", "0")
+            : createVisibilitySet(document, binding, "visible");
     }
     
     @Override
