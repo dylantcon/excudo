@@ -1,111 +1,106 @@
 package com.excudo.core.llm.prism;
 
-
-
-import io.noties.prism4j.GrammarUtils;
 import io.noties.prism4j.Prism4j;
 
-import static java.util.regex.Pattern.CASE_INSENSITIVE;
-import static java.util.regex.Pattern.MULTILINE;
-import static java.util.regex.Pattern.compile;
+import java.util.regex.Pattern;
+
 import static io.noties.prism4j.Prism4j.grammar;
 import static io.noties.prism4j.Prism4j.pattern;
 import static io.noties.prism4j.Prism4j.token;
 
-@SuppressWarnings("unused")
-
-
+/**
+ * C#. A type is told from a property or a constant by where it stands (after
+ * new, before a name, with type arguments, in a base list), since both are
+ * written alike; a bare Name.Member stays plain, as it could be either.
+ *
+ * <p>A pattern with lookbehind leaves its first group out of the token, for
+ * the rules after it: so the base list is found by the whole declaration
+ * before it, and that is then coloured on its own.
+ */
 public class Prism_csharp {
 
-  
-  public static Prism4j.Grammar create( Prism4j prism4j) {
+    private static final String BUILT_IN = "\\b(?:bool|byte|char|decimal|double|dynamic|float|int|long|nint|nuint|object|"
+        + "sbyte|short|string|uint|ulong|ushort|void|class|struct|notnull|unmanaged|new|in|out)\\b";
 
-    final Prism4j.Grammar classNameInsidePunctuation = grammar("inside",
-      token("punctuation", pattern(compile("\\.")))
-    );
+    /** Type arguments, nested up to three deep. */
+    private static final String ARGS = args(args(args("")));
+    private static final String NAME = "[A-Z]\\w*(?:\\.[A-Z]\\w*)*";
+    private static final String TYPE = NAME + "(?:" + ARGS + ")?";
+    private static final String DECLARES = "\\b(?:class|struct|interface|enum|record(?:\\s+(?:struct|class))?)\\s+";
+    /** Words that can follow a value, so what's before them isn't a type being given a name. */
+    private static final String AFTER_VALUE = "(?:is|as|switch|and|or|when|with|in|on|equals|by|into|select|where|join|"
+        + "orderby|ascending|descending|let|from|group)\\b";
 
-    final Prism4j.Grammar csharp = GrammarUtils.extend(
-      GrammarUtils.require(prism4j, "clike"),
-      "csharp",
-      token("keyword", pattern(compile("\\b(?:abstract|add|alias|as|ascending|async|await|base|bool|break|byte|case|catch|char|checked|class|const|continue|decimal|default|delegate|descending|do|double|dynamic|else|enum|event|explicit|extern|false|finally|fixed|float|for|foreach|from|get|global|goto|group|if|implicit|in|int|interface|internal|into|is|join|let|lock|long|namespace|new|null|object|operator|orderby|out|override|params|partial|private|protected|public|readonly|ref|remove|return|sbyte|sealed|select|set|short|sizeof|stackalloc|static|string|struct|switch|this|throw|true|try|typeof|uint|ulong|unchecked|unsafe|ushort|using|value|var|virtual|void|volatile|where|while|yield)\\b"))),
-      token("string",
-        pattern(compile("@(\"|')(?:\\1\\1|\\\\[\\s\\S]|(?!\\1)[^\\\\])*\\1"), false, true),
-        pattern(compile("(\"|')(?:\\\\.|(?!\\1)[^\\\\\\r\\n])*?\\1"), false, true)
-      ),
-      token("class-name",
-        pattern(
-          compile("\\b[A-Z]\\w*(?:\\.\\w+)*\\b(?=\\s+\\w+)"),
-          false,
-          false,
-          null,
-          classNameInsidePunctuation
-        ),
-        pattern(
-          compile("(\\[)[A-Z]\\w*(?:\\.\\w+)*\\b"),
-          true,
-          false,
-          null,
-          classNameInsidePunctuation
-        ),
-        pattern(
-          compile("(\\b(?:class|interface)\\s+[A-Z]\\w*(?:\\.\\w+)*\\s*:\\s*)[A-Z]\\w*(?:\\.\\w+)*\\b"),
-          true,
-          false,
-          null,
-          classNameInsidePunctuation
-        ),
-        pattern(
-          compile("((?:\\b(?:class|interface|new)\\s+)|(?:catch\\s+\\())[A-Z]\\w*(?:\\.\\w+)*\\b"),
-          true,
-          false,
-          null,
-          classNameInsidePunctuation
-        )
-      ),
-      token("number", pattern(compile("\\b0x[\\da-f]+\\b|(?:\\b\\d+\\.?\\d*|\\B\\.\\d+)f?", CASE_INSENSITIVE)))
-    );
+    private static final String KEYWORDS = "abstract|add|alias|and|as|ascending|async|await|base|bool|break|byte|case|"
+        + "catch|char|checked|class|const|continue|decimal|default|delegate|descending|do|double|dynamic|else|enum|event|"
+        + "explicit|extern|finally|fixed|float|for|foreach|from|get|global|goto|group|if|implicit|in|int|interface|"
+        + "internal|into|is|join|let|lock|long|nameof|namespace|new|nint|not|notnull|nuint|null|object|operator|or|"
+        + "orderby|out|override|params|partial|private|protected|public|readonly|ref|remove|return|sbyte|sealed|select|"
+        + "set|short|sizeof|stackalloc|static|string|struct|switch|this|throw|try|typeof|uint|ulong|unchecked|unmanaged|"
+        + "unsafe|ushort|using|value|var|virtual|void|volatile|where|while|yield"
+        // Ordinary names elsewhere, so only where they can't be one. (The end of the
+        // text counts: the type after it is already a token of its own.)
+        + "|record(?=\\s+(?:(?:struct|class)\\b|[A-Z]|\\z))|init(?=\\s*(?:[;{]|=>))|required(?=\\s+(?:[\\w<]|\\z))"
+        + "|with(?=\\s*\\{)|when(?=\\s+[\\w(!])|file(?=\\s+(?:class|struct|interface|enum|record|sealed|static|abstract)\\b)";
 
-    GrammarUtils.insertBeforeToken(csharp, "class-name",
-      token("generic-method", pattern(
-        compile("\\w+\\s*<[^>\\r\\n]+?>\\s*(?=\\()"),
-        false,
-        false,
-        null,
-        grammar("inside",
-          token("function", pattern(compile("^\\w+"))),
-          token("class-name", pattern(compile("\\b[A-Z]\\w*(?:\\.\\w+)*\\b"), false, false, null, classNameInsidePunctuation)),
-          GrammarUtils.findToken(csharp, "keyword"),
-          token("punctuation", pattern(compile("[<>(),.:]")))
-        )
-      )),
-      // [Domain, Contracts]: every name in the list, where the class-name rule
-      // below only sees the one after the bracket
-      token("name-list", pattern(
-        compile("\\[\\s*[A-Z]\\w*(?:\\.\\w+)*(?:\\s*,\\s*[A-Z]\\w*(?:\\.\\w+)*)+\\s*,?\\s*\\]"),
-        false,
-        false,
-        null,
-        grammar("inside",
-          token("class-name", pattern(compile("\\b[A-Z]\\w*(?:\\.\\w+)*\\b"), false, false, null, classNameInsidePunctuation)),
-          token("punctuation", pattern(compile("[\\[\\],]")))
-        )
-      )),
-      token("preprocessor", pattern(
-        compile("(^\\s*)#.*", MULTILINE),
-        true,
-        false,
-        "property",
-        grammar("inside",
-          token("directive", pattern(
-            compile("(\\s*#)\\b(?:define|elif|else|endif|endregion|error|if|line|pragma|region|undef|warning)\\b"),
-            true,
-            false,
-            "keyword"
-          ))
-        )
-      ))
-    );
+    private static String args(String inner) {
+        return "<(?:[\\w\\s,.?\\[\\]]" + (inner.isEmpty() ? "" : "|" + inner) + ")*>";
+    }
 
-    return csharp;
-  }
+    private static Pattern regex(String r) {
+        return Pattern.compile(r, Pattern.MULTILINE);
+    }
+
+    public static Prism4j.Grammar create(Prism4j prism4j) {
+        Prism4j.Grammar types = grammar("inside",
+            token("keyword", pattern(regex(BUILT_IN))),
+            token("class-name", pattern(regex("[A-Za-z_]\\w*"))),
+            token("punctuation", pattern(regex("[<>\\[\\](),.?]"))));
+        Prism4j.Grammar dots = grammar("inside", token("punctuation", pattern(regex("\\."))));
+
+        return grammar("csharp",
+            token("comment",
+                pattern(regex("(^|[^\\\\])/\\*[\\s\\S]*?(?:\\*/|\\z)"), true, true),
+                pattern(regex("(^|[^\\\\:])//.*"), true, true)),
+            token("string",
+                pattern(regex("\\$*\"{3,}[\\s\\S]*?\"{3,}"), false, true),
+                pattern(regex("(?:@\\$?|\\$@)\"(?:\"\"|[^\"])*\""), false, true),
+                pattern(regex("\\$?\"(?:\\\\.|[^\"\\\\\\r\\n])*\""), false, true),
+                pattern(regex("'(?:\\\\.|[^'\\\\\\r\\n])+'"), false, true)),
+            token("preprocessor", pattern(regex("^[ \\t]*#.*"), false, false, "property")),
+            token("namespace", pattern(regex("(\\b(?:namespace|using(?:\\s+static)?)\\s+)" + NAME + "(?=\\s*[;{])"),
+                true, false, null, dots)),
+            token("types",
+                // class Bill(int id) : Entity(id), IFoo<Bar>
+                pattern(regex("(" + DECLARES + TYPE + "(?:\\s*\\((?:[^()]|\\([^()]*\\))*\\))?\\s*:\\s*)" + TYPE
+                    + "(?:\\s*,\\s*" + TYPE + ")*"), true, false, null, types),
+                // where T : class, IFoo<T>, new()
+                pattern(regex("(\\bwhere\\s+\\w+\\s*:\\s*)[\\w.?]+(?:" + ARGS + ")?(?:\\s*,\\s*[\\w.?]+(?:" + ARGS + ")?)*"),
+                    true, false, null, types),
+                pattern(regex("(" + DECLARES + "|\\bnew\\s+|\\b(?:is|as)\\s+(?:not\\s+)?|\\b(?:typeof|default)\\s*\\(\\s*|"
+                    + "\\bcatch\\s*\\(\\s*)" + TYPE), true, false, null, types),
+                // A cast: (DateOnly?)due
+                pattern(regex("(\\()" + TYPE + "(?:\\?|\\[\\])*(?=\\)[\\w(])"), true, false, null, types)),
+            token("generic-method", pattern(regex("\\b\\w+" + ARGS + "\\s*(?=\\()"), false, false, null,
+                grammar("inside",
+                    token("function", pattern(regex("\\A\\w+"))),
+                    token("keyword", pattern(regex(BUILT_IN))),
+                    token("class-name", pattern(regex("[A-Za-z_]\\w*"))),
+                    token("punctuation", pattern(regex("[<>\\[\\],.?]")))))),
+            token("named-types",
+                pattern(regex("(?<![\\w.])" + NAME + ARGS), false, false, null, types),
+                // A type and the name it's given: BillType type, BillId? other, Bill[] all
+                pattern(regex("(?<![\\w.])" + NAME + "(?=(?:\\?|\\[[,\\s]*\\])*[ \\t]+(?!" + AFTER_VALUE + ")[A-Za-z_@])"),
+                    false, false, null, types),
+                // [Fact], [Domain, Contracts]
+                pattern(regex("(\\[\\s*)" + NAME + "(?:\\s*,\\s*" + NAME + ")*(?=\\s*(?:,\\s*)?[\\](])"), true, false, null, types)),
+            token("boolean", pattern(regex("(?<![.\\w])(?:true|false)\\b"))),
+            token("keyword", pattern(regex("(?<![.\\w@])(?:" + KEYWORDS + ")\\b"))),
+            token("function", pattern(regex("\\b\\w+(?=\\()"))),
+            token("number", pattern(Pattern.compile("\\b0x[\\da-f_]+[ul]*|\\b0b[01_]+[ul]*|\\b\\d[\\d_]*(?:\\.\\d+)?(?:e[-+]?\\d+)?[fdmul]*\\b",
+                Pattern.CASE_INSENSITIVE))),
+            token("operator", pattern(regex("--?|\\+\\+?|!=?|=>|<=?|>=?|==?|&&?|\\|\\|?|\\?\\??|\\*|/|~|\\^|%"))),
+            token("punctuation", pattern(regex("[{}\\[\\];(),.:]")))
+        );
+    }
 }

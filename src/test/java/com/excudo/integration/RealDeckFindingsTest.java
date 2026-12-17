@@ -206,6 +206,27 @@ public class RealDeckFindingsTest {
         assertEquals("b", body.getAttribute("anchor"));
     }
 
+    /** The lines from the slides where a type or a newer keyword came out white. */
+    @Test
+    public void csharpTypesAndNewerKeywordsAreColoured() {
+        String line = "public readonly record struct BillId(long Value) : IEntityId, IComparable<BillId>";
+        assertEquals(List.of("BillId", "IEntityId", "IComparable", "BillId"), csharp(line, "class-name"));
+        assertEquals(List.of("public", "readonly", "record", "struct", "long"), csharp(line, "keyword"));
+        line = "public required Coded<ChamberCode>? Chamber { get; init; }";
+        assertEquals(List.of("Coded", "ChamberCode"), csharp(line, "class-name"));
+        assertEquals(List.of("public", "required", "get", "init"), csharp(line, "keyword"));
+        assertEquals(List.of("IReadOnlyDictionary"),
+            csharp("private static readonly IReadOnlyDictionary<string, string[]>", "class-name"));
+        assertEquals(List.of("PagedResponse", "User"), csharp("_api.SendAsync<PagedResponse<User>>(x);", "class-name"));
+        assertEquals("a property before 'is' isn't a type", List.of(), csharp("r.Referenced.DeclaringType is not null", "class-name"));
+        assertEquals("nor are these names keywords there", List.of("var"), csharp("var record = init + file;", "keyword"));
+    }
+
+    private static List<String> csharp(String line, String type) {
+        return com.excudo.core.llm.CompoundShapeTools.CodeTokenizer.tokenizeLine(line, "csharp").stream()
+            .filter(t -> type.equals(t.type())).map(t -> t.text()).toList();
+    }
+
     @Test
     public void visualBasicIsColoured() {
         List<String> tokens = com.excudo.core.llm.CompoundShapeTools.CodeTokenizer
