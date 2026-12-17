@@ -118,6 +118,7 @@ public final class ScriptSynthesizer {
         emitShapeModifications(diff, slideNumber, builder, warnings);
         // Groups before animations: an effect on a group needs the group made
         emitGroupDeltas(diff, slideNumber, builder, addShapeBySpid, consumedSpids);
+        emitGroupRotation(diff, slideNumber, builder, addShapeBySpid);
         emitShapeTags(diff, slideNumber, builder, addShapeBySpid);
         emitStackingOrder(diff, builder, addShapeBySpid);
         emitAnimationAdds(diff, slideNumber, builder, addShapeBySpid);
@@ -191,6 +192,23 @@ public final class ScriptSynthesizer {
             addShapeBySpid.put(g.spid(), spec);
             consumedSpids.add(g.spid());
             consumedSpids.addAll(inside);
+        }
+    }
+
+    /**
+     * A rotated group, or component instance, turned once it's made: grouping
+     * and placing both make it upright.
+     */
+    private static void emitGroupRotation(SlideStateDiff diff, int slideNumber, CommandScript.Builder builder,
+            Map<Integer, CommandSpec> addShapeBySpid) {
+        for (SlideStateDiff.ShapeAdded a : diff.added()) {
+            ShapeSnapshot s = a.shape();
+            CommandSpec creator = addShapeBySpid.get(s.spid());
+            if (s.geometry() == null || s.geometry().getRotationDegrees() == 0) continue;
+            if (!(creator instanceof CommandSpec.CreateGroupSpec || creator instanceof CommandSpec.PlaceComponentSpec)) continue;
+            CommandSpec turn = new CommandSpec.RotateSpec(slideNumber, s.spid(), s.geometry().getRotationDegrees());
+            builder.add(turn);
+            builder.dependsOn(turn, creator);
         }
     }
 

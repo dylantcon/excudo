@@ -115,7 +115,7 @@ public class SlideRenderer {
                 for (SlideShape shape : shapes) {
                     // Viewport culling (model-based)
                     if (viewportCuller.isShapeInViewport(shape)) {
-                        renderModelShape(shape);
+                        renderModelShape(shape, slideData.getShapeRegistry());
                     } else {
                         culledShapes++;
                     }
@@ -151,9 +151,34 @@ public class SlideRenderer {
 
     // ========== SHAPE RENDERING ==========
 
-    private void renderModelShape(SlideShape shape) {
+    /**
+     * A shape in a rotated group turns with it, about the group's centre (and
+     * with any group that one is in, outermost first). The registry gives the
+     * shape's place as if its groups weren't rotated.
+     */
+    private void turnWithGroups(SlideShape shape, com.excudo.core.model.ShapeRegistry registry) {
+        if (registry == null) return;
+        java.util.Deque<ShapeGeometry> groups = new java.util.ArrayDeque<>();
+        for (int p = registry.getParentSpid(shape.getSpid()); p > 0 && groups.size() < 32; p = registry.getParentSpid(p)) {
+            SlideShape group = registry.getShape(p);
+            if (group != null && group.getGeometry() != null) groups.push(group.getGeometry());
+        }
+        RenderSurface surface = renderingContext.getSurface();
+        for (ShapeGeometry g : groups) {
+            if (g.getRotationDegrees() == 0) continue;
+            Rectangle2D box = renderingContext.getZoomedCoordinateMapper()
+                .mapToCanvas(g.getX(), g.getY(), g.getWidth(), g.getHeight());
+            double cx = box.getMinX() + box.getWidth() / 2, cy = box.getMinY() + box.getHeight() / 2;
+            surface.translate(cx, cy);
+            surface.rotate(g.getRotationDegrees());
+            surface.translate(-cx, -cy);
+        }
+    }
+
+    private void renderModelShape(SlideShape shape, com.excudo.core.model.ShapeRegistry registry) {
         renderingContext.saveState();
         try {
+            turnWithGroups(shape, registry);
             for (ModelShapeRenderer renderer : renderers) {
                 if (renderer.canRender(shape.getType())) {
                     renderer.render(shape, renderingContext, slideContext);
@@ -232,7 +257,7 @@ public class SlideRenderer {
             if (data == null || data.getShapeRegistry() == null) return;
             for (SlideShape shape : data.getShapeRegistry().getAllShapes()) {
                 if (shape.getType() == SlideShape.ShapeType.PLACEHOLDER) continue;
-                renderModelShape(shape);
+                renderModelShape(shape, data.getShapeRegistry());
             }
         } catch (Exception e) {
             // Skip broken decoration trees; slide content still renders.
