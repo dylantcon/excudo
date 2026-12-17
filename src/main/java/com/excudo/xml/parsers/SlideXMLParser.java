@@ -253,6 +253,15 @@ public class SlideXMLParser {
     // Extract text content if present
     String textContent = (String) xpath.evaluate(com.excudo.core.utils.XMLConstants.XPATH_SHAPE_TEXT_CONTENT, shapeElement, XPathConstants.STRING);
 
+    // That's the first run only. One of nothing but spaces (an indent) would make
+    // the whole shape look empty, so a shape with text of its own gets all of it
+    NodeList ownText = (NodeList) xpath.evaluate("p:txBody//a:t", shapeElement, XPathConstants.NODESET);
+    if (ownText.getLength() > 0) {
+      StringBuilder all = new StringBuilder();
+      for (int i = 0; i < ownText.getLength(); i++) all.append(ownText.item(i).getTextContent());
+      textContent = all.toString();
+    }
+
     // Extract position and size with slide number context
     ShapeGeometry geometry = extractShapeGeometry(shapeElement, slideNumber);
     
