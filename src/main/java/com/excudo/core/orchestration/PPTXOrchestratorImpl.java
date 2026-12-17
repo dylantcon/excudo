@@ -685,6 +685,11 @@ public class PPTXOrchestratorImpl implements PPTXOrchestrator {
     }
 
     @Override
+    public ExecutionResult<Void> editShapeStyle(int slideNumber, int spid, com.excudo.core.model.StyleEdit edit) {
+        return shapeOrchestrationManager.editShapeStyle(slideNumber, spid, edit);
+    }
+
+    @Override
     public ExecutionResult<Void> updateShapeLine(int slideNumber, int spid,
             com.excudo.core.model.ShapeLine line) {
         return shapeOrchestrationManager.updateShapeLine(slideNumber, spid, line);

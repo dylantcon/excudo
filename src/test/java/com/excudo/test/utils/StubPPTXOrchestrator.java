@@ -253,6 +253,12 @@ public class StubPPTXOrchestrator implements PPTXOrchestrator {
     }
 
     @Override
+    public ExecutionResult<Void> editShapeStyle(int slideNumber, int spid,
+                                                com.excudo.core.model.StyleEdit edit) {
+        return null;
+    }
+
+    @Override
     public ExecutionResult<Void> updateShapeLine(int slideNumber, int spid,
                                                  com.excudo.core.model.ShapeLine line) {
         return null;

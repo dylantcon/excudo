@@ -60,19 +60,21 @@ public class SetStyleCommand implements Command {
     public static final String NAME = CommandClassRegistry.nameOf(SetStyleCommand.class);
 
     public static Command fromParameters(CommandParameters p, CommandContext ctx) {
-        com.excudo.core.model.ShapeStyle style =
-            com.excudo.core.commands.ShapeCommandFactory.parseShapeStyle(
-                p.opt(FILL_COLOR).orElse(null), p.opt(LINE_COLOR).orElse(null),
-                p.opt(FILL_ALPHA).orElse(null), p.opt(LINE_ALPHA).orElse(null));
+        com.excudo.core.model.StyleEdit edit = new com.excudo.core.model.StyleEdit(
+            p.opt(FILL_COLOR).orElse(null), p.opt(FILL_ALPHA).orElse(null),
+            p.opt(LINE_COLOR).orElse(null), p.opt(LINE_ALPHA).orElse(null), null, null, null, null);
         com.excudo.core.commands.OutlineOptions outline = com.excudo.core.commands.OutlineOptions.from(p);
-        if (style == null && outline.isEmpty()) style = com.excudo.core.model.ShapeStyle.defaultStyle();
-        return new SetStyleCommand(p.get(SLIDE), p.get(SPID), style, outline, ctx.orchestrator());
+        if (edit.isEmpty() && outline.isEmpty()) {
+            throw new IllegalArgumentException("Nothing to set: give a fillColor, lineColor, lineWidth or another part of the style");
+        }
+        return new SetStyleCommand(p.get(SLIDE), p.get(SPID), null, edit, outline, ctx.orchestrator());
     }
 
 
     private final int slideNumber;
     private final int spid;
-    private final ShapeStyle style; // null = colours untouched
+    private final ShapeStyle style; // the whole look, replacing what's there; null when editing
+    private final com.excudo.core.model.StyleEdit edit; // only what's to change
     private final com.excudo.core.commands.OutlineOptions outline;
     private final PPTXOrchestrator orchestrator;
     private boolean executed = false;
@@ -81,15 +83,15 @@ public class SetStyleCommand implements Command {
     /**
      * @param slideNumber Slide number (1-based)
      * @param spid        Shape SPID to re-style
-     * @param style       ShapeStyle containing fill, line, and theme style ref overrides
+     * @param style       The whole style (fill, line, theme style ref), replacing the shape's
      * @param orchestrator PPTXOrchestrator instance
      */
     public SetStyleCommand(int slideNumber, int spid, ShapeStyle style,
                            PPTXOrchestrator orchestrator) {
-        this(slideNumber, spid, style, null, orchestrator);
+        this(slideNumber, spid, style, null, null, orchestrator);
     }
 
-    public SetStyleCommand(int slideNumber, int spid, ShapeStyle style,
+    private SetStyleCommand(int slideNumber, int spid, ShapeStyle style, com.excudo.core.model.StyleEdit edit,
                            com.excudo.core.commands.OutlineOptions outline,
                            PPTXOrchestrator orchestrator) {
         if (orchestrator == null) {
@@ -101,12 +103,13 @@ public class SetStyleCommand implements Command {
         if (spid <= 0) {
             throw new IllegalArgumentException("SPID must be positive");
         }
-        if (style == null && (outline == null || outline.isEmpty())) {
+        if (style == null && edit == null) {
             throw new IllegalArgumentException("ShapeStyle cannot be null");
         }
         this.slideNumber = slideNumber;
         this.spid = spid;
         this.style = style;
+        this.edit = edit;
         this.outline = outline;
         this.orchestrator = orchestrator;
     }
@@ -135,9 +138,13 @@ public class SetStyleCommand implements Command {
                     "Failed to update shape style: " + result.getMessage());
             }
         }
-        if (outline != null && !outline.isEmpty()) {
+        if (edit != null) {
             try {
-                outline.applyTo(orchestrator, slideNumber, spid);
+                if (!edit.isEmpty()) {
+                    ExecutionResult<Void> result = orchestrator.editShapeStyle(slideNumber, spid, edit);
+                    if (!result.isSuccess()) throw new IllegalStateException(result.getMessage());
+                }
+                if (outline != null && !outline.isEmpty()) outline.applyTo(orchestrator, slideNumber, spid);
             } catch (RuntimeException e) {
                 restoreCaptured();
                 capturedElement = null;

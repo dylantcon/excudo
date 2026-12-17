@@ -385,6 +385,9 @@ public interface PPTXOrchestrator {
      */
     ExecutionResult<Void> updateShapeStyle(int slideNumber, int spid, ShapeStyle style);
 
+    /** Change only the given parts of a shape's fill and outline, in place. */
+    ExecutionResult<Void> editShapeStyle(int slideNumber, int spid, com.excudo.core.model.StyleEdit edit);
+
     /** Replace a shape's outline (a:ln), leaving its fill and theme style alone. */
     ExecutionResult<Void> updateShapeLine(int slideNumber, int spid, com.excudo.core.model.ShapeLine line);
 

@@ -1,8 +1,6 @@
 package com.excudo.core.commands;
 
-import com.excudo.core.introspection.ShapeStyleReader;
 import com.excudo.core.model.ShapeLine;
-import com.excudo.core.model.ShapeStyle;
 import com.excudo.core.model.SlideShape;
 import com.excudo.core.orchestration.PPTXOrchestrator;
 import com.excudo.core.parsing.CommandParameters;
@@ -55,20 +53,8 @@ public record OutlineOptions(Long lineWidthEmu, String dash, String headEnd, Str
     /** Apply to a shape that exists; throws with the reason if it can't. */
     public void applyTo(PPTXOrchestrator orchestrator, int slideNumber, int spid) {
         if (touchesLine()) {
-            ShapeStyle current = new ShapeStyleReader(orchestrator).read(slideNumber, spid);
-            ShapeLine line = current != null && current.getLine() != null && !current.getLine().isNone()
-                ? current.getLine() : ShapeLine.inherited();
-            if (lineWidthEmu != null && lineWidthEmu == 0) {
-                line = ShapeLine.noLine();
-            } else {
-                if (lineWidthEmu != null) line = line.withWidthEMU(Math.toIntExact(lineWidthEmu));
-                if (dash != null) line = line.withDashStyle(dash);
-                if (headEnd != null || tailEnd != null) {
-                    line = line.withEnds(headEnd != null ? headEnd : line.getHeadEnd(),
-                                         tailEnd != null ? tailEnd : line.getTailEnd());
-                }
-            }
-            check(orchestrator.updateShapeLine(slideNumber, spid, line));
+            check(orchestrator.editShapeStyle(slideNumber, spid, new com.excudo.core.model.StyleEdit(
+                null, null, null, null, lineWidthEmu, dash, headEnd, tailEnd)));
         }
         if (cornerRadiusEmu != null) {
             SlideShape shape = orchestrator.getShapeRegistry(slideNumber).getData()

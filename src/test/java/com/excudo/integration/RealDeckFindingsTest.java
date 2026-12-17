@@ -256,6 +256,64 @@ public class RealDeckFindingsTest {
         }
     }
 
+    /** set-style rewrote the outline: a new colour took off the arrowhead, width and dash. */
+    @Test
+    public void setStyleChangesOnlyWhatItsGiven() {
+        int line = spid(ok("{\"type\":\"add-connector\",\"slideNumber\":1,\"connectorType\":\"line\",\"x1\":\"1in\",\"y1\":\"3in\",\"x2\":\"3in\",\"y2\":\"3in\",\"lineColor\":\"8B949E\",\"lineWidth\":\"3pt\",\"lineDash\":\"dash\",\"headEnd\":\"oval\",\"tailEnd\":\"triangle\"}"));
+        Element ln = part(line, "ln");
+        ((Element) ln.getElementsByTagNameNS("*", "tailEnd").item(0)).setAttribute("w", "lg"); // as PowerPoint can, Excudo can't
+        style(line, "\"lineColor\":\"58A6FF\"");
+        ln = part(line, "ln");
+        assertEquals("58A6FF", ((Element) ln.getElementsByTagNameNS("*", "srgbClr").item(0)).getAttribute("val"));
+        assertEquals("38100", ln.getAttribute("w"));
+        assertEquals("dash", ((Element) ln.getElementsByTagNameNS("*", "prstDash").item(0)).getAttribute("val"));
+        assertEquals("oval", ((Element) ln.getElementsByTagNameNS("*", "headEnd").item(0)).getAttribute("type"));
+        style(line, "\"lineColor\":\"3FB950\",\"lineWidth\":\"2pt\",\"headEnd\":\"none\"");
+        ln = part(line, "ln");
+        assertEquals("25400", ln.getAttribute("w"));
+        assertEquals(0, ln.getElementsByTagNameNS("*", "headEnd").getLength());
+        Element tail = (Element) ln.getElementsByTagNameNS("*", "tailEnd").item(0);
+        assertEquals("triangle", tail.getAttribute("type"));
+        assertEquals("lg", tail.getAttribute("w"));
+    }
+
+    @Test
+    public void setStyleKeepsOpacityAndTheThemesStyle() {
+        int a = spid(ok("{\"type\":\"add-shape\",\"slideNumber\":1,\"shapeType\":\"rect\",\"x\":\"1in\",\"y\":\"1in\",\"width\":\"1in\",\"height\":\"1in\",\"text\":\"hi\"}"));
+        assertNotNull("as PowerPoint makes them", part(a, "style"));
+        style(a, "\"fillAlpha\":40");
+        assertEquals("the theme's colour, see-through", ((Element) part(a, "fillRef").getFirstChild()).getAttribute("val"), ((Element) part(a, "solidFill").getFirstChild()).getAttribute("val"));
+        style(a, "\"fillColor\":\"FF0000\"");
+        Element color = (Element) part(a, "solidFill").getFirstChild();
+        assertEquals("FF0000", color.getAttribute("val"));
+        assertEquals("40000", ((Element) color.getFirstChild()).getAttribute("val"));
+        assertNotNull("its outline and text colour come from there", part(a, "style"));
+        assertNull("no outline of its own was asked for", part(a, "ln"));
+
+        // and a script of the slide makes the same shape
+        String synth = dispatcher.dispatch("synthesize_slide_script", "{\"slideNumber\":1}");
+        JsonObject in = new JsonObject();
+        in.addProperty("slideNumber", 2);
+        in.addProperty("script", synth.substring(synth.indexOf('[', synth.indexOf("JSON for run_slide_script")), synth.lastIndexOf(']') + 1));
+        orchestrator.createSlide(2, "Two", "slideLayout7");
+        dispatcher.dispatch("run_slide_script", in.toString());
+        assertTrue("the copy keeps its theme style", orchestrator.getShapeRegistry(2).getData().get().getAllShapes().stream()
+            .anyMatch(s -> s.getXmlElement().getElementsByTagNameNS("*", "fontRef").getLength() == 1));
+
+        JsonObject none = new JsonObject();
+        none.addProperty("commands", "[{\"type\":\"set-style\",\"slideNumber\":1,\"targetSpid\":" + a + "}]");
+        assertTrue(dispatcher.dispatch("execute_commands", none.toString()).contains("Nothing to set"));
+    }
+
+    private void style(int spid, String what) {
+        ok("{\"type\":\"set-style\",\"slideNumber\":1,\"targetSpid\":" + spid + "," + what + "}");
+    }
+
+    /** The first element of that name in the shape, or null. */
+    private Element part(int spid, String name) {
+        return (Element) shape(spid).getXmlElement().getElementsByTagNameNS("*", name).item(0);
+    }
+
     // ========== Helpers ==========
 
     private com.excudo.core.model.SlideShape shape(int spid) {

@@ -64,11 +64,12 @@ public final class ShapeStyleXMLWriter {
         // Create and insert p:style after spPr, before txBody.
         // Skip entirely when:
         //   - ThemeStyleRef.NONE is set (text box pattern: no p:style)
-        //   - explicit fill is set (the spPr fill is the user's intent; competing fillRef
-        //     from a default theme ref would be redundant at best, conflicting at worst).
+        //   - an explicit fill or line is set and no theme ref was: the default one would
+        //     be redundant at best. One the style does name is kept: the shape's text
+        //     colour, and its outline if only the fill is explicit, come from it.
         ThemeStyleRef effectiveTheme = style.getThemeStyle();
         boolean explicitColorOverride = style.getFill() != null || style.getLine() != null;
-        if (effectiveTheme != ThemeStyleRef.NONE && !explicitColorOverride) {
+        if (effectiveTheme != ThemeStyleRef.NONE && (effectiveTheme != null || !explicitColorOverride)) {
             Element styleElem = writeThemeStyleRef(doc, effectiveTheme, hasText);
             Element txBody = findChild(shapeElem, "p:txBody");
             if (txBody != null) {
@@ -243,7 +244,7 @@ public final class ShapeStyleXMLWriter {
 
     /**
      * Replace a shape's outline with {@code line}, leaving its fill and its
-     * theme style reference alone (set-style's colour path rewrites p:style).
+     * theme style reference alone.
      */
     public static void replaceLine(Document doc, Element shapeElem, ShapeLine line) {
         Element spPr = findChild(shapeElem, "p:spPr");

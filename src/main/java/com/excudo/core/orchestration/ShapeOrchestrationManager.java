@@ -793,6 +793,13 @@ public class ShapeOrchestrationManager {
         });
     }
 
+    public ExecutionResult<Void> editShapeStyle(int slideNumber, int spid, com.excudo.core.model.StyleEdit edit) {
+        return performShapeXMLOperation(slideNumber, "EditShapeStyle", (document, writer) -> {
+            com.excudo.xml.builders.ShapeStyleEditor.apply(shapeElement(writer, spid), edit);
+            return null;
+        });
+    }
+
     public ExecutionResult<Void> updateShapeLine(int slideNumber, int spid, com.excudo.core.model.ShapeLine line) {
         return performShapeXMLOperation(slideNumber, "UpdateShapeLine", (document, writer) -> {
             com.excudo.xml.builders.ShapeStyleXMLWriter.replaceLine(document, shapeElement(writer, spid), line);
