@@ -319,6 +319,15 @@ public class AddAnimationCommand implements Command {
             .map(r -> r.getShape(spid)).orElse(null);
         if (shape == null) throw new IllegalArgumentException("No shape with SPID " + spid + " on slide " + slide);
         org.w3c.dom.Element xml = shape.getXmlElement();
+        // A line drawn as a path (a routed arrow) has no flips to say which way it
+        // runs: its own first and last points do
+        if (com.excudo.core.model.OpenPaths.isOpenPath(xml)) {
+            double[] from = MotionPaths.lineStart(ctx.orchestrator(), slide, spid, false);
+            double[] to = MotionPaths.lineStart(ctx.orchestrator(), slide, spid, true);
+            double px = to[0] - from[0], py = to[1] - from[1];
+            if (Math.abs(px) >= Math.abs(py)) return px >= 0 ? AnimationType.WIPE_LEFT : AnimationType.WIPE_RIGHT;
+            return py >= 0 ? AnimationType.WIPE_DOWN : AnimationType.WIPE_UP;
+        }
         org.w3c.dom.NodeList xfrms = xml == null ? null : xml.getElementsByTagNameNS("*", "xfrm");
         if (xfrms == null || xfrms.getLength() == 0) return AnimationType.WIPE_LEFT;
         org.w3c.dom.Element xfrm = (org.w3c.dom.Element) xfrms.item(0);
