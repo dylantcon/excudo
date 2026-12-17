@@ -52,6 +52,14 @@ def export_pdfs(categories: list[Category]) -> None:
     import win32com.client
 
     pythoncom.CoInitialize()
+    # PowerPoint is one shared process: automating it attaches to a copy that's
+    # already open, and quitting (or killing) it below would close that person's
+    # presentation without a word.
+    running = subprocess.run(["tasklist", "/FI", "IMAGENAME eq POWERPNT.EXE", "/NH"],
+                             capture_output=True, text=True)
+    if "POWERPNT.EXE" in running.stdout.upper():
+        raise GroundTruthError("PowerPoint is open. Close it first: this would quit it when done.")
+
     app = None
     try:
         app = win32com.client.DispatchEx("PowerPoint.Application")
