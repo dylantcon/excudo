@@ -157,6 +157,7 @@ public class SlideCreator {
       // to the source slide only.
       if (copiedRels != null) {
         removeRelationshipsOfType(copiedRels, "/notesSlide", "/comments");
+        com.excudo.core.components.ShapeTags.ownCopies(pptxDoc, copiedRels);
       }
 
       int placed = insertSlideParts(actualPosition, modifiedSlide, copiedRels);

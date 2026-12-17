@@ -15,7 +15,6 @@ import com.excudo.core.parsing.CommandParameters;
 import com.excudo.core.parsing.CommandSchema;
 import com.excudo.core.parsing.Parameter;
 import org.w3c.dom.Element;
-import org.w3c.dom.Node;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -117,12 +116,10 @@ public class PulseGlowCommand implements Command, CreatesShapes, ReportsNotes {
             if (target == null) throw new IllegalArgumentException("No shape with SPID " + spid + " on slide " + slideNumber);
 
             // The copy, in the same place, with nothing of the original's identity
-            DuplicateShapeCommand dup = new DuplicateShapeCommand(slideNumber, spid, 0, 0, orchestrator);
+            DuplicateShapeCommand dup = new DuplicateShapeCommand(slideNumber, spid, 0, 0, orchestrator).withoutTags();
             dup.execute();
             done.add(dup);
             copy = dup.getNewSpid();
-            Element copyXml = element(copy);
-            stripTags(copyXml);
             var renamed = orchestrator.updateShapeName(slideNumber, copy, LayoutValidator.GLOW_TAG + " " + spid);
             if (renamed == null || !renamed.isSuccess()) throw new IllegalStateException("couldn't name the glow");
 
@@ -165,23 +162,6 @@ public class PulseGlowCommand implements Command, CreatesShapes, ReportsNotes {
         done.add(effect);
         if (effect.getTimingNodeId() == null) throw new IllegalStateException("an effect wasn't added");
         return effect.getTimingNodeId();
-    }
-
-    /** A duplicate shares the original's tags part; the glow is no component instance and has no dim level. */
-    private static void stripTags(Element shape) {
-        if (shape == null) return;
-        for (Node nv = shape.getFirstChild(); nv != null; nv = nv.getNextSibling()) {
-            if (!(nv instanceof Element e) || e.getLocalName() == null || !e.getLocalName().startsWith("nv")) continue;
-            for (Node n = e.getFirstChild(); n != null; n = n.getNextSibling()) {
-                if (n instanceof Element nvPr && "nvPr".equals(nvPr.getLocalName())) {
-                    for (Node c = nvPr.getFirstChild(); c != null; ) {
-                        Node next = c.getNextSibling();
-                        if (c instanceof Element ce && "custDataLst".equals(ce.getLocalName())) nvPr.removeChild(ce);
-                        c = next;
-                    }
-                }
-            }
-        }
     }
 
     private Element element(int id) {

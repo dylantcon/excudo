@@ -129,6 +129,30 @@ public class DuplicateShapeCommand implements Command, com.excudo.core.commands.
             throw new CommandExecutionException(getDescription(), "execute",
                 "Duplicate succeeded but no SPID was returned");
         }
+        // The copy points at the original's tags parts; PowerPoint won't open a file
+        // where two shapes share one, so it gets its own
+        var ctx = orchestrator.getContext();
+        var registry = ctx == null || ctx.isEmpty() ? null : orchestrator.getShapeRegistry(slideNumber);
+        if (registry != null && ctx.get().getDocument() != null) {
+            final int made = newSpid;
+            var doc = ctx.get().getDocument();
+            org.w3c.dom.Element copy = registry.getData().map(r -> r.getShape(made))
+                .map(com.excudo.core.model.SlideShape::getXmlElement).orElse(null);
+            if (copy != null) {
+                partsBefore = com.excudo.core.model.PartSnapshot.of(doc, n -> n.startsWith("ppt/tags/")
+                    || n.equals("ppt/slides/_rels/slide" + slideNumber + ".xml.rels") || n.equals("[Content_Types].xml"));
+                try {
+                    com.excudo.core.components.ShapeTags.separate(doc, ctx.get().getRelationshipManager(), slideNumber,
+                        copy, keepTags);
+                } catch (Exception e) {
+                    orchestrator.removeShape(slideNumber, made);
+                    partsBefore.restore();
+                    newSpid = null;
+                    throw new CommandExecutionException(getDescription(), "execute",
+                        "Couldn't give the copy its own tags: " + e.getMessage(), e);
+                }
+            }
+        }
 
         executed = true;
     }
@@ -150,8 +174,21 @@ public class DuplicateShapeCommand implements Command, com.excudo.core.commands.
                 "Failed to remove duplicated shape SPID " + newSpid + ": " + removeResult.getMessage());
         }
 
+        if (partsBefore != null) {
+            partsBefore.restore();
+            partsBefore = null;
+        }
         executed = false;
         newSpid = null;
+    }
+
+    /** Whether the copy keeps the original's tags (a component instance's copy is one too). Default yes. */
+    private boolean keepTags = true;
+    private com.excudo.core.model.PartSnapshot partsBefore;
+
+    DuplicateShapeCommand withoutTags() {
+        this.keepTags = false;
+        return this;
     }
 
     @Override

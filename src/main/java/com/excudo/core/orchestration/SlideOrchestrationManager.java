@@ -198,6 +198,9 @@ public class SlideOrchestrationManager {
             // slide's notes, which were then deleted with this one
             int notesSequentialNumber = notesNumberFromRels(pptxDoc, slideNumber);
 
+            // Its shapes' tags parts are its own; left behind they'd belong to nothing
+            com.excudo.core.components.ShapeTags.takeOut(pptxDoc, slideNumber);
+
             // 2. Remove slide from PPTXDocument map
             pptxDoc.removeSlideDocument(slideNumber);
 

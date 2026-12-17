@@ -58,6 +58,8 @@ public class DeleteSlideCommand implements Command {
     // Undo support - store slide data before deletion
     private Map<String, String> deletedSlideData;
     private Map<String, String> deletedRelationshipData;
+    /** The slide's tags parts, which go with it. */
+    private Map<String, org.w3c.dom.Document> deletedTags = Map.of();
     private String deletedRId;
     private String deletedSlideTitle;
     
@@ -96,6 +98,8 @@ public class DeleteSlideCommand implements Command {
         try {
             // Capture slide data before deletion for undo support
             captureSlideDataForUndo();
+            deletedTags = orchestrator.getContext().map(c -> c.getDocument())
+                .map(d -> com.excudo.core.components.ShapeTags.partsOf(d, slideNumber)).orElse(Map.of());
             
             SlideExecutionResult result = orchestrator.deleteSlide(slideNumber);
             
@@ -154,6 +158,9 @@ public class DeleteSlideCommand implements Command {
                 );
             }
             
+            orchestrator.getContext().ifPresent(c ->
+                com.excudo.core.components.ShapeTags.putBack(c.getDocument(), deletedTags));
+
             // Reset execution state
             executed = false;
             

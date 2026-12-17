@@ -152,6 +152,95 @@ public final class ShapeTags {
         doc.markSlideDirty(w.slide());
     }
 
+    /**
+     * Give copied slide relationships tags parts of their own. PowerPoint
+     * won't open a file where two shapes use one tags part, so a copied slide
+     * can't share the original's.
+     */
+    public static void ownCopies(PPTXDocument doc, Document slideRels) {
+        if (slideRels == null) return;
+        NodeList rs = slideRels.getElementsByTagNameNS("*", "Relationship");
+        for (int i = 0; i < rs.getLength(); i++) {
+            Element r = (Element) rs.item(i);
+            if (!TAGS_REL.equals(r.getAttribute("Type"))) continue;
+            Document original = doc.getXmlPart("ppt/" + r.getAttribute("Target").replaceFirst("^\\.\\./", ""));
+            if (original == null) continue;
+            int n = 1;
+            while (doc.hasPart("ppt/tags/tag" + n + ".xml")) n++;
+            doc.putXmlPart("ppt/tags/tag" + n + ".xml", (Document) original.cloneNode(true));
+            doc.getContentTypes().addOverride("/ppt/tags/tag" + n + ".xml", TAGS_TYPE);
+            doc.markContentTypesDirty();
+            r.setAttribute("Target", "../tags/tag" + n + ".xml");
+        }
+    }
+
+    /**
+     * Take a slide's tags parts out of the file, for deleting the slide, and
+     * return them for {@link #putBack}.
+     */
+    public static Map<String, Document> takeOut(PPTXDocument doc, int slide) {
+        Map<String, Document> out = partsOf(doc, slide);
+        // One another slide uses too (a file made before copies got their own) stays
+        for (int other : doc.getSlideNumbers()) {
+            if (other != slide) out.keySet().removeAll(partsOf(doc, other).keySet());
+        }
+        for (String part : out.keySet()) {
+            doc.getContentTypes().removeOverride("/" + part);
+            doc.removeXmlPart(part);
+        }
+        if (!out.isEmpty()) doc.markContentTypesDirty();
+        return out;
+    }
+
+    /** The tags parts a slide's shapes use. */
+    public static Map<String, Document> partsOf(PPTXDocument doc, int slide) {
+        Map<String, Document> out = new LinkedHashMap<>();
+        Document rels = doc.getXmlPart("ppt/slides/_rels/slide" + slide + ".xml.rels");
+        if (rels == null) return out;
+        NodeList rs = rels.getElementsByTagNameNS("*", "Relationship");
+        for (int i = 0; i < rs.getLength(); i++) {
+            Element r = (Element) rs.item(i);
+            if (!TAGS_REL.equals(r.getAttribute("Type"))) continue;
+            String part = "ppt/" + r.getAttribute("Target").replaceFirst("^\\.\\./", "");
+            if (doc.getXmlPart(part) != null) out.put(part, doc.getXmlPart(part));
+        }
+        return out;
+    }
+
+    /** The parts {@link #takeOut} (or a delete) removed, back in the file. */
+    public static void putBack(PPTXDocument doc, Map<String, Document> parts) {
+        for (Map.Entry<String, Document> e : parts.entrySet()) {
+            if (doc.hasPart(e.getKey())) continue;
+            doc.putXmlPart(e.getKey(), e.getValue());
+            doc.getContentTypes().addOverride("/" + e.getKey(), TAGS_TYPE);
+            doc.markContentTypesDirty();
+        }
+    }
+
+    /**
+     * After a shape was duplicated on its slide: each tagged shape in the copy
+     * (itself or inside it) gets a tags part of its own with the same tags, or
+     * none when {@code keep} is false.
+     */
+    public static void separate(PPTXDocument doc, RelationshipManager relationships, int slide, Element copy,
+                                boolean keep) throws Exception {
+        java.util.List<Element> shapes = new java.util.ArrayList<>();
+        shapes.add(copy);
+        for (String kind : new String[] {"sp", "grpSp", "cxnSp", "pic", "graphicFrame"}) {
+            NodeList inside = copy.getElementsByTagNameNS(P, kind);
+            for (int i = 0; i < inside.getLength(); i++) shapes.add((Element) inside.item(i));
+        }
+        for (Element shape : shapes) {
+            Element ref = tagsRef(shape);
+            if (ref == null) continue;
+            Map<String, String> tags = read(doc, slide, shape);
+            Node cust = ref.getParentNode();
+            cust.getParentNode().removeChild(cust);
+            if (keep && !tags.isEmpty()) write(doc, relationships, slide, shape, tags);
+        }
+        doc.markSlideDirty(slide);
+    }
+
     private static Element nvPr(Element shape) {
         for (Node c = shape.getFirstChild(); c != null; c = c.getNextSibling()) {
             if (c instanceof Element nv && nv.getLocalName() != null && nv.getLocalName().startsWith("nv")) {

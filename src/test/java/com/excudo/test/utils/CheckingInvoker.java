@@ -38,6 +38,7 @@ public class CheckingInvoker extends CommandInvoker {
     public void executeCommand(Command command) {
         Map<String, String> before = snapshot();
         Map<String, java.util.Set<String>> errorsBefore = schemaErrors(before);
+        java.util.Set<String> brokenBefore = packageErrors();
         super.executeCommand(command);
         Map<String, String> changed = snapshot();
         if (changed != null) {
@@ -50,6 +51,12 @@ public class CheckingInvoker extends CommandInvoker {
                 }
             }
         }
+        java.util.Set<String> broken = packageErrors();
+        broken.removeAll(brokenBefore);
+        if (!broken.isEmpty()) {
+            throw new AssertionError("'" + command.getDescription() + "' (" + command.getClass().getSimpleName()
+                + ") left a file PowerPoint won't open:\n  " + String.join("\n  ", broken));
+        }
         if (before == null || !command.isExecuted() || !command.canUndo() || !canUndo()) return;
         Map<String, String> after = snapshot();
         if (after == null) return;
@@ -58,6 +65,69 @@ public class CheckingInvoker extends CommandInvoker {
         same(command, "undo", before, snapshot());
         assertTrue(redo(), command, "redo did nothing");
         same(command, "redo", after, snapshot());
+    }
+
+    /**
+     * What the schema can't see and PowerPoint refuses to open: a tags part two
+     * shapes share, a relationship to a part that isn't there, a relationship id
+     * a slide uses but doesn't have, a content type for a missing part, two
+     * shapes on a slide with one id.
+     */
+    private java.util.Set<String> packageErrors() {
+        java.util.Set<String> errors = new java.util.TreeSet<>();
+        PPTXDocument doc = orchestrator.getContext().map(c -> c.getDocument()).orElse(null);
+        if (doc == null) return errors;
+        Map<String, String> tagsUsedBy = new java.util.HashMap<>();
+        for (String part : doc.getPartNames()) {
+            org.w3c.dom.Document xml = doc.getXmlPart(part);
+            if (xml == null) continue;
+            if (part.endsWith(".rels") && !part.equals("_rels/.rels")) {
+                String dir = part.substring(0, part.indexOf("_rels/"));
+                org.w3c.dom.NodeList rs = xml.getElementsByTagNameNS("*", "Relationship");
+                for (int i = 0; i < rs.getLength(); i++) {
+                    org.w3c.dom.Element r = (org.w3c.dom.Element) rs.item(i);
+                    if ("External".equals(r.getAttribute("TargetMode"))) continue;
+                    String t = r.getAttribute("Target");
+                    String target = t.startsWith("/") ? t.substring(1)
+                        : java.net.URI.create("/" + dir).resolve(t.replace(" ", "%20")).getPath().substring(1);
+                    if (!doc.hasPart(target)) errors.add(part + " " + r.getAttribute("Id") + " points at missing " + target);
+                    if (r.getAttribute("Type").endsWith("/tags")) {
+                        String other = tagsUsedBy.put(target, part + " " + r.getAttribute("Id"));
+                        if (other != null) errors.add(target + " is shared");
+                    }
+                }
+            } else if (part.equals("[Content_Types].xml")) {
+                org.w3c.dom.NodeList os = xml.getElementsByTagNameNS("*", "Override");
+                for (int i = 0; i < os.getLength(); i++) {
+                    String name = ((org.w3c.dom.Element) os.item(i)).getAttribute("PartName").substring(1);
+                    if (!doc.hasPart(name)) errors.add("a content type for missing " + name);
+                }
+            } else if (isSlide(part)) {
+                java.util.Set<String> ids = new java.util.HashSet<>(), refs = new java.util.HashSet<>();
+                org.w3c.dom.NodeList all = xml.getElementsByTagNameNS("*", "*");
+                org.w3c.dom.Document rels = doc.getXmlPart(part.replace("slides/", "slides/_rels/") + ".rels");
+                java.util.Set<String> have = new java.util.HashSet<>();
+                if (rels != null) {
+                    org.w3c.dom.NodeList rs = rels.getElementsByTagNameNS("*", "Relationship");
+                    for (int i = 0; i < rs.getLength(); i++) have.add(((org.w3c.dom.Element) rs.item(i)).getAttribute("Id"));
+                }
+                for (int i = 0; i < all.getLength(); i++) {
+                    org.w3c.dom.Element e = (org.w3c.dom.Element) all.item(i);
+                    if ("cNvPr".equals(e.getLocalName()) && !ids.add(e.getAttribute("id"))) {
+                        errors.add(part + " has two shapes with id " + e.getAttribute("id"));
+                    }
+                    org.w3c.dom.NamedNodeMap as = e.getAttributes();
+                    for (int a = 0; a < as.getLength(); a++) {
+                        if (!"http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+                                .equals(as.item(a).getNamespaceURI())) continue;
+                        String id = as.item(a).getNodeValue();
+                        if (!id.isEmpty() && !have.contains(id)) errors.add(part + " uses missing relationship " + id);
+                        if ("tags".equals(e.getLocalName()) && !refs.add(id)) errors.add(part + " has two shapes using tags " + id);
+                    }
+                }
+            }
+        }
+        return errors;
     }
 
     private static boolean isSlide(String part) {
