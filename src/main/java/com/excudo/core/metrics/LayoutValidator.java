@@ -92,8 +92,10 @@ public final class LayoutValidator {
         TextBody body = TextBodyExtractor.extractFromShape(xmlElement);
         if (body == null) return;
 
-        long shapeWidth = shape.getGeometry().getWidth();
-        long shapeHeight = shape.getGeometry().getHeight();
+        // The preset's text rectangle: less than the box in a rounded or sloped shape
+        double[] in = com.excudo.core.geometry.TextArea.insets(shape.getGeometry());
+        long shapeWidth = Math.round(shape.getGeometry().getWidth() - in[0] - in[2]);
+        long shapeHeight = Math.round(shape.getGeometry().getHeight() - in[1] - in[3]);
 
         MeasuredText measured = TextMeasurer.measure(body, shapeWidth);
         if (measured.overflows(shapeHeight)) {
@@ -106,7 +108,10 @@ public final class LayoutValidator {
                     + "Text needs %d EMU, shape height is %d EMU.",
                     shape.getName(), shape.getSpid(),
                     overflowPt, measured.getTotalHeightEmu(), shapeHeight),
-                "Reduce font size, shorten text, or increase shape height."
+                measured.getParagraphs().stream().anyMatch(p -> p.getLineWidths().size() > 1)
+                    ? "It wraps: widen the shape (a rounded shape's corners take some of its width), reduce the "
+                        + "insets with set-body-props, or use a smaller font size."
+                    : "Reduce font size, shorten text, or increase shape height."
             ));
         }
     }

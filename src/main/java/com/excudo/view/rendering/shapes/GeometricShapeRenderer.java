@@ -454,7 +454,16 @@ public class GeometricShapeRenderer implements ModelShapeRenderer {
             try {
                 TextBody textBody = TextBodyExtractor.extractFromShape(shape.getXmlElement());
                 if (textBody != null && !textBody.getParagraphs().isEmpty()) {
-                    long widthEmu = geom.getWidth();
+                    // Text is laid out in the preset's text rectangle, not the whole
+                    // shape: a pill's is narrower than the pill
+                    double[] in = com.excudo.core.geometry.TextArea.insets(geom);
+                    long widthEmu = Math.round(geom.getWidth() - in[0] - in[2]);
+                    double perX = geom.getWidth() > 0 ? bounds.getWidth() / geom.getWidth() : 0;
+                    double perY = geom.getHeight() > 0 ? bounds.getHeight() / geom.getHeight() : 0;
+                    Rectangle2D textBounds = new Rectangle2D(
+                        bounds.getMinX() + in[0] * perX, bounds.getMinY() + in[1] * perY,
+                        Math.max(0, bounds.getWidth() - (in[0] + in[2]) * perX),
+                        Math.max(0, bounds.getHeight() - (in[1] + in[3]) * perY));
                     // Non-placeholder shapes inherit from their own
                     // lstStyle + presentation defaultTextStyle. The same
                     // source feeds measurement and painting so the two
@@ -463,7 +472,7 @@ public class GeometricShapeRenderer implements ModelShapeRenderer {
                         com.excudo.view.rendering.text.LstStyleResolver.forShape(
                             slideCtx, null, null, shape.getXmlElement());
                     MeasuredText measured = TextMeasurer.measure(textBody, widthEmu, styles);
-                    TextPainter.paint(textBody, measured, bounds, ctx, slideCtx, null, styles);
+                    TextPainter.paint(textBody, measured, textBounds, ctx, slideCtx, null, styles);
                 }
             } catch (Exception e) {
                 // Non-critical -- shape renders, text doesn't
