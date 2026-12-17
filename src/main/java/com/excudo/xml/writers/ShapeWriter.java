@@ -1222,7 +1222,9 @@ public class ShapeWriter {
   }
 
   /**
-   * Deep-clone a shape, assign it a new SPID, offset its position, and append it to the spTree.
+   * Deep-clone a shape, assign it a new SPID, offset its position, and put it on top of the
+   * original's siblings. The copy of a shape in a group goes in that group: its position is
+   * in the group's coordinates, and would be wrong anywhere else.
    * The new SPID is computed from the highest id already present in the document.
    *
    * @param spid    SPID of the shape to clone
@@ -1286,7 +1288,7 @@ public class ShapeWriter {
         }
       }
 
-      shapeTree.appendChild(clone);
+      shape.getParentNode().appendChild(clone);
       return newSpid;
 
     } catch (XPathExpressionException e) {

@@ -333,9 +333,13 @@ public class HeadlessSlideRenderer {
     private BufferedImage dispatchRender(SlideRenderContext slideContext,
                                           java.util.function.Consumer<SlideRenderer> paintAction)
             throws IOException {
+        java.util.function.Consumer<SlideRenderer> paint = renderer -> {
+            renderer.setStill(true);
+            paintAction.accept(renderer);
+        };
         return BACKEND == Backend.AWT
-            ? renderOnAwtBackend(slideContext, paintAction)
-            : renderOnFxThread(slideContext, paintAction);
+            ? renderOnAwtBackend(slideContext, paint)
+            : renderOnFxThread(slideContext, paint);
     }
 
     /**

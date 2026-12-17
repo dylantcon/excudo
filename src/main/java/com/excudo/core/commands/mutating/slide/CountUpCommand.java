@@ -246,21 +246,17 @@ public class CountUpCommand implements Command, CreatesShapes, ReportsNotes {
     }
 
     /**
-     * Move a new frame (on top of the slide) to just under the shape. In
+     * Move a new frame (on top of the shape's siblings) to just under the shape. In
      * playback the shape is hidden until the count ends, so this changes
      * nothing there; a still view (a thumbnail, a PDF, render_slide) shows
      * the shape's real value instead of the last frame's.
      */
     private void tuckUnder(int frame) {
-        List<SlideShape> order = orchestrator.getShapeRegistry(slideNumber).getData()
-            .map(ShapeRegistry::getAllShapes).orElse(List.of());
-        int from = -1, at = -1;
-        for (int i = 0; i < order.size(); i++) {
-            if (order.get(i).getSpid() == spid) from = i;
-            if (order.get(i).getSpid() == frame) at = i;
-        }
-        if (from < 0 || at < from) return;
-        for (int steps = at - from; steps > 0; steps--) {
+        // Counted among their siblings: the slide's whole list has what's inside
+        // groups too, and stepping back that far put frames behind everything
+        int own = StackPosition.indexOf(orchestrator, slideNumber, spid);
+        if (own < 0) throw new IllegalStateException("SPID " + spid + " isn't on the slide any more");
+        for (int at = StackPosition.indexOf(orchestrator, slideNumber, frame); at > own; at--) {
             check(orchestrator.reorderShape(slideNumber, frame, "SEND_BACKWARD"));
         }
     }

@@ -87,6 +87,17 @@ public class SlideRenderer {
         renderingContext.setupForShapeRendering();
     }
 
+    private boolean still;
+
+    /**
+     * For a picture of the slide rather than an editor: leave out count-up's
+     * frames, which are only ever seen one at a time and would pile up on the
+     * number they count to.
+     */
+    public void setStill(boolean still) {
+        this.still = still;
+    }
+
     public void setSlideContext(SlideRenderContext context) {
         this.slideContext = context;
     }
@@ -113,6 +124,8 @@ public class SlideRenderer {
                 totalShapes = shapes.size();
 
                 for (SlideShape shape : shapes) {
+                    if (still && shape.getName() != null
+                        && shape.getName().startsWith(com.excudo.core.metrics.LayoutValidator.COUNT_UP_TAG)) continue;
                     // Viewport culling (model-based)
                     if (viewportCuller.isShapeInViewport(shape)) {
                         renderModelShape(shape, slideData.getShapeRegistry());
