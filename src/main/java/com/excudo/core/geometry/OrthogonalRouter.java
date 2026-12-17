@@ -70,6 +70,19 @@ public final class OrthogonalRouter {
      */
     public static List<double[]> route(Box from, Box to, List<Box> obstacles, double margin, double bendCost,
                                        List<double[]> taken) {
+        return route(from, to, obstacles, margin, bendCost, taken, List.of());
+    }
+
+    /** What running along another line costs, per unit of length, on top of the length. */
+    private static final double ALONGSIDE = 4;
+
+    /**
+     * As above, keeping off other lines too: {@code runs} are their straight
+     * stretches ({x1, y1, x2, y2}). Running along one closer than a margin
+     * costs extra, so two arrows don't read as one; crossing it doesn't.
+     */
+    public static List<double[]> route(Box from, Box to, List<Box> obstacles, double margin, double bendCost,
+                                       List<double[]> taken, List<double[]> runs) {
         List<Box> blocks = new ArrayList<>();
         for (Box o : obstacles) {
             if (o.overlaps(from) || o.overlaps(to)) continue;
@@ -87,6 +100,11 @@ public final class OrthogonalRouter {
         // Channels: midway between neighbouring lines, so a route runs down the middle of a gap
         addMidpoints(xs);
         addMidpoints(ys);
+        // Beside each other line, to run next to it rather than on it
+        for (double[] r : runs) {
+            if (r[0] == r[2]) { xs.add(r[0] - margin); xs.add(r[0] + margin); }
+            else if (r[1] == r[3]) { ys.add(r[1] - margin); ys.add(r[1] + margin); }
+        }
         double[] X = xs.stream().mapToDouble(Double::doubleValue).toArray();
         double[] Y = ys.stream().mapToDouble(Double::doubleValue).toArray();
         int nx = X.length, ny = Y.length;
@@ -139,7 +157,8 @@ public final class OrthogonalRouter {
                 if (ni < 0 || nj < 0 || ni >= nx || nj >= ny) continue;
                 double x1 = X[i], y1 = Y[j], x2 = X[ni], y2 = Y[nj];
                 if (blockedRun(blocks, x1, y1, x2, y2)) continue;
-                double c = top[0] + Math.abs(x2 - x1) + Math.abs(y2 - y1) + (d == heading ? 0 : bendCost);
+                double c = top[0] + Math.abs(x2 - x1) + Math.abs(y2 - y1) + (d == heading ? 0 : bendCost)
+                    + ALONGSIDE * alongside(runs, x1, y1, x2, y2, margin * 0.9);
                 int ns = (nj * nx + ni) * 4 + d;
                 if (c < cost[ns]) {
                     cost[ns] = c;
@@ -201,6 +220,21 @@ public final class OrthogonalRouter {
     private static void addMidpoints(TreeSet<Double> values) {
         Double[] v = values.toArray(new Double[0]);
         for (int k = 0; k + 1 < v.length; k++) values.add((v[k] + v[k + 1]) / 2);
+    }
+
+    /** How much of this run lies along another line, closer than {@code gap}. */
+    private static double alongside(List<double[]> runs, double x1, double y1, double x2, double y2, double gap) {
+        double total = 0;
+        for (double[] r : runs) {
+            if (y1 == y2 && r[1] == r[3] && Math.abs(r[1] - y1) < gap) {
+                total += Math.max(0, Math.min(Math.max(x1, x2), Math.max(r[0], r[2]))
+                    - Math.max(Math.min(x1, x2), Math.min(r[0], r[2])));
+            } else if (x1 == x2 && r[0] == r[2] && Math.abs(r[0] - x1) < gap) {
+                total += Math.max(0, Math.min(Math.max(y1, y2), Math.max(r[1], r[3]))
+                    - Math.max(Math.min(y1, y2), Math.min(r[1], r[3])));
+            }
+        }
+        return total;
     }
 
     private static boolean blockedRun(List<Box> blocks, double x1, double y1, double x2, double y2) {

@@ -186,11 +186,14 @@ public class AddConnectorCommand implements Command, com.excudo.core.commands.Cr
         java.util.List<com.excudo.core.geometry.OrthogonalRouter.Box> obstacles = new java.util.ArrayList<>();
         // Where lines already meet shapes, so this one meets them somewhere else
         java.util.List<double[]> taken = new java.util.ArrayList<>();
+        // and where they run, so it doesn't run along them
+        java.util.List<double[]> runs = new java.util.ArrayList<>();
         for (com.excudo.core.model.SlideShape s : registry.getAllShapes()) {
             if (s == null || s.getGeometry() == null || !MotionPaths.isLine(s)) continue;
             try {
                 taken.add(MotionPaths.lineStart(orchestrator, slide, s.getSpid(), false));
                 taken.add(MotionPaths.lineStart(orchestrator, slide, s.getSpid(), true));
+                runs.addAll(straightRuns(s, taken.get(taken.size() - 2), taken.get(taken.size() - 1)));
             } catch (RuntimeException ignored) {
                 // A line whose ends can't be worked out takes no points
             }
@@ -205,7 +208,7 @@ public class AddConnectorCommand implements Command, com.excudo.core.commands.Cr
             obstacles.add(box(g));
         }
         java.util.List<double[]> pts = com.excudo.core.geometry.OrthogonalRouter.route(
-            box(a.getGeometry()), box(b.getGeometry()), obstacles, clearance, 4.0 * clearance, taken);
+            box(a.getGeometry()), box(b.getGeometry()), obstacles, clearance, 4.0 * clearance, taken, runs);
         if (pts == null) {
             throw new IllegalArgumentException("No route from SPID " + from + " to SPID " + to
                 + " clears the shapes in the way by " + new com.excudo.core.model.units.Emu(clearance)
@@ -219,6 +222,31 @@ public class AddConnectorCommand implements Command, com.excudo.core.commands.Cr
         long x = Math.round(minX), y = Math.round(minY);
         ShapeGeometry box = new ShapeGeometry(x, y, Math.round(maxX) - x, Math.round(maxY) - y, 0);
         return new Object[] {box, com.excudo.core.geometry.OrthogonalRouter.path(pts, x, y, radius)};
+    }
+
+    /** A line's horizontal and vertical stretches on the slide, as {x1, y1, x2, y2}. */
+    private static java.util.List<double[]> straightRuns(com.excudo.core.model.SlideShape line, double[] from, double[] to) {
+        java.util.List<double[]> out = new java.util.ArrayList<>();
+        if (!com.excudo.core.model.OpenPaths.isOpenPath(line.getXmlElement())) {
+            if (from[0] == to[0] || from[1] == to[1]) out.add(new double[] {from[0], from[1], to[0], to[1]});
+            return out;
+        }
+        ShapeGeometry g = line.getGeometry();
+        String path = com.excudo.core.model.OpenPaths.pathOf(line.getXmlElement(), g.getWidth(), g.getHeight());
+        if (path == null) return out;
+        String[] t = path.trim().split("\\s+");
+        double x = 0, y = 0;
+        for (int i = 0; i < t.length; ) {
+            int points = switch (t[i]) { case "M", "L" -> 1; case "C" -> 3; default -> 0; };
+            if (points == 0) { i++; continue; }
+            double nx = g.getX() + Double.parseDouble(t[i + points * 2 - 1]);
+            double ny = g.getY() + Double.parseDouble(t[i + points * 2]);
+            if (t[i].equals("L") && (nx == x || ny == y)) out.add(new double[] {x, y, nx, ny});
+            x = nx;
+            y = ny;
+            i += 1 + points * 2;
+        }
+        return out;
     }
 
     private static com.excudo.core.geometry.OrthogonalRouter.Box box(ShapeGeometry g) {
