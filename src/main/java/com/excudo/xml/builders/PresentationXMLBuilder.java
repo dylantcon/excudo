@@ -90,6 +90,15 @@ public class PresentationXMLBuilder {
     xml.append("<a:defPPr>");
     xml.append("<a:defRPr lang=\"").append(language).append("\"/>");
     xml.append("</a:defPPr>");
+    // Every level names the theme's fonts and text colour, as PowerPoint writes
+    // them: without, text in a plain text box falls back to Arial
+    for (int level = 1; level <= 9; level++) {
+      xml.append("<a:lvl").append(level).append("pPr marL=\"").append(457200 * (level - 1))
+         .append("\" algn=\"l\" defTabSz=\"914400\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\">")
+         .append("<a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill>")
+         .append("<a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/>")
+         .append("</a:defRPr></a:lvl").append(level).append("pPr>");
+    }
     xml.append("</p:defaultTextStyle>");
     xml.append("<p:extLst>");
     xml.append("<p:ext uri=\"").append(XMLConstants.ExtensionUri.SLIDE_GUIDE_LIST).append("\">");
