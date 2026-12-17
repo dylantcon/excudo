@@ -248,7 +248,10 @@ public class CreateCodeBoxCommand implements Command {
                     : line.length() * charW;
                 longestCodeLine = Math.max(longestCodeLine, w);
             }
-            long autoCodeWidth   = longestCodeLine + 3L * INSET_EMU;
+            // PowerPoint sets Consolas up to 1.5% wider than its own metrics say (its
+            // glyphs snap to pixels), so an auto-sized box leaves 2% for it
+            long autoCodeWidth   = longestCodeLine + longestCodeLine / 50 + 3L * INSET_EMU;
+            long neededWidth     = lineNumWidth + longestCodeLine + 3L * INSET_EMU;
             long autoTotalWidth  = lineNumWidth + autoCodeWidth;
 
             // Honor explicit width when caller supplies one. Fall back
@@ -262,8 +265,8 @@ public class CreateCodeBoxCommand implements Command {
                 ? requestedTotalWidth
                 : autoTotalWidth;
             long codeWidth = totalWidth - lineNumWidth;
-            if (totalWidth < autoTotalWidth) {
-                warnings.add("The longest line needs " + inches(autoTotalWidth) + " in but the box is "
+            if (totalWidth < neededWidth) {
+                warnings.add("The longest line needs " + inches(neededWidth) + " in but the box is "
                     + inches(totalWidth) + " in wide, so long lines wrap and push the lines after them down; "
                     + "highlight-code would then miss its lines. Shorten the lines or use a smaller fontSize.");
             }
@@ -296,8 +299,14 @@ public class CreateCodeBoxCommand implements Command {
             ShapeStyle panelStyle = framed
                 ? ShapeStyle.of(ShapeFill.noFill(), com.excudo.core.model.ShapeLine.noLine(), ThemeStyleRef.NONE)
                 : ShapeStyle.of(ShapeFill.solid(palette.background()), null, ThemeStyleRef.NONE);
+            if (!language.isBlank() && !language.equalsIgnoreCase("text")
+                    && !com.excudo.core.llm.prism.ExcudoGrammarLocator.knows(language)) {
+                warnings.add("There's no colouring for '" + language + "', so the code is all one colour. Languages: "
+                    + String.join(", ", com.excudo.core.llm.prism.ExcudoGrammarLocator.names()) + ".");
+            }
+            // Lines that fit are never broken; only a box asked for narrower wraps
             BodyProperties bodyProps = BodyProperties.builder()
-                .wrap("square")
+                .wrap(totalWidth < neededWidth ? "square" : "none")
                 .autofit(AutofitType.NONE)
                 .leftInset(INSET_EMU)
                 .topInset(INSET_EMU)
