@@ -408,7 +408,10 @@ public class SlideXMLParser {
     }
 
     // Extract rotation from a:xfrm/@rot (60,000ths of a degree)
-    String rotStr = (String) xpath.evaluate(".//a:xfrm/@rot", shapeElement, XPathConstants.STRING);
+    // The shape's own: a group that isn't rotated says nothing, and ".//" would
+    // then give the rotation of the first rotated shape inside it
+    final String ownXfrm = "(p:spPr|p:grpSpPr)/a:xfrm";
+    String rotStr = (String) xpath.evaluate(ownXfrm + "/@rot", shapeElement, XPathConstants.STRING);
     int rot = (rotStr != null && !rotStr.isEmpty()) ? Integer.parseInt(rotStr) : 0;
 
     // Extract mirror flags from a:xfrm/@flipH and @flipV. Critical for
@@ -416,9 +419,9 @@ public class SlideXMLParser {
     // box plus flip flags that pick which diagonal the line runs along.
     // Dropping them made every flipped connector render on the wrong diagonal.
     boolean flipH = parseXmlBoolean(
-        (String) xpath.evaluate(".//a:xfrm/@flipH", shapeElement, XPathConstants.STRING));
+        (String) xpath.evaluate(ownXfrm + "/@flipH", shapeElement, XPathConstants.STRING));
     boolean flipV = parseXmlBoolean(
-        (String) xpath.evaluate(".//a:xfrm/@flipV", shapeElement, XPathConstants.STRING));
+        (String) xpath.evaluate(ownXfrm + "/@flipV", shapeElement, XPathConstants.STRING));
 
     // Geometry payload: the raw preset name + avLst overrides, or the
     // full parsed custGeom. Scoped to this shape's own p:spPr (not
