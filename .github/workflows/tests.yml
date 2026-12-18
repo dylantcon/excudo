@@ -104,7 +104,7 @@ jobs:
 
     # The cap is today's count; lower it as copies are removed, never raise it
     - name: Copy-paste check
-      run: python pc.py cpd --max 17
+      run: python pc.py cpd --max 15
 
   build-matrix:
     runs-on: ${{ matrix.os }}

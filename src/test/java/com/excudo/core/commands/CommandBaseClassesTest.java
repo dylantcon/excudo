@@ -45,6 +45,10 @@ public class CommandBaseClassesTest {
         // Not open to the model, so straight to the harness
         new CheckingInvoker(orchestrator).executeCommand(
             new com.excudo.core.commands.mutating.slide.SetActionCommand(1, shape, "nextslide", null, orchestrator));
+        new CheckingInvoker(orchestrator).executeCommand(
+            new com.excudo.core.commands.mutating.slide.RenameShapeCommand(1, shape, "Tile", orchestrator));
+        new CheckingInvoker(orchestrator).executeCommand(
+            new com.excudo.core.commands.mutating.slide.SetTextBoxFlagCommand(1, shape, true, orchestrator));
         ok("{\"type\":\"set-body-props\",\"slideNumber\":1,\"targetSpid\":" + shape + ",\"anchor\":\"ctr\"}");
     }
 
@@ -67,6 +71,27 @@ public class CommandBaseClassesTest {
         RotateShapeCommand rotate = new RotateShapeCommand(1, 999, 30, orchestrator);
         assertThrows(CommandExecutionException.class, rotate::execute);
         assertFalse(rotate.isExecuted());
+    }
+
+    @Test
+    public void elementEditsUndoAndRedo() {
+        ok("{\"type\":\"add-animation\",\"slideNumber\":1,\"targetSpid\":" + shape + ",\"animationType\":\"fade\"}");
+        org.w3c.dom.NodeList cTns = orchestrator.getContext().get().getDocument().getSlideDocument(1)
+            .getElementsByTagNameNS("*", "cTn");
+        int effect = 0;
+        for (int i = 0; i < cTns.getLength() && effect == 0; i++) {
+            org.w3c.dom.Element c = (org.w3c.dom.Element) cTns.item(i);
+            if (c.hasAttribute("presetClass")) effect = Integer.parseInt(c.getAttribute("id"));
+        }
+        assertTrue(effect > 0);
+        CheckingInvoker harness = new CheckingInvoker(orchestrator);
+        harness.executeCommand(new com.excudo.core.commands.mutating.slide.UpdateAnimationTimingCommand(
+            1, effect, "900", "250", orchestrator));
+        harness.executeCommand(new com.excudo.core.commands.mutating.slide.UpdateRunFormatCommand(
+            1, shape, 0, 0, com.excudo.core.model.TextRun.builder("tile").bold(true).build(), orchestrator));
+        org.w3c.dom.Element rPr = (org.w3c.dom.Element) orchestrator.getContext().get().getDocument()
+            .getSlideDocument(1).getElementsByTagNameNS("*", "rPr").item(0);
+        assertEquals("1", rPr.getAttribute("b"));
     }
 
     @Test
