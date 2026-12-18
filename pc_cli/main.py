@@ -42,6 +42,7 @@ from pc_cli.commands.smart_content import handle_smart_command
 from pc_cli.commands.timing import handle_timing_command
 from pc_cli.commands.deps import handle_deps_command
 from pc_cli.commands.parity import configure_parity_parser, handle_parity_command
+from pc_cli.commands.cpd import configure_cpd_parser, handle_cpd_command
 from pc_cli.config.api_manager import APIConfigManager
 
 # Version and metadata
@@ -361,6 +362,9 @@ def main():
     # Parity command - renderer-vs-PowerPoint visual comparison
     parity_parser = configure_parity_parser(subparsers)
 
+    # CPD command - copy-paste detection
+    configure_cpd_parser(subparsers)
+
     args = parser.parse_args()
     
     if not args.command:
@@ -580,6 +584,9 @@ def main():
 
         elif args.command == "parity":
             return handle_parity_command(args, env)
+
+        elif args.command == "cpd":
+            return handle_cpd_command(args, env)
 
         elif args.command == "validate":
             use_libreoffice = args.libreoffice or args.all_layers

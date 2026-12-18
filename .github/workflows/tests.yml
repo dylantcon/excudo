@@ -83,6 +83,29 @@ jobs:
         name: codecov-umbrella
         fail_ci_if_error: false
 
+  duplication:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up JDK 21
+      uses: actions/setup-java@v3
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+
+    - name: Install Python dependencies
+      run: python -m pip install -r requirements.txt
+
+    # The cap is today's count; lower it as copies are removed, never raise it
+    - name: Copy-paste check
+      run: python pc.py cpd --max 29
+
   build-matrix:
     runs-on: ${{ matrix.os }}
     strategy:
