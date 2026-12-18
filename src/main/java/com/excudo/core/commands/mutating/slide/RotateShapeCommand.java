@@ -25,7 +25,7 @@ import com.excudo.core.results.ExecutionResult;
  * 60000ths of a degree; the conversion happens here, not in the spec
  * layer, so CommandSpec records stay at the user-intent abstraction.
  */
-public class RotateShapeCommand implements Command {
+public class RotateShapeCommand extends ShapeGeometryCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
@@ -50,103 +50,23 @@ public class RotateShapeCommand implements Command {
         return new RotateShapeCommand(p.get(SLIDE), p.get(SPID), p.get(DEGREES), ctx.orchestrator());
     }
 
-    private final int slideNumber;
-    private final int spid;
     private final double newRotationDegrees;
-    private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
-    private ShapeGeometry originalGeometry = null;
 
-    public RotateShapeCommand(int slideNumber, int spid, double newRotationDegrees,
-                              PPTXOrchestrator orchestrator) {
-        if (orchestrator == null) {
-            throw new IllegalArgumentException("PPTXOrchestrator cannot be null");
-        }
-        if (slideNumber <= 0) {
-            throw new IllegalArgumentException("Slide number must be positive");
-        }
-        if (spid <= 0) {
-            throw new IllegalArgumentException("SPID must be positive");
-        }
-        this.slideNumber = slideNumber;
-        this.spid = spid;
+    public RotateShapeCommand(int slideNumber, int spid, double newRotationDegrees, PPTXOrchestrator orchestrator) {
+        super(slideNumber, spid, orchestrator);
         this.newRotationDegrees = newRotationDegrees;
-        this.orchestrator = orchestrator;
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Command has already been executed");
-        }
-        ExecutionResult<ShapeRegistry> registryResult = orchestrator.getShapeRegistry(slideNumber);
-        if (!registryResult.isSuccess()) {
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Failed to get shape registry: " + registryResult.getMessage());
-        }
-        ShapeRegistry registry = registryResult.getData().orElse(null);
-        if (registry == null) {
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Shape registry is empty");
-        }
-        SlideShape shape = registry.getShape(spid);
-        if (shape == null) {
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Shape with SPID " + spid + " not found");
-        }
-        originalGeometry = shape.getGeometry();
-
-        int rawRotation = (int) com.excudo.core.model.units.Angle.degrees(newRotationDegrees).sixtyThousandths();
-        ShapeGeometry updated = new ShapeGeometry(
-            originalGeometry.getX(), originalGeometry.getY(),
-            originalGeometry.getWidth(), originalGeometry.getHeight(),
-            rawRotation);
-
-        ExecutionResult<Void> result = orchestrator.updateShapeGeometry(slideNumber, spid, updated);
-        if (!result.isSuccess()) {
-            originalGeometry = null;
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Failed to rotate shape: " + result.getMessage());
-        }
-        executed = true;
-    }
-
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "Command has not been executed");
-        }
-        if (!canUndo()) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "No captured state available for undo");
-        }
-        ExecutionResult<Void> restore = orchestrator.updateShapeGeometry(slideNumber, spid, originalGeometry);
-        if (!restore.isSuccess()) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "Failed to restore rotation: " + restore.getMessage());
-        }
-        executed = false;
-    }
-
-    @Override
-    public boolean canUndo() {
-        return executed && originalGeometry != null;
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
+    protected ShapeGeometry reshape(ShapeGeometry g) {
+        int raw = (int) com.excudo.core.model.units.Angle.degrees(newRotationDegrees).sixtyThousandths();
+        return new ShapeGeometry(g.getX(), g.getY(), g.getWidth(), g.getHeight(), raw);
     }
 
     @Override
     public String getDescription() {
-        return String.format("Rotate shape SPID %d on slide %d to %.2f degrees",
-            spid, slideNumber, newRotationDegrees);
+        return String.format("Rotate shape SPID %d on slide %d to %.2f degrees", spid, slideNumber, newRotationDegrees);
     }
 
-    public int getSlideNumber() { return slideNumber; }
-    public int getSpid() { return spid; }
     public double getNewRotationDegrees() { return newRotationDegrees; }
 }

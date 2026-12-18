@@ -22,7 +22,7 @@ import com.excudo.core.results.ExecutionResult;
  * <p>Self-registers via {@link com.excudo.core.commands.CommandClassRegistry}:
  * the canonical name {@code set-action} derives from the class name.
  */
-public class SetActionCommand implements Command {
+public class SetActionCommand extends com.excudo.core.commands.ShapeEditCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").required().build();
@@ -51,63 +51,21 @@ public class SetActionCommand implements Command {
             p.opt(SOUND).orElse(null), ctx.orchestrator());
     }
 
-    private final int slideNumber;
-    private final int spid;
     private final String actionType;
     private final String soundFile;
-    private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
-    private org.w3c.dom.Element originalShapeElement = null;
 
     public SetActionCommand(int slideNumber, int spid, String actionType, String soundFile,
                             PPTXOrchestrator orchestrator) {
-        if (orchestrator == null) throw new IllegalArgumentException("PPTXOrchestrator cannot be null");
+        super(slideNumber, spid, orchestrator);
         if (actionType == null || actionType.isEmpty()) throw new IllegalArgumentException("Action type required");
-        if (spid <= 0) throw new IllegalArgumentException("SPID must be positive");
-        this.slideNumber = slideNumber;
-        this.spid = spid;
         this.actionType = actionType;
         this.soundFile = soundFile;
-        this.orchestrator = orchestrator;
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
-        try {
-            // Capture shape for undo
-            ExecutionResult<org.w3c.dom.Element> captureResult = orchestrator.captureShapeElement(slideNumber, spid);
-            if (captureResult.isSuccess() && captureResult.getData().isPresent()) {
-                originalShapeElement = captureResult.getData().get();
-            }
-
-            ExecutionResult<Void> result = orchestrator.setAction(slideNumber, spid, actionType, soundFile);
-            if (result.isSuccess()) {
-                executed = true;
-            } else {
-                throw new CommandExecutionException(getDescription(), "execute", "Failed: " + result.getMessage());
-            }
-        } catch (CommandExecutionException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
-        }
+    protected ExecutionResult<?> edit() {
+        return orchestrator.setAction(slideNumber, spid, actionType, soundFile);
     }
-
-    @Override
-    public void undo() {
-        if (!executed) throw new CommandExecutionException(getDescription(), "undo", "Not executed");
-        if (!canUndo()) throw new CommandExecutionException(getDescription(), "undo", "Cannot undo");
-        try {
-            orchestrator.restoreShape(slideNumber, originalShapeElement);
-            executed = false;
-        } catch (Exception e) {
-            throw new CommandExecutionException(getDescription(), "undo", e.getMessage(), e);
-        }
-    }
-
-    @Override
-    public boolean canUndo() { return executed && originalShapeElement != null; }
 
     @Override
     public String getDescription() {
@@ -115,11 +73,6 @@ public class SetActionCommand implements Command {
             soundFile != null ? " with sound " + soundFile : "");
     }
 
-    @Override
-    public boolean isExecuted() { return executed; }
-
-    public int getSlideNumber() { return slideNumber; }
-    public int getSpid() { return spid; }
     public String getActionType() { return actionType; }
     public String getSoundFile() { return soundFile; }
 }

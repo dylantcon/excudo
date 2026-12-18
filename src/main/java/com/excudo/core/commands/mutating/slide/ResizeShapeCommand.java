@@ -23,7 +23,7 @@ import com.excudo.core.results.ExecutionResult;
  * <p>Self-registers via {@link com.excudo.core.commands.CommandClassRegistry}:
  * the canonical name {@code resize-shape} derives from the class name.
  */
-public class ResizeShapeCommand implements Command {
+public class ResizeShapeCommand extends ShapeGeometryCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
@@ -52,99 +52,22 @@ public class ResizeShapeCommand implements Command {
             p.get(WIDTH), p.get(HEIGHT), ctx.orchestrator());
     }
 
-    private final int slideNumber;
-    private final int spid;
     private final long newWidth;
     private final long newHeight;
-    private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
-    private ShapeGeometry originalGeometry = null;
 
     public ResizeShapeCommand(int slideNumber, int spid, long newWidth, long newHeight, PPTXOrchestrator orchestrator) {
-        if (orchestrator == null) {
-            throw new IllegalArgumentException("PPTXOrchestrator cannot be null");
-        }
-        if (slideNumber <= 0) {
-            throw new IllegalArgumentException("Slide number must be positive");
-        }
-        if (spid <= 0) {
-            throw new IllegalArgumentException("SPID must be positive");
-        }
-        this.slideNumber = slideNumber;
-        this.spid = spid;
+        super(slideNumber, spid, orchestrator);
         this.newWidth = newWidth;
         this.newHeight = newHeight;
-        this.orchestrator = orchestrator;
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-
-        ExecutionResult<ShapeRegistry> registryResult = orchestrator.getShapeRegistry(slideNumber);
-        if (!registryResult.isSuccess()) {
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Failed to get shape registry: " + registryResult.getMessage());
-        }
-        ShapeRegistry registry = registryResult.getData().orElse(null);
-        if (registry == null) {
-            throw new CommandExecutionException(getDescription(), "execute", "Shape registry is empty");
-        }
-        SlideShape shape = registry.getShape(spid);
-        if (shape == null) {
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Shape with SPID " + spid + " not found");
-        }
-        originalGeometry = shape.getGeometry();
-
-        ShapeGeometry newGeometry = new ShapeGeometry(originalGeometry.getX(), originalGeometry.getY(),
-            newWidth, newHeight, originalGeometry.getRotation());
-
-        ExecutionResult<Void> resizeResult = orchestrator.updateShapeGeometry(slideNumber, spid, newGeometry);
-        if (!resizeResult.isSuccess()) {
-            originalGeometry = null;
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Failed to resize shape: " + resizeResult.getMessage());
-        }
-
-        executed = true;
-    }
-
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), "undo", "Command has not been executed");
-        }
-        if (!canUndo()) {
-            throw new CommandExecutionException(getDescription(), "undo", "No captured state available for undo");
-        }
-
-        ExecutionResult<Void> restoreResult = orchestrator.updateShapeGeometry(slideNumber, spid, originalGeometry);
-        if (!restoreResult.isSuccess()) {
-            throw new CommandExecutionException(getDescription(), "undo",
-                "Failed to restore shape dimensions: " + restoreResult.getMessage());
-        }
-
-        executed = false;
-    }
-
-    @Override
-    public boolean canUndo() {
-        return executed && originalGeometry != null;
+    protected ShapeGeometry reshape(ShapeGeometry g) {
+        return new ShapeGeometry(g.getX(), g.getY(), newWidth, newHeight, g.getRotation());
     }
 
     @Override
     public String getDescription() {
         return "Resize shape SPID " + spid + " on slide " + slideNumber + " to " + newWidth + "x" + newHeight;
     }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-
-    public int getSlideNumber() { return slideNumber; }
-    public int getSpid() { return spid; }
 }

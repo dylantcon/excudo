@@ -20,7 +20,7 @@ import com.excudo.core.results.ExecutionResult;
  * <p>Self-registers via {@link com.excudo.core.commands.CommandClassRegistry}:
  * the canonical name {@code set-text} derives from the class name.
  */
-public class SetTextCommand implements Command {
+public class SetTextCommand extends com.excudo.core.commands.ShapeEditCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
@@ -51,69 +51,21 @@ public class SetTextCommand implements Command {
         return new SetTextCommand(p.get(SLIDE), p.get(SPID), p.get(JSON), ctx.orchestrator());
     }
 
-    private final int slideNumber;
-    private final int spid;
     private final TextBody textBody;
-    private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
-    private org.w3c.dom.Element originalShapeElement = null;
 
     public SetTextCommand(int slideNumber, int spid, TextBody textBody, PPTXOrchestrator orchestrator) {
-        if (orchestrator == null) throw new IllegalArgumentException("PPTXOrchestrator cannot be null");
+        super(slideNumber, spid, orchestrator);
         if (textBody == null) throw new IllegalArgumentException("TextBody cannot be null");
-        if (spid <= 0) throw new IllegalArgumentException("SPID must be positive");
-        this.slideNumber = slideNumber;
-        this.spid = spid;
         this.textBody = textBody;
-        this.orchestrator = orchestrator;
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
-        try {
-            // Capture shape element for undo
-            ExecutionResult<org.w3c.dom.Element> captureResult = orchestrator.captureShapeElement(slideNumber, spid);
-            if (captureResult.isSuccess() && captureResult.getData().isPresent()) {
-                originalShapeElement = captureResult.getData().get();
-            }
-
-            ExecutionResult<Void> result = orchestrator.setTextBody(slideNumber, spid, textBody);
-            if (result.isSuccess()) {
-                executed = true;
-            } else {
-                throw new CommandExecutionException(getDescription(), "execute", "Failed: " + result.getMessage());
-            }
-        } catch (CommandExecutionException e) {
-            throw e;
-        } catch (Exception e) {
-            throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
-        }
+    protected ExecutionResult<?> edit() {
+        return orchestrator.setTextBody(slideNumber, spid, textBody);
     }
-
-    @Override
-    public void undo() {
-        if (!executed) throw new CommandExecutionException(getDescription(), "undo", "Not executed");
-        if (!canUndo()) throw new CommandExecutionException(getDescription(), "undo", "Cannot undo");
-        try {
-            orchestrator.restoreShape(slideNumber, originalShapeElement);
-            executed = false;
-        } catch (Exception e) {
-            throw new CommandExecutionException(getDescription(), "undo", e.getMessage(), e);
-        }
-    }
-
-    @Override
-    public boolean canUndo() { return executed && originalShapeElement != null; }
 
     @Override
     public String getDescription() {
         return String.format("Set rich text on SPID %d slide %d (%d paragraphs)", spid, slideNumber, textBody.getParagraphs().size());
     }
-
-    @Override
-    public boolean isExecuted() { return executed; }
-
-    public int getSlideNumber() { return slideNumber; }
-    public int getSpid() { return spid; }
 }
