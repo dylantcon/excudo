@@ -76,7 +76,7 @@ public class DimCommand implements Command, ReportsNotes {
     private final PPTXOrchestrator orchestrator;
     private final List<String> notes = new ArrayList<>();
     /** Each element changed, and a copy of it as it was, to put its children back. */
-    private final List<Element[]> before = new ArrayList<>();
+    private final com.excudo.core.commands.ElementUndo.Many before = new com.excudo.core.commands.ElementUndo.Many();
     /** The tags parts, rels and content types, which the dim level's tag can change. */
     private com.excudo.core.model.PartSnapshot parts;
     private boolean executed;
@@ -124,7 +124,7 @@ public class DimCommand implements Command, ReportsNotes {
                 || n.equals("ppt/slides/_rels/slide" + slideNumber + ".xml.rels") || n.equals("[Content_Types].xml"));
             dim(target);
             Element nv = firstNv(target);
-            if (nv != null) keep(nv);
+            if (nv != null) before.keep(nv);
             com.excudo.core.components.ShapeTags.set(doc, ctx.getRelationshipManager(), slideNumber, target, TAG,
                 opacity == 100 ? null : Integer.toString(opacity));
             doc.markSlideDirty(slideNumber);
@@ -152,7 +152,7 @@ public class DimCommand implements Command, ReportsNotes {
             case "grpSp" -> {
                 Element grpSpPr = Dom.child(shape, P, "grpSpPr");
                 if (grpSpPr != null) {
-                    keep(grpSpPr);
+                    before.keep(grpSpPr);
                     dimFill(grpSpPr);
                 }
                 for (Node n = shape.getFirstChild(); n != null; n = n.getNextSibling()) {
@@ -167,7 +167,7 @@ public class DimCommand implements Command, ReportsNotes {
                 Element spPr = Dom.child(shape, P, "spPr");
                 Element style = Dom.child(shape, P, "style");
                 if (spPr != null) {
-                    keep(spPr);
+                    before.keep(spPr);
                     if (!dimFill(spPr) && factor < 1) fromStyle(spPr, style, "fillRef", fillPosition(spPr));
                     Element ln = Dom.child(spPr, A, "ln");
                     if ((ln == null || !dimFill(ln)) && factor < 1) {
@@ -188,7 +188,7 @@ public class DimCommand implements Command, ReportsNotes {
                 Element blipFill = Dom.child(shape, P, "blipFill");
                 Element blip = blipFill == null ? null : Dom.child(blipFill, A, "blip");
                 if (blip != null) {
-                    keep(blipFill);
+                    before.keep(blipFill);
                     Element mod = Dom.child(blip, A, "alphaModFix");
                     if (mod == null) {
                         mod = blip.getOwnerDocument().createElementNS(A, "a:alphaModFix");
@@ -201,7 +201,7 @@ public class DimCommand implements Command, ReportsNotes {
                 Element spPr = Dom.child(shape, P, "spPr");
                 Element ln = spPr == null ? null : Dom.child(spPr, A, "ln");
                 if (ln != null) {
-                    keep(spPr);
+                    before.keep(spPr);
                     dimFill(ln);
                 }
             }
@@ -213,7 +213,7 @@ public class DimCommand implements Command, ReportsNotes {
     private void dimText(Element shape, Element style) {
         Element txBody = Dom.child(shape, P, "txBody");
         if (txBody == null) return;
-        keep(txBody);
+        before.keep(txBody);
         // Where inherited colours come from: the shape style's fontRef (kept as the theme colour it names,
         // as PowerPoint does), else what the text styles resolve to
         Element fontRefColor = Dom.child(shape, P, "nvSpPr") != null && isPlaceholder(shape) ? null : styleColor(style, "fontRef");
@@ -343,19 +343,9 @@ public class DimCommand implements Command, ReportsNotes {
 
     // ========== Undo ==========
 
-    private void keep(Element e) {
-        for (Element[] k : before) if (k[0] == e) return;
-        before.add(new Element[] {e, (Element) e.cloneNode(true)});
-    }
-
     /** Each changed element gets its children back; the elements themselves stay, so nothing holding them goes stale. */
     private void restore() {
-        for (Element[] k : before) {
-            Element e = k[0];
-            while (e.getFirstChild() != null) e.removeChild(e.getFirstChild());
-            for (Node n = k[1].getFirstChild(); n != null; n = n.getNextSibling()) e.appendChild(n.cloneNode(true));
-        }
-        before.clear();
+        before.restore();
         if (parts != null) {
             parts.restore();
             parts = null;

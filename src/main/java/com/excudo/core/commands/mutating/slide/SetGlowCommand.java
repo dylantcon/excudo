@@ -73,7 +73,7 @@ public class SetGlowCommand implements Command, ReportsNotes {
     private final int opacity;
     private final PPTXOrchestrator orchestrator;
     private final List<String> notes = new ArrayList<>();
-    private final List<Element[]> before = new ArrayList<>();
+    private final com.excudo.core.commands.ElementUndo.Many before = new com.excudo.core.commands.ElementUndo.Many();
     private boolean executed;
     private int shapes;
 
@@ -132,7 +132,7 @@ public class SetGlowCommand implements Command, ReportsNotes {
                 Element spPr = Dom.child(shape, P, "spPr");
                 if (spPr == null) return;
                 shapes++;
-                keep(spPr);
+                before.keep(spPr);
                 Element effectLst = Dom.child(spPr, A, "effectLst");
                 Element glow = effectLst == null ? null : Dom.child(effectLst, A, "glow");
                 if (removing()) {
@@ -174,19 +174,9 @@ public class SetGlowCommand implements Command, ReportsNotes {
         return null;
     }
 
-    private void keep(Element e) {
-        for (Element[] k : before) if (k[0] == e) return;
-        before.add(new Element[] {e, (Element) e.cloneNode(true)});
-    }
-
     /** Each changed element gets its children back, in place. */
     private void restore() {
-        for (Element[] k : before) {
-            Element e = k[0];
-            while (e.getFirstChild() != null) e.removeChild(e.getFirstChild());
-            for (Node n = k[1].getFirstChild(); n != null; n = n.getNextSibling()) e.appendChild(n.cloneNode(true));
-        }
-        before.clear();
+        before.restore();
         orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slideNumber));
     }
 

@@ -43,14 +43,11 @@ public class EnhancedContentCommand implements Command, com.excudo.core.commands
     static String normalizeIconStyle(String value) {
         return com.excudo.core.smartcontent.IconRepository.IconStyle.parse(value).name().toLowerCase();
     }
-    static final Parameter<Double> X = Parameter.ofDouble("x")
-        .description("X position in EMUs").required(false).build();
-    static final Parameter<Double> Y = Parameter.ofDouble("y")
-        .description("Y position in EMUs").required(false).build();
-    static final Parameter<Double> WIDTH = Parameter.ofDouble("width")
-        .description("Width in EMUs").required(false).build();
-    static final Parameter<Double> HEIGHT = Parameter.ofDouble("height")
-        .description("Height in EMUs").required(false).build();
+    // Placed like an injected icon
+    static final Parameter<Double> X = InjectIconCommand.X;
+    static final Parameter<Double> Y = InjectIconCommand.Y;
+    static final Parameter<Double> WIDTH = InjectIconCommand.WIDTH;
+    static final Parameter<Double> HEIGHT = InjectIconCommand.HEIGHT;
     static final Parameter<String> COLOR = Parameter.ofString("color",
             com.excudo.core.commands.ShapeCommandFactory::normalizeColor)
         .description("Icon colour: hex (FFFFFF) or theme colour (accent1). Defaults to the theme's "

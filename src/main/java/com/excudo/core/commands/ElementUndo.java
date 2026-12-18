@@ -34,4 +34,19 @@ public final class ElementUndo {
             element.setAttributeNodeNS((org.w3c.dom.Attr) element.getOwnerDocument().importNode(a, true));
         }
     }
+
+    /** Copies of several elements, each kept once, the first time it's about to change. */
+    public static final class Many {
+        private final java.util.List<ElementUndo> kept = new java.util.ArrayList<>();
+
+        public void keep(Element element) {
+            for (ElementUndo u : kept) if (u.element == element) return;
+            kept.add(new ElementUndo(element));
+        }
+
+        public void restore() {
+            for (ElementUndo u : kept) u.restore();
+            kept.clear();
+        }
+    }
 }
