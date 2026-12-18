@@ -69,6 +69,28 @@ public class CommandBaseClassesTest {
         assertFalse(rotate.isExecuted());
     }
 
+    @Test
+    public void slideReportsPrintAndCantBeUndone() {
+        java.util.List<String> lines = new java.util.ArrayList<>(), errors = new java.util.ArrayList<>();
+        CommandDisplay display = new CommandDisplay() {
+            @Override public void displayMessage(String m) { lines.add(m); }
+            @Override public void displayError(String m) { errors.add(m); }
+            @Override public void displaySuccess(String m) { lines.add(m); }
+        };
+        var spids = new com.excudo.core.commands.readonly.ListSpidsCommand(orchestrator, display, 1);
+        spids.execute();
+        assertTrue(lines.toString(), lines.stream().anyMatch(l -> l.contains("SPID " + shape)));
+        assertFalse("read-only", spids.canUndo());
+        new com.excudo.core.commands.readonly.ShowSlideCommand(orchestrator, display, 1).execute();
+        assertTrue(lines.toString(), lines.contains("=== Slide 1 ==="));
+        new com.excudo.core.commands.readonly.ListAnimationsCommand(orchestrator, display, 1).execute();
+        assertTrue(lines.toString(), lines.stream().anyMatch(l -> l.contains("No animations")));
+        assertTrue(errors.toString(), errors.isEmpty());
+
+        new com.excudo.core.commands.readonly.ShowSlideCommand(orchestrator, display, 9).execute();
+        assertEquals("Slide 9 does not exist. Presentation has 1 slides.", errors.get(0));
+    }
+
     private String ok(String command) {
         JsonObject input = new JsonObject();
         input.addProperty("commands", "[" + command + "]");

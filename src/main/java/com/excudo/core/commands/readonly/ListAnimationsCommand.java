@@ -32,7 +32,7 @@ import java.util.Set;
  * This is a read-only query command. Does not support undo since it
  * performs no mutations.
  */
-public class ListAnimationsCommand implements Command {
+public class ListAnimationsCommand extends SlideReportCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").required().build();
@@ -50,127 +50,72 @@ public class ListAnimationsCommand implements Command {
     }
 
 
-    private final PPTXOrchestrator orchestrator;
-    private final CommandDisplay display;
-    private final int slideNumber;
-    private boolean executed = false;
-
-
     public ListAnimationsCommand(PPTXOrchestrator orchestrator, CommandDisplay display, int slideNumber) {
-        if (orchestrator == null) {
-            throw new IllegalArgumentException("PPTXOrchestrator cannot be null");
-        }
-        if (display == null) {
-            throw new IllegalArgumentException("CommandDisplay cannot be null");
-        }
-        if (slideNumber < 1) {
-            throw new IllegalArgumentException("Slide number must be positive");
-        }
-        this.orchestrator = orchestrator;
-        this.display = display;
-        this.slideNumber = slideNumber;
+        super(orchestrator, display, slideNumber);
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
+    protected void report(SlideMetadata slide) throws Exception {
+
+        display.displayMessage(String.format("Animation Pane - Slide %d:", slideNumber));
+
+        if (slide.getAnimationCount() == 0) {
+            display.displayMessage("  No animations found on this slide.");
+            return;
         }
 
         try {
-            Optional<com.excudo.core.orchestration.OrchestrationContext> context = orchestrator.getContext();
-            if (context.isEmpty()) {
-                display.displayError("No presentation loaded. Use 'load <filename>' to open a presentation.");
-                executed = true;
-                return;
-            }
+            SlideInspector.SlideInspectionResult result = SlideInspector.parseSlideData(
+                orchestrator, slideNumber);
 
-            int slideCount = orchestrator.getPresentationMetadata().getSlideCount();
-            if (slideNumber > slideCount) {
-                display.displayError(String.format("Slide %d does not exist. Presentation has %d slides.",
-                    slideNumber, slideCount));
-                executed = true;
-                return;
-            }
-
-            Optional<SlideMetadata> slideMetadata = orchestrator.getSlideMetadata(slideNumber);
-            if (slideMetadata.isEmpty()) {
-                display.displayError(String.format("Unable to read metadata for slide %d", slideNumber));
-                executed = true;
-                return;
-            }
-
-            SlideMetadata slide = slideMetadata.get();
-
-            display.displayMessage(String.format("Animation Pane - Slide %d:", slideNumber));
-
-            if (slide.getAnimationCount() == 0) {
-                display.displayMessage("  No animations found on this slide.");
-                executed = true;
-                return;
-            }
-
-            try {
-                SlideInspector.SlideInspectionResult result = SlideInspector.parseSlideData(
-                    orchestrator, slideNumber);
-
-                if (!result.isSuccess()) {
-                    display.displayError(String.format("  %d animations detected but unable to parse details.", slide.getAnimationCount()));
-                    display.displayError("  Error: " + result.getErrorMessage());
-                    executed = true;
-                    return;
-                }
-
-                List<AnimationBinding> animations = result.getSlideData().getAnimationBindings();
-                ShapeRegistry shapeRegistry = result.getSlideData().getShapeRegistry();
-
-                if (animations.isEmpty()) {
-                    display.displayError(String.format("  %d animations detected but unable to parse details.", slide.getAnimationCount()));
-                    executed = true;
-                    return;
-                }
-
-                int sequenceNumber = 0;
-                int currentClick = Integer.MIN_VALUE;
-                int clickGroupCount = 0;
-                Set<Integer> targetedSpids = new HashSet<>();
-
-                for (AnimationBinding animation : animations) {
-                    int clickTrigger = animation.getClickTrigger();
-                    targetedSpids.add(animation.getTargetSpid());
-
-                    if (clickTrigger != currentClick) {
-                        currentClick = clickTrigger;
-                        display.displayMessage("");
-                        if (clickTrigger == 0) {
-                            display.displayMessage("  With Slide (auto):");
-                        } else if (clickTrigger == -1) {
-                            display.displayMessage("  After Previous:");
-                        } else {
-                            display.displayMessage(String.format("  Click %d:", clickTrigger));
-                            clickGroupCount++;
-                        }
-                    }
-
-                    sequenceNumber++;
-                    String line = formatAnimationLine(sequenceNumber, animation, shapeRegistry);
-                    display.displayMessage(line);
-                }
-
-                display.displayMessage("");
-                display.displayMessage(String.format("  Summary: %d animations | %d click groups | %d shapes targeted",
-                    animations.size(), clickGroupCount, targetedSpids.size()));
-
-            } catch (Exception e) {
+            if (!result.isSuccess()) {
                 display.displayError(String.format("  %d animations detected but unable to parse details.", slide.getAnimationCount()));
-                display.displayError("  Error: " + e.getMessage());
+                display.displayError("  Error: " + result.getErrorMessage());
+                return;
             }
 
-            executed = true;
+            List<AnimationBinding> animations = result.getSlideData().getAnimationBindings();
+            ShapeRegistry shapeRegistry = result.getSlideData().getShapeRegistry();
+
+            if (animations.isEmpty()) {
+                display.displayError(String.format("  %d animations detected but unable to parse details.", slide.getAnimationCount()));
+                return;
+            }
+
+            int sequenceNumber = 0;
+            int currentClick = Integer.MIN_VALUE;
+            int clickGroupCount = 0;
+            Set<Integer> targetedSpids = new HashSet<>();
+
+            for (AnimationBinding animation : animations) {
+                int clickTrigger = animation.getClickTrigger();
+                targetedSpids.add(animation.getTargetSpid());
+
+                if (clickTrigger != currentClick) {
+                    currentClick = clickTrigger;
+                    display.displayMessage("");
+                    if (clickTrigger == 0) {
+                        display.displayMessage("  With Slide (auto):");
+                    } else if (clickTrigger == -1) {
+                        display.displayMessage("  After Previous:");
+                    } else {
+                        display.displayMessage(String.format("  Click %d:", clickTrigger));
+                        clickGroupCount++;
+                    }
+                }
+
+                sequenceNumber++;
+                String line = formatAnimationLine(sequenceNumber, animation, shapeRegistry);
+                display.displayMessage(line);
+            }
+
+            display.displayMessage("");
+            display.displayMessage(String.format("  Summary: %d animations | %d click groups | %d shapes targeted",
+                animations.size(), clickGroupCount, targetedSpids.size()));
 
         } catch (Exception e) {
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Failed to list animations for slide " + slideNumber + ": " + e.getMessage(), e);
+            display.displayError(String.format("  %d animations detected but unable to parse details.", slide.getAnimationCount()));
+            display.displayError("  Error: " + e.getMessage());
         }
     }
 
@@ -308,22 +253,6 @@ public class ListAnimationsCommand implements Command {
         }
 
         return String.join("  ", extras);
-    }
-
-    @Override
-    public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-            "ListAnimationsCommand is read-only and does not support undo");
-    }
-
-    @Override
-    public boolean canUndo() {
-        return false;
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
     @Override
