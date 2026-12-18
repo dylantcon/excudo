@@ -219,6 +219,11 @@ public final class ShapeStyleXMLWriter {
     /**
      * Set the preset geometry's adjust values (a:avLst), keeping any others
      * it has. Custom geometry has no presets to adjust, so it's refused.
+     *
+     * <p>The list is written whole, in the preset's own order, with the
+     * preset's default for any value not given: PowerPoint refuses to open
+     * a deck holding some partial lists, such as a round2SameRect with adj1
+     * and no adj2.
      */
     public static void writeAdjustments(Document doc, Element spPr, java.util.Map<String, Long> adjustments) {
         Element prstGeom = findChild(spPr, "a:prstGeom");
@@ -228,17 +233,23 @@ public final class ShapeStyleXMLWriter {
             avLst = doc.createElementNS(XMLConstants.DRAWING_NS, "a:avLst");
             prstGeom.insertBefore(avLst, prstGeom.getFirstChild());
         }
-        for (var e : adjustments.entrySet()) {
-            Element gd = null;
-            for (Node n = avLst.getFirstChild(); n != null; n = n.getNextSibling()) {
-                if (n instanceof Element el && e.getKey().equals(el.getAttribute("name"))) gd = el;
+        java.util.Map<String, String> formulas = new java.util.LinkedHashMap<>();
+        String preset = prstGeom.getAttribute("prst");
+        if (com.excudo.core.geometry.PresetGeometryRegistry.contains(preset)) {
+            for (var g : com.excudo.core.geometry.PresetGeometryRegistry.get(preset).getAdjustDefaults()) {
+                formulas.put(g.name(), g.fmla());
             }
-            if (gd == null) {
-                gd = doc.createElementNS(XMLConstants.DRAWING_NS, "a:gd");
-                gd.setAttribute("name", e.getKey());
-                avLst.appendChild(gd);
-            }
-            gd.setAttribute("fmla", "val " + e.getValue());
+        }
+        for (Node n = avLst.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof Element el) formulas.put(el.getAttribute("name"), el.getAttribute("fmla"));
+        }
+        adjustments.forEach((name, value) -> formulas.put(name, "val " + value));
+        while (avLst.getFirstChild() != null) avLst.removeChild(avLst.getFirstChild());
+        for (var f : formulas.entrySet()) {
+            Element gd = doc.createElementNS(XMLConstants.DRAWING_NS, "a:gd");
+            gd.setAttribute("name", f.getKey());
+            gd.setAttribute("fmla", f.getValue());
+            avLst.appendChild(gd);
         }
     }
 

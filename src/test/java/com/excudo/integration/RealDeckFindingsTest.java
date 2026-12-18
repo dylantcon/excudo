@@ -63,6 +63,19 @@ public class RealDeckFindingsTest {
         assertEquals("+mn-lt", ((Element) latin.item(0)).getAttribute("typeface"));
     }
 
+    /** PowerPoint calls a deck corrupt if a round2SameRect has adj1 and no adj2. */
+    @Test
+    public void aCornerRadiusWritesEveryAdjustValue() {
+        ok("{\"type\":\"add-shape\",\"slideNumber\":1,\"shapeType\":\"ROUND_SAME_SIDE_CORNER_RECTANGLE\",\"x\":\"1in\","
+            + "\"y\":\"1in\",\"width\":\"1in\",\"height\":\"2in\",\"cornerRadius\":\"0.5in\"}");
+        NodeList gds = doc().getXmlPart("ppt/slides/slide1.xml").getElementsByTagNameNS("*", "gd");
+        assertEquals(2, gds.getLength());
+        assertEquals("adj1", ((Element) gds.item(0)).getAttribute("name"));
+        assertEquals("val 50000", ((Element) gds.item(0)).getAttribute("fmla"));
+        assertEquals("adj2", ((Element) gds.item(1)).getAttribute("name"));
+        assertEquals("val 0", ((Element) gds.item(1)).getAttribute("fmla"));
+    }
+
     /** "fixed" at 12 pt fits a 0.7in box but not what a pill leaves of it, and PowerPoint wraps it. */
     @Test
     public void aPillHasLessRoomForTextThanItsWidth() {

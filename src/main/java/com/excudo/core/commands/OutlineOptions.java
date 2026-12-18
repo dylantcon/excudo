@@ -32,10 +32,9 @@ public record OutlineOptions(Long lineWidthEmu, String dash, String headEnd, Str
         .description("Corner radius of a rounded rectangle, e.g. 8px or 6pt")
         .llmName("cornerRadius").required(false).build();
 
-    /** Rounded presets and the adjust value that sets their corner. */
-    private static final Map<String, String> CORNER_ADJUST = Map.of(
-        "roundRect", "adj", "round1Rect", "adj", "round2SameRect", "adj1",
-        "round2DiagRect", "adj1", "snipRoundRect", "adj1");
+    /** Presets with rounded corners; in each, the first adjust value sets the corner. */
+    private static final java.util.Set<String> ROUNDED = java.util.Set.of(
+        "roundRect", "round1Rect", "round2SameRect", "round2DiagRect", "snipRoundRect");
 
     public static OutlineOptions from(CommandParameters p) {
         return new OutlineOptions(p.opt(LINE_WIDTH).orElse(null), p.opt(LINE_DASH).orElse(null),
@@ -60,8 +59,8 @@ public record OutlineOptions(Long lineWidthEmu, String dash, String headEnd, Str
             SlideShape shape = orchestrator.getShapeRegistry(slideNumber).getData()
                 .map(r -> r.getShape(spid)).orElse(null);
             if (shape == null) throw new IllegalArgumentException("Shape with SPID " + spid + " not found");
-            String adjust = CORNER_ADJUST.get(shape.getType().getOoxmlPreset());
-            if (adjust == null) {
+            String preset = shape.getType().getOoxmlPreset();
+            if (!ROUNDED.contains(preset)) {
                 throw new IllegalArgumentException("cornerRadius needs a rounded shape, such as ROUNDED_RECTANGLE; SPID "
                     + spid + " is " + shape.getType());
             }
@@ -69,6 +68,7 @@ public record OutlineOptions(Long lineWidthEmu, String dash, String headEnd, Str
             long shorter = Math.min(shape.getGeometry().getWidth(), shape.getGeometry().getHeight());
             long value = shorter <= 0 ? 0
                 : com.excudo.core.model.units.Percent.fraction(Math.min(0.5, cornerRadiusEmu / (double) shorter)).thousandths();
+            String adjust = com.excudo.core.geometry.PresetGeometryRegistry.get(preset).getAdjustDefaults().get(0).name();
             check(orchestrator.updateShapeAdjustments(slideNumber, spid, Map.of(adjust, value)));
         }
     }

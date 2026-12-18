@@ -117,6 +117,18 @@ public class CheckingInvoker extends CommandInvoker {
                     if ("cNvPr".equals(e.getLocalName()) && !ids.add(e.getAttribute("id"))) {
                         errors.add(part + " has two shapes with id " + e.getAttribute("id"));
                     }
+                    if ("prstGeom".equals(e.getLocalName())) {
+                        // PowerPoint refuses a deck whose adjust list names some of a preset's values but not all
+                        java.util.Set<String> named = new java.util.HashSet<>();
+                        org.w3c.dom.NodeList gds = e.getElementsByTagNameNS("*", "gd");
+                        for (int g = 0; g < gds.getLength(); g++) named.add(((org.w3c.dom.Element) gds.item(g)).getAttribute("name"));
+                        String prst = e.getAttribute("prst");
+                        if (!named.isEmpty() && com.excudo.core.geometry.PresetGeometryRegistry.contains(prst)) {
+                            for (var g : com.excudo.core.geometry.PresetGeometryRegistry.get(prst).getAdjustDefaults()) {
+                                if (!named.contains(g.name())) errors.add(part + " has a " + prst + " without " + g.name());
+                            }
+                        }
+                    }
                     String effect = e.getAttribute("presetClass");
                     if (effect.equals("exit") || effect.equals("entr")) {
                         String ends = effect.equals("exit") ? "hidden" : "visible";
