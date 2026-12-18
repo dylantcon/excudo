@@ -16,7 +16,7 @@ import com.excudo.core.results.ExecutionResult;
  * GoF Command for populating a:objectDefaults in theme1.xml.
  * Ensures non-placeholder shapes get consistent default styling.
  */
-public class SetObjectDefaultsCommand implements Command {
+public class SetObjectDefaultsCommand extends com.excudo.core.commands.StylePartsEditCommand {
 
     static final Parameter<String> FONT_COLOR = Parameter.ofString("font-color")
         .description("Scheme color for default shape text (e.g., tx1)").required(false).build();
@@ -41,60 +41,24 @@ public class SetObjectDefaultsCommand implements Command {
             ctx.orchestrator());
     }
 
-
     private final String fontColor;
     private final Integer lineWidth;
     private final String fillColor;
-    private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
-    /** The style parts as they were, for undo. */
-    private com.excudo.core.commands.StylePartsUndo undoState;
 
     public SetObjectDefaultsCommand(String fontColor, Integer lineWidth, String fillColor,
                                     PPTXOrchestrator orchestrator) {
-        if (orchestrator == null) {
-            throw new IllegalArgumentException("PPTXOrchestrator cannot be null");
-        }
+        super(orchestrator);
         this.fontColor = fontColor != null ? fontColor : "tx1";
         this.lineWidth = lineWidth;
         this.fillColor = fillColor;
-        this.orchestrator = orchestrator;
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        undoState = com.excudo.core.commands.StylePartsUndo.take(orchestrator);
-
+    protected void edit() {
         ExecutionResult<Void> result = orchestrator.setObjectDefaults(fontColor, lineWidth);
         if (!result.isSuccess()) {
-            if (undoState != null) { undoState.restore(); undoState = null; }
             throw new CommandExecutionException(getDescription(), "execute", result.getMessage());
         }
-
-        executed = true;
-    }
-
-    @Override
-    public void undo() {
-        if (!executed || undoState == null) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "Nothing to undo");
-        }
-        undoState.restore();
-        undoState = null;
-        executed = false;
-    }
-
-    @Override
-    public boolean canUndo() {
-        return executed && undoState != null;
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
     @Override

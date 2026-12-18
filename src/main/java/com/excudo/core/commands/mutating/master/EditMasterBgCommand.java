@@ -16,7 +16,7 @@ import com.excudo.core.results.ExecutionResult;
  * GoF Command for editing the slide master background.
  * Updates p:bg/p:bgRef in slideMaster1.xml.
  */
-public class EditMasterBgCommand implements Command {
+public class EditMasterBgCommand extends com.excudo.core.commands.StylePartsEditCommand {
 
     static final Parameter<Integer> FILL_IDX = Parameter.ofInt("fill-idx")
         .description("Background fill index (default 1001)").defaultValue("1001").build();
@@ -42,57 +42,21 @@ public class EditMasterBgCommand implements Command {
             com.excudo.core.commands.ShapeCommandFactory.normalizeColor(p.get(COLOR)), ctx.orchestrator());
     }
 
-
     private final int fillIndex;
     private final String schemeColor;
-    private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
-    /** The style parts as they were, for undo. */
-    private com.excudo.core.commands.StylePartsUndo undoState;
 
     public EditMasterBgCommand(int fillIndex, String schemeColor, PPTXOrchestrator orchestrator) {
-        if (orchestrator == null) {
-            throw new IllegalArgumentException("PPTXOrchestrator cannot be null");
-        }
+        super(orchestrator);
         this.fillIndex = fillIndex;
         this.schemeColor = schemeColor != null ? schemeColor : "bg1";
-        this.orchestrator = orchestrator;
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        undoState = com.excudo.core.commands.StylePartsUndo.take(orchestrator);
-
+    protected void edit() {
         ExecutionResult<Void> result = orchestrator.setMasterBackground(fillIndex, schemeColor);
         if (!result.isSuccess()) {
-            if (undoState != null) { undoState.restore(); undoState = null; }
             throw new CommandExecutionException(getDescription(), "execute", result.getMessage());
         }
-
-        executed = true;
-    }
-
-    @Override
-    public void undo() {
-        if (!executed || undoState == null) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "Nothing to undo");
-        }
-        undoState.restore();
-        undoState = null;
-        executed = false;
-    }
-
-    @Override
-    public boolean canUndo() {
-        return executed && undoState != null;
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
     @Override

@@ -17,7 +17,7 @@ import com.excudo.core.results.ExecutionResult;
  * GoF Command for deleting a slide layout.
  * Deletion fails if any slides reference the layout.
  */
-public class DeleteLayoutCommand implements Command {
+public class DeleteLayoutCommand extends com.excudo.core.commands.StylePartsEditCommand {
 
     static final Parameter<String> LAYOUT_ID = Parameter.ofString("layoutId")
         .description("Layout ID to delete (e.g. slideLayout2)").required().build();
@@ -34,9 +34,7 @@ public class DeleteLayoutCommand implements Command {
         return new DeleteLayoutCommand(p.get(LAYOUT_ID), ctx.orchestrator()).withDisplay(ctx.display());
     }
 
-
     private final String layoutId;
-    private final PPTXOrchestrator orchestrator;
     private CommandDisplay display;
 
     /** Optional sink for the success message (console / GUI). */
@@ -44,61 +42,28 @@ public class DeleteLayoutCommand implements Command {
         this.display = display;
         return this;
     }
-    private boolean executed = false;
-    /** The style parts as they were, for undo. */
-    private com.excudo.core.commands.StylePartsUndo undoState;
 
     public DeleteLayoutCommand(String layoutId, PPTXOrchestrator orchestrator) {
-        if (orchestrator == null) {
-            throw new IllegalArgumentException("PPTXOrchestrator cannot be null");
-        }
+        super(orchestrator);
         if (layoutId == null || layoutId.trim().isEmpty()) {
             throw new IllegalArgumentException("Layout ID cannot be null or empty");
         }
         this.layoutId = layoutId;
-        this.orchestrator = orchestrator;
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        undoState = com.excudo.core.commands.StylePartsUndo.take(orchestrator);
-
+    protected void edit() {
         ExecutionResult<Void> result = orchestrator.deleteLayout(layoutId);
         if (!result.isSuccess()) {
-            if (undoState != null) { undoState.restore(); undoState = null; }
             throw new CommandExecutionException(getDescription(), "execute",
                 result.getMessage());
         }
 
         if (display != null) display.displaySuccess("Deleted " + layoutId + " (later layouts renumbered)");
-        executed = true;
-    }
-
-    @Override
-    public void undo() {
-        if (!executed || undoState == null) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "Nothing to undo");
-        }
-        undoState.restore();
-        undoState = null;
-        executed = false;
-    }
-
-    @Override
-    public boolean canUndo() {
-        return executed && undoState != null;
     }
 
     @Override
     public String getDescription() {
         return "Delete layout " + layoutId;
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 }

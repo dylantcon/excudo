@@ -17,7 +17,7 @@ import java.util.Map;
  * GoF Command for editing the slide master's color mapping (p:clrMap).
  * Used to switch between dark and light theme modes.
  */
-public class EditMasterClrMapCommand implements Command {
+public class EditMasterClrMapCommand extends com.excudo.core.commands.StylePartsEditCommand {
 
     static final Parameter<String> BG1 = Parameter.ofString("bg1")
         .description("Theme color for bg1 (e.g., dk1 / lt1)").required(false).build();
@@ -51,61 +51,25 @@ public class EditMasterClrMapCommand implements Command {
         return new EditMasterClrMapCommand(mappings, ctx.orchestrator());
     }
 
-
     private final Map<String, String> mappings;
-    private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
-    /** The style parts as they were, for undo. */
-    private com.excudo.core.commands.StylePartsUndo undoState;
 
     public EditMasterClrMapCommand(Map<String, String> mappings, PPTXOrchestrator orchestrator) {
-        if (orchestrator == null) {
-            throw new IllegalArgumentException("PPTXOrchestrator cannot be null");
-        }
+        super(orchestrator);
         if (mappings == null || mappings.isEmpty()) {
             throw new IllegalArgumentException("At least one color mapping is required");
         }
         this.mappings = mappings;
-        this.orchestrator = orchestrator;
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        undoState = com.excudo.core.commands.StylePartsUndo.take(orchestrator);
-
+    protected void edit() {
         for (Map.Entry<String, String> entry : mappings.entrySet()) {
             ExecutionResult<Void> result = orchestrator.setClrMap(entry.getKey(), entry.getValue());
             if (!result.isSuccess()) {
-            if (undoState != null) { undoState.restore(); undoState = null; }
                 throw new CommandExecutionException(getDescription(), "execute",
                     "Failed to set " + entry.getKey() + "=" + entry.getValue() + ": " + result.getMessage());
             }
         }
-
-        executed = true;
-    }
-
-    @Override
-    public void undo() {
-        if (!executed || undoState == null) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "Nothing to undo");
-        }
-        undoState.restore();
-        undoState = null;
-        executed = false;
-    }
-
-    @Override
-    public boolean canUndo() {
-        return executed && undoState != null;
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
     @Override

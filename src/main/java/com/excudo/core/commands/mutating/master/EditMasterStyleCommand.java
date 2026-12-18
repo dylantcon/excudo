@@ -17,7 +17,7 @@ import java.util.Map;
  * GoF Command for editing text style levels on the slide master.
  * Modifies p:txStyles (titleStyle/bodyStyle/otherStyle) in slideMaster1.xml.
  */
-public class EditMasterStyleCommand implements Command {
+public class EditMasterStyleCommand extends com.excudo.core.commands.StylePartsEditCommand {
 
     static final Parameter<String> TARGET = Parameter.ofString("target")
         .description("Style target: title, body, or other")
@@ -63,20 +63,13 @@ public class EditMasterStyleCommand implements Command {
         return new EditMasterStyleCommand(p.get(TARGET), p.get(LEVEL), updates, ctx.orchestrator());
     }
 
-
     private final String target;
     private final int level;
     private final Map<String, Object> updates;
-    private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
-    /** The style parts as they were, for undo. */
-    private com.excudo.core.commands.StylePartsUndo undoState;
 
     public EditMasterStyleCommand(String target, int level, Map<String, Object> updates,
                                   PPTXOrchestrator orchestrator) {
-        if (orchestrator == null) {
-            throw new IllegalArgumentException("PPTXOrchestrator cannot be null");
-        }
+        super(orchestrator);
         if (target == null || target.isEmpty()) {
             throw new IllegalArgumentException("Target must be title, body, or other");
         }
@@ -86,43 +79,14 @@ public class EditMasterStyleCommand implements Command {
         this.target = target;
         this.level = level;
         this.updates = updates;
-        this.orchestrator = orchestrator;
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        undoState = com.excudo.core.commands.StylePartsUndo.take(orchestrator);
-
+    protected void edit() {
         ExecutionResult<Void> result = orchestrator.editMasterStyle(target, level, updates);
         if (!result.isSuccess()) {
-            if (undoState != null) { undoState.restore(); undoState = null; }
             throw new CommandExecutionException(getDescription(), "execute", result.getMessage());
         }
-
-        executed = true;
-    }
-
-    @Override
-    public void undo() {
-        if (!executed || undoState == null) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "Nothing to undo");
-        }
-        undoState.restore();
-        undoState = null;
-        executed = false;
-    }
-
-    @Override
-    public boolean canUndo() {
-        return executed && undoState != null;
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
     @Override

@@ -70,6 +70,30 @@ public class CommandBaseClassesTest {
     }
 
     @Test
+    public void masterLayoutAndThemeEditsUndoAndRedo() {
+        CheckingInvoker harness = new CheckingInvoker(orchestrator);
+        harness.executeCommand(new com.excudo.core.commands.mutating.master.EditMasterBgCommand(1001, "accent1", orchestrator));
+        harness.executeCommand(new com.excudo.core.commands.mutating.master.EditMasterStyleCommand(
+            "title", 1, java.util.Map.of("fontSize", 36, "bold", true), orchestrator));
+        harness.executeCommand(new com.excudo.core.commands.mutating.master.EditMasterClrMapCommand(
+            java.util.Map.of("bg1", "dk1", "tx1", "lt1"), orchestrator));
+        harness.executeCommand(new com.excudo.core.commands.mutating.theme.SetObjectDefaultsCommand(
+            "tx1", 25400, null, orchestrator));
+        harness.executeCommand(new com.excudo.core.commands.mutating.layout.RenameLayoutCommand(
+            "slideLayout2", "Renamed", orchestrator));
+        harness.executeCommand(new com.excudo.core.commands.mutating.layout.RemovePlaceholderCommand(
+            "slideLayout2", 1, orchestrator));
+        harness.executeCommand(new com.excudo.core.commands.mutating.layout.DeleteLayoutCommand("slideLayout10", orchestrator));
+    }
+
+    @Test
+    public void aFailedStyleEditLeavesTheDeckAsItWas() {
+        var rename = new com.excudo.core.commands.mutating.layout.RenameLayoutCommand("slideLayout99", "Nope", orchestrator);
+        assertThrows(RuntimeException.class, rename::execute);
+        assertFalse(rename.isExecuted());
+    }
+
+    @Test
     public void slideReportsPrintAndCantBeUndone() {
         java.util.List<String> lines = new java.util.ArrayList<>(), errors = new java.util.ArrayList<>();
         CommandDisplay display = new CommandDisplay() {
