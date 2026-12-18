@@ -13,9 +13,6 @@ import java.io.File;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -49,29 +46,14 @@ public class SessionManager {
     // State change listeners (GUI observers, etc.)
     private final List<OrchestrationStateListener> stateListeners;
 
-    // Cleanup scheduler
-    private final ScheduledExecutorService cleanupExecutor;
-    private static final long SESSION_TIMEOUT_MINUTES = 30;
-    private static final long CLEANUP_INTERVAL_MINUTES = 5;
-    
+    // No idle timeout: a session holds unsaved work, and it lives until it's
+    // closed or the process ends. (One did expire after 30 idle minutes, which
+    // threw away the deck being built and left the server pointing at nothing.)
+
     private SessionManager() {
         this.activeSessions = new ConcurrentHashMap<>();
         this.stateListeners = new CopyOnWriteArrayList<>();
-        this.cleanupExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "SessionManager-Cleanup");
-            t.setDaemon(true);
-            return t;
-        });
-        
-        // Start cleanup task
-        cleanupExecutor.scheduleAtFixedRate(
-            this::cleanupExpiredSessions,
-            CLEANUP_INTERVAL_MINUTES,
-            CLEANUP_INTERVAL_MINUTES,
-            TimeUnit.MINUTES
-        );
-        
-        logger.info("SessionManager initialized with {}-minute session timeout", SESSION_TIMEOUT_MINUTES);
+        logger.info("SessionManager initialized");
     }
     
     /**
@@ -261,24 +243,6 @@ public class SessionManager {
         return activeSessions.size();
     }
     
-    /**
-     * Cleanup expired sessions
-     */
-    private void cleanupExpiredSessions() {
-        long currentTime = System.currentTimeMillis();
-        long timeoutMillis = SESSION_TIMEOUT_MINUTES * 60 * 1000;
-        
-        activeSessions.entrySet().removeIf(entry -> {
-            ManagedSession session = entry.getValue();
-            if (currentTime - session.getLastAccessed() > timeoutMillis) {
-                logger.info("Cleaning up expired session {}", entry.getKey());
-                session.cleanup();
-                return true;
-            }
-            return false;
-        });
-    }
-    
     // ------------------------------------------------------------------
     // State change listener registry
     // ------------------------------------------------------------------
@@ -387,17 +351,6 @@ public class SessionManager {
             session.cleanup();
         }
         activeSessions.clear();
-        
-        // Shutdown cleanup executor
-        cleanupExecutor.shutdown();
-        try {
-            if (!cleanupExecutor.awaitTermination(5, TimeUnit.SECONDS)) {
-                cleanupExecutor.shutdownNow();
-            }
-        } catch (InterruptedException e) {
-            cleanupExecutor.shutdownNow();
-            Thread.currentThread().interrupt();
-        }
         
         logger.info("SessionManager shutdown complete");
     }

@@ -127,6 +127,32 @@ public class CrossSurfaceSessionTest {
     }
 
     /**
+     * The session went (it used to expire after 30 idle minutes) and the engine
+     * still pointed at it: load and new-presentation then failed on a missing
+     * orchestrator, so nothing worked until the server was restarted.
+     */
+    @Test
+    public void loadAndNewWorkAfterTheSessionHasGone() throws Exception {
+        // The MCP server's engine: the one this happened to, and it needs no UI toolkit
+        com.excudo.console.MCPConsoleEngine engine = new com.excudo.console.MCPConsoleEngine();
+        engine.initialize(new com.excudo.core.orchestration.PPTXOrchestratorImpl());
+        java.lang.reflect.Method create = com.excudo.console.AbstractConsoleEngine.class.getDeclaredMethod("createEmptySessionDirect");
+        create.setAccessible(true);
+        create.invoke(engine);
+        manager.closeSession(manager.getActiveSessionId());
+        assertNull("nothing behind the engine's session now", engine.getCurrentOrchestrator());
+
+        engine.executeCommand("new-presentation excudo");
+        assertNotNull("new-presentation makes a session", engine.getCurrentOrchestrator());
+        assertTrue(engine.getCurrentOrchestrator().getContext().isPresent());
+
+        manager.closeSession(manager.getActiveSessionId());
+        engine.executeCommand("load test-pptx-samples/generalist_test_file.pptx");
+        assertNotNull("so does load", engine.getCurrentOrchestrator());
+        assertTrue(engine.getCurrentOrchestrator().getPresentationMetadata().getSlideCount() > 0);
+    }
+
+    /**
      * Construct + initialise a UIConsoleEngine the same way the GUI
      * and the MCP server do. initialize() requires a non-null
      * orchestrator because AbstractCommandFactory validates against it.

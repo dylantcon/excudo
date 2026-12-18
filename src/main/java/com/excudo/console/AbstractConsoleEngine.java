@@ -291,9 +291,28 @@ public abstract class AbstractConsoleEngine implements ConsoleEngine,
         if (currentSessionId == null) {
             return null;
         }
+        if (!sessionStillThere()) return null;
         return sessionManager.getSession(currentSessionId)
                 .map(SessionManager.ManagedSession::getOrchestrator)
                 .orElse(null);
+    }
+
+    /**
+     * The session this engine was on has been closed elsewhere. Holding on to
+     * its id, every command failed on a missing orchestrator (load and new
+     * included) until a restart; without it, they work as before any session,
+     * and load or new-presentation starts a fresh one.
+     */
+    private boolean sessionStillThere() {
+        if (currentSessionId == null || sessionManager == null
+                || sessionManager.getActiveSessionIds().contains(currentSessionId)) {
+            return currentSessionId != null;
+        }
+        logger.warn("Session {} is gone; starting over without one", currentSessionId);
+        sessionCommandFactories.remove(currentSessionId);
+        currentSessionId = null;
+        currentFile = null;
+        return false;
     }
     
     // Removed ParsedArgs - now using ConsoleArgumentParser.ParsedArgs
@@ -731,6 +750,7 @@ public abstract class AbstractConsoleEngine implements ConsoleEngine,
     }
 
     private void executeCommandNormal(String commandString) {
+        sessionStillThere();
         try {
             // Use sophisticated CommandRegistry parsing instead of primitive string splitting
             com.excudo.core.parsing.CommandParameters parameters =
@@ -956,6 +976,7 @@ public abstract class AbstractConsoleEngine implements ConsoleEngine,
     // CommandSessionContext interface implementation
     @Override
     public String getCurrentSessionId() {
+        sessionStillThere();
         return currentSessionId;
     }
     
