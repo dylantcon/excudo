@@ -94,6 +94,42 @@ public class CommandBaseClassesTest {
     }
 
     @Test
+    public void undoRedoAndHistoryWorkOnTheSessionsInvoker() {
+        CommandInvoker invoker = new CommandInvoker();
+        java.util.List<String> lines = new java.util.ArrayList<>(), errors = new java.util.ArrayList<>();
+        CommandDisplay display = new CommandDisplay() {
+            @Override public void displayMessage(String m) { lines.add(m); }
+            @Override public void displayError(String m) { errors.add(m); }
+            @Override public void displaySuccess(String m) { lines.add(m); }
+        };
+        String[] session = {"s1"};
+        CommandSessionContext context = new CommandSessionContext() {
+            @Override public String getCurrentSessionId() { return session[0]; }
+            @Override public com.excudo.core.orchestration.PPTXOrchestrator getCurrentOrchestrator() { return orchestrator; }
+            @Override public java.io.File getCurrentFile() { return null; }
+            @Override public void setCurrentFile(java.io.File file) {}
+            @Override public void setCurrentSession(String id, com.excudo.core.orchestration.PPTXOrchestrator o, Object llm, java.io.File f) {}
+            @Override public void clearCurrentSession() {}
+            @Override public CommandInvoker getCurrentCommandInvoker() { return invoker; }
+        };
+        invoker.executeCommand(new RotateShapeCommand(1, shape, 30, orchestrator));
+
+        new com.excudo.core.commands.readonly.HistoryCommand(context, display).execute();
+        assertTrue(lines.toString(), lines.stream().anyMatch(l -> l.startsWith("  1. Rotate shape")));
+        var undo = new com.excudo.core.commands.meta.UndoCommand(context, display);
+        undo.execute();
+        assertFalse("undo itself can't be undone", undo.canUndo());
+        new com.excudo.core.commands.meta.RedoCommand(context, display).execute();
+        new com.excudo.core.commands.meta.RedoCommand(context, display).execute();
+        assertEquals(java.util.List.of("Undo successful", "Redo successful", "Nothing to redo"),
+            lines.subList(lines.size() - 3, lines.size()));
+
+        session[0] = null;
+        new com.excudo.core.commands.meta.UndoCommand(context, display).execute();
+        assertEquals("No active session. Use 'load' or 'session create' first.", errors.get(0));
+    }
+
+    @Test
     public void slideReportsPrintAndCantBeUndone() {
         java.util.List<String> lines = new java.util.ArrayList<>(), errors = new java.util.ArrayList<>();
         CommandDisplay display = new CommandDisplay() {
