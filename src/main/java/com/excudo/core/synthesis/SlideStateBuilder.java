@@ -108,7 +108,7 @@ public final class SlideStateBuilder {
             if (s == null) continue;
             int parentSpid = registry.getParentSpid(s.getSpid());
             Integer parent = parentSpid > 0 ? parentSpid : null;
-            TextBody body = extractTextBody(s);
+            TextBody body = s == null ? null : com.excudo.core.metrics.TextBodyExtractor.extractFromShape(s.getXmlElement());
             com.excudo.core.model.ConnectorAttachment conn =
                 s.getType() == SlideShape.ShapeType.CONNECTION
                     ? extractConnectorAttachment(s)
@@ -306,22 +306,4 @@ public final class SlideStateBuilder {
         return kids.getLength() > 0 ? (org.w3c.dom.Element) kids.item(0) : null;
     }
 
-    private static TextBody extractTextBody(SlideShape s) {
-        if (s == null || s.getXmlElement() == null) return null;
-        var txBody = firstChildElement(s.getXmlElement(), "txBody");
-        if (txBody == null) return null;
-        return com.excudo.core.metrics.TextBodyExtractor.extract(txBody);
-    }
-
-    private static org.w3c.dom.Element firstChildElement(org.w3c.dom.Element parent, String localName) {
-        org.w3c.dom.NodeList kids = parent.getChildNodes();
-        for (int i = 0; i < kids.getLength(); i++) {
-            org.w3c.dom.Node n = kids.item(i);
-            if (n.getNodeType() == org.w3c.dom.Node.ELEMENT_NODE
-                    && localName.equals(n.getLocalName())) {
-                return (org.w3c.dom.Element) n;
-            }
-        }
-        return null;
-    }
 }

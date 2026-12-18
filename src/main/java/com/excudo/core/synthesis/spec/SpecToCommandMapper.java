@@ -189,22 +189,7 @@ public final class SpecToCommandMapper {
             (dom, n) -> new com.excudo.xml.parsers.SlideXMLParser().parseSlide(dom, n));
         if (parsed == null) return null;
         var shape = parsed.getShapeRegistry().getShape(spid);
-        if (shape == null || shape.getXmlElement() == null) return null;
-        var txBody = firstChildElement(shape.getXmlElement(), "txBody");
-        if (txBody == null) return null;
-        return com.excudo.core.metrics.TextBodyExtractor.extract(txBody);
-    }
-
-    private static org.w3c.dom.Element firstChildElement(org.w3c.dom.Element parent, String localName) {
-        org.w3c.dom.NodeList kids = parent.getChildNodes();
-        for (int i = 0; i < kids.getLength(); i++) {
-            org.w3c.dom.Node n = kids.item(i);
-            if (n.getNodeType() == org.w3c.dom.Node.ELEMENT_NODE
-                    && localName.equals(n.getLocalName())) {
-                return (org.w3c.dom.Element) n;
-            }
-        }
-        return null;
+        return shape == null ? null : com.excudo.core.metrics.TextBodyExtractor.extractFromShape(shape.getXmlElement());
     }
 
     private static ReorderShapeCommand.ZOrderOperation mapReorderDirection(

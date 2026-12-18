@@ -554,7 +554,7 @@ public class SlideContentContext {
         Map<String, List<SlideShape>> byPosition = new HashMap<>();
         for (SlideShape shape : slideData.getShapeRegistry().getAllShapes()) {
             if (shape.getGeometry() != null) {
-                String position = categorizeShapePosition(shape.getGeometry());
+                String position = com.excudo.core.introspection.SlideRoles.region(shape.getGeometry());
                 byPosition.computeIfAbsent(position, k -> new ArrayList<>()).add(shape);
             }
         }
@@ -597,125 +597,16 @@ public class SlideContentContext {
         return json.toString();
     }
     
-    /**
-     * Categorize a shape's position on the slide
-     */
-    private String categorizeShapePosition(ShapeGeometry geometry) {
-        // Convert EMUs to approximate percentages for positioning
-        long slideWidth = 9144000;  // 10 inches in EMUs
-        long slideHeight = 6858000; // 7.5 inches in EMUs
-        
-        double xPercent = (double) geometry.getX() / slideWidth;
-        double yPercent = (double) geometry.getY() / slideHeight;
-        
-        String horizontal = xPercent < 0.33 ? "left" : (xPercent < 0.67 ? "center" : "right");
-        String vertical = yPercent < 0.33 ? "top" : (yPercent < 0.67 ? "middle" : "bottom");
-        
-        return vertical + "-" + horizontal;
-    }
     
-    /**
-     * Identify logical groupings for this slide
-     */
+    /** Logical groupings for this slide */
     private List<LogicalGroup> identifyLogicalGroupsForSlide() {
-        List<LogicalGroup> groups = new ArrayList<>();
-        List<SlideShape> allShapes = slideData.getShapeRegistry().getAllShapes();
-        
-        // Title group
-        SlideShape titleShape = findTitleShape(allShapes);
-        if (titleShape != null) {
-            List<Integer> titleGroupSpids = new ArrayList<>();
-            titleGroupSpids.add(titleShape.getSpid());
-            
-            // Look for subtitle
-            SlideShape subtitleShape = findSubtitleShape(allShapes, titleShape);
-            if (subtitleShape != null) {
-                titleGroupSpids.add(subtitleShape.getSpid());
-            }
-            
-            groups.add(new LogicalGroup("title-group", "Title and subtitle elements", titleGroupSpids));
-        }
-        
-        // Content group (non-title text)
-        List<Integer> contentSpids = allShapes.stream()
-            .filter(s -> s.hasText() && !isLikelyTitle(s))
-            .map(SlideShape::getSpid)
+        return com.excudo.core.introspection.SlideRoles.groups(slideData.getShapeRegistry().getAllShapes()).stream()
+            .map(g -> new LogicalGroup(g.id(), g.description(), g.shapes().stream().map(SlideShape::getSpid).toList()))
             .toList();
-        if (!contentSpids.isEmpty()) {
-            groups.add(new LogicalGroup("content-group", "Main content shapes", contentSpids));
-        }
-        
-        // Visual group (images and non-text shapes)
-        List<Integer> visualSpids = allShapes.stream()
-            .filter(s -> s.getType() == SlideShape.ShapeType.PICTURE || 
-                        (s.getType() == SlideShape.ShapeType.RECTANGLE && !s.hasText()))
-            .map(SlideShape::getSpid)
-            .toList();
-        if (!visualSpids.isEmpty()) {
-            groups.add(new LogicalGroup("visual-group", "Visual and decorative elements", visualSpids));
-        }
-        
-        return groups;
     }
     
-    /**
-     * Find the most likely title shape
-     */
-    private SlideShape findTitleShape(List<SlideShape> shapes) {
-        return shapes.stream()
-            .filter(this::isLikelyTitle)
-            .min((a, b) -> {
-                if (a.getGeometry() != null && b.getGeometry() != null) {
-                    return Long.compare(a.getGeometry().getY(), b.getGeometry().getY());
-                }
-                return 0;
-            })
-            .orElse(null);
-    }
     
-    /**
-     * Find the most likely subtitle shape
-     */
-    private SlideShape findSubtitleShape(List<SlideShape> shapes, SlideShape titleShape) {
-        if (titleShape == null || titleShape.getGeometry() == null) return null;
-        
-        return shapes.stream()
-            .filter(s -> s != titleShape && s.hasText() && s.getGeometry() != null)
-            .filter(s -> s.getGeometry().getY() > titleShape.getGeometry().getY())
-            .filter(s -> Math.abs(s.getGeometry().getX() - titleShape.getGeometry().getX()) < 1000000)
-            .min((a, b) -> Long.compare(a.getGeometry().getY(), b.getGeometry().getY()))
-            .orElse(null);
-    }
     
-    /**
-     * Heuristic to identify title-like shapes
-     */
-    private boolean isLikelyTitle(SlideShape shape) {
-        if (!shape.hasText()) return false;
-        
-        String name = shape.getName();
-        if (name != null) {
-            String lowerName = name.toLowerCase();
-            if (lowerName.contains("title") || lowerName.contains("header")) {
-                return true;
-            }
-        }
-        
-        String text = shape.getTextContent();
-        if (text != null) {
-            String lowerText = text.toLowerCase();
-            if (lowerText.contains("click to add title") || 
-                (lowerText.contains("title") && text.length() < 50)) {
-                return true;
-            }
-        }
-        
-        if (shape.getGeometry() != null) {
-            return shape.getGeometry().getY() < 2000000; // Top ~2.2 inches
-        }
-        
-        return false;
-    }
     
     /**
      * Helper class for logical groups
