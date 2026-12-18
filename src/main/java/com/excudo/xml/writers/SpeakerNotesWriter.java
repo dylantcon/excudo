@@ -1,5 +1,6 @@
 package com.excudo.xml.writers;
 
+import com.excudo.core.model.PartNames;
 import com.excudo.core.model.ContentTypesModel;
 import com.excudo.core.model.PPTXDocument;
 import com.excudo.core.utils.XMLConstants;
@@ -102,17 +103,14 @@ public final class SpeakerNotesWriter {
 
     /** The notes slide part linked from the slide, or null. */
     private static String notesPartOf(PPTXDocument doc, int slideNumber) {
-        Document rels = doc.getXmlPart("ppt/slides/_rels/slide" + slideNumber + ".xml.rels");
-        String target = targetOfType(rels, "notesSlide");
-        return target == null ? null : resolve("ppt/slides/", target);
+        return PartNames.related(doc, "ppt/slides/slide" + slideNumber + ".xml", REL + "notesSlide");
     }
 
     // ========== Notes master ==========
 
     private static String ensureNotesMaster(PPTXDocument doc) {
-        Document presRels = doc.getXmlPart("ppt/_rels/presentation.xml.rels");
-        String existing = targetOfType(presRels, "notesMaster");
-        if (existing != null) return resolve("ppt/", existing);
+        String existing = PartNames.related(doc, "ppt/presentation.xml", REL + "notesMaster");
+        if (existing != null) return existing;
 
         // Its own copy of the deck's theme, as PowerPoint gives a notes master
         String sourceTheme = null;
@@ -124,9 +122,9 @@ public final class SpeakerNotesWriter {
         String themePart = "ppt/theme/theme" + t + ".xml";
         Document theme = (Document) doc.getXmlPart(sourceTheme).cloneNode(true);
         doc.putXmlPart(themePart, theme);
-        String sourceRels = sourceTheme.replace("ppt/theme/", "ppt/theme/_rels/") + ".rels";
+        String sourceRels = PartNames.relsOf(sourceTheme);
         if (doc.getXmlPart(sourceRels) != null) {
-            doc.putXmlPart("ppt/theme/_rels/theme" + t + ".xml.rels", (Document) doc.getXmlPart(sourceRels).cloneNode(true));
+            doc.putXmlPart(PartNames.relsOf(themePart), (Document) doc.getXmlPart(sourceRels).cloneNode(true));
         }
         override(doc, themePart, "theme+xml");
 
@@ -160,6 +158,7 @@ public final class SpeakerNotesWriter {
         addRel(masterRels, "theme", "../theme/theme" + t + ".xml");
         doc.putXmlPart("ppt/notesMasters/_rels/notesMaster1.xml.rels", masterRels);
 
+        Document presRels = doc.getXmlPart("ppt/_rels/presentation.xml.rels");
         String rId = addRel(presRels, "notesMaster", "notesMasters/notesMaster1.xml");
         doc.putXmlPart("ppt/_rels/presentation.xml.rels", presRels);
 
@@ -300,28 +299,6 @@ public final class SpeakerNotesWriter {
         rel.setAttribute("Target", target);
         root.appendChild(rel);
         return rId;
-    }
-
-    private static String targetOfType(Document rels, String type) {
-        if (rels == null) return null;
-        NodeList existing = rels.getDocumentElement().getElementsByTagNameNS("*", "Relationship");
-        for (int i = 0; i < existing.getLength(); i++) {
-            Element rel = (Element) existing.item(i);
-            if ((REL + type).equals(rel.getAttribute("Type"))) return rel.getAttribute("Target");
-        }
-        return null;
-    }
-
-    /** A relationship target relative to the source part's folder, as a part name. */
-    private static String resolve(String folder, String target) {
-        if (target.startsWith("/")) return target.substring(1);
-        String path = folder + target;
-        java.util.Deque<String> parts = new java.util.ArrayDeque<>();
-        for (String seg : path.split("/")) {
-            if (seg.equals("..")) { if (!parts.isEmpty()) parts.removeLast(); }
-            else if (!seg.isEmpty() && !seg.equals(".")) parts.addLast(seg);
-        }
-        return String.join("/", parts);
     }
 
     private static void override(PPTXDocument doc, String part, String type) {

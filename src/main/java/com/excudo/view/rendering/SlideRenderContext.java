@@ -3,6 +3,7 @@ package com.excudo.view.rendering;
 import com.excudo.core.model.LayoutInfo;
 import com.excudo.core.model.PlaceholderGeometry;
 import com.excudo.core.model.PPTXDocument;
+import com.excudo.core.model.PartNames;
 import com.excudo.core.model.SlideBackground;
 import com.excudo.core.themes.ThemeDefinition;
 import com.excudo.core.themes.ThemeManager;
@@ -258,9 +259,7 @@ public class SlideRenderContext {
     // don't re-walk the layout+master DOMs per shape. Null entries mean
     // "resolved to absent" -- keep them cached so the miss-path is O(1) too.
     private final java.util.Map<String, String> phAnchorCache = new HashMap<>();
-    private static final String REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships";
-    private static final String MASTER_REL_TYPE =
-        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster";
+    private static final String MASTER_REL_TYPE = com.excudo.core.utils.XMLConstants.RelTypes.SLIDE_MASTER;
 
     /**
      * Resolve the vertical-anchor attribute for a placeholder bodyPr by
@@ -316,29 +315,9 @@ public class SlideRenderContext {
             Document dom = document.getXmlPart(normalizeLayoutPartName(layoutInfo.getFilePath()));
             if (dom != null) return dom;
         }
-        String layoutPart = resolveRelTarget("ppt/slides", "slide" + slideNumber + ".xml",
-            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout");
+        String layoutPart = PartNames.related(document, "ppt/slides/slide" + slideNumber + ".xml",
+            com.excudo.core.utils.XMLConstants.RelTypes.SLIDE_LAYOUT);
         return layoutPart != null ? document.getXmlPart(layoutPart) : null;
-    }
-
-    /**
-     * Follow a relationship of {@code relType} from {@code dir/filename}
-     * and return the resolved OPC part name, or null.
-     */
-    private String resolveRelTarget(String dir, String filename, String relType) {
-        Document relsDom = document.getXmlPart(dir + "/_rels/" + filename + ".rels");
-        if (relsDom == null) return null;
-        Element relsRoot = relsDom.getDocumentElement();
-        if (relsRoot == null) return null;
-        NodeList rels = relsRoot.getElementsByTagNameNS(REL_NS, "Relationship");
-        for (int i = 0; i < rels.getLength(); i++) {
-            Element r = (Element) rels.item(i);
-            if (!relType.equals(r.getAttribute("Type"))) continue;
-            String target = r.getAttribute("Target");
-            if (target == null || target.isEmpty()) continue;
-            return resolveRelativePart(dir, target);
-        }
-        return null;
     }
 
     /**
@@ -362,45 +341,13 @@ public class SlideRenderContext {
         return document != null ? document.getXmlPart("ppt/presentation.xml") : null;
     }
 
-    /**
-     * Walk the layout's .rels, find the slideMaster relationship, and
-     * return the master DOM. Mirrors TransitionReader.resolveMasterDom.
-     */
+    /** The master the context's layout names in its relationships, or null. */
     private Document resolveMasterDom(Document layoutDom) {
         if (document == null || layoutInfo == null) return null;
         String layoutPartName = normalizeLayoutPartName(layoutInfo.getFilePath());
         if (layoutPartName == null) return null;
-        int lastSlash = layoutPartName.lastIndexOf('/');
-        if (lastSlash < 0) return null;
-        String dir = layoutPartName.substring(0, lastSlash);
-        String filename = layoutPartName.substring(lastSlash + 1);
-        Document relsDom = document.getXmlPart(dir + "/_rels/" + filename + ".rels");
-        if (relsDom == null) return null;
-        Element relsRoot = relsDom.getDocumentElement();
-        if (relsRoot == null) return null;
-        NodeList rels = relsRoot.getElementsByTagNameNS(REL_NS, "Relationship");
-        for (int i = 0; i < rels.getLength(); i++) {
-            Element r = (Element) rels.item(i);
-            if (!MASTER_REL_TYPE.equals(r.getAttribute("Type"))) continue;
-            String target = r.getAttribute("Target");
-            if (target == null || target.isEmpty()) continue;
-            String masterPart = resolveRelativePart(dir, target);
-            Document masterDom = document.getXmlPart(masterPart);
-            if (masterDom != null) return masterDom;
-        }
-        return null;
-    }
-
-    private static String resolveRelativePart(String baseDir, String target) {
-        if (target.startsWith("/")) return target.substring(1);
-        java.util.Deque<String> stack = new java.util.ArrayDeque<>();
-        for (String s : baseDir.split("/")) if (!s.isEmpty()) stack.addLast(s);
-        for (String seg : target.split("/")) {
-            if (seg.isEmpty() || ".".equals(seg)) continue;
-            if ("..".equals(seg)) { if (!stack.isEmpty()) stack.removeLast(); }
-            else stack.addLast(seg);
-        }
-        return String.join("/", stack);
+        String masterPart = PartNames.related(document, layoutPartName, MASTER_REL_TYPE);
+        return masterPart == null ? null : document.getXmlPart(masterPart);
     }
 
     /**

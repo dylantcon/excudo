@@ -2,6 +2,7 @@ package com.excudo.core.introspection;
 
 import com.excudo.core.color.ColorTransforms;
 import com.excudo.core.model.PPTXDocument;
+import com.excudo.core.model.PartNames;
 import com.excudo.core.themes.ThemeManager;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -63,10 +64,11 @@ public final class TextRunInspector {
         if (txBody == null) return out;
 
         Document slide = doc.getSlideDocument(slideNumber);
-        Document layout = related(doc, "ppt/slides/_rels/slide" + slideNumber + ".xml.rels", "ppt/slides/", "/slideLayout");
-        String layoutPart = relatedPart(doc, "ppt/slides/_rels/slide" + slideNumber + ".xml.rels", "ppt/slides/", "/slideLayout");
+        String layoutPart = PartNames.related(doc, "ppt/slides/slide" + slideNumber + ".xml",
+            com.excudo.core.utils.XMLConstants.RelTypes.SLIDE_LAYOUT);
+        Document layout = part(doc, layoutPart);
         Document master = layoutPart == null ? null
-            : related(doc, relsOf(layoutPart), "ppt/slideLayouts/", "/slideMaster");
+            : part(doc, PartNames.related(doc, layoutPart, com.excudo.core.utils.XMLConstants.RelTypes.SLIDE_MASTER));
         Map<String, String> clrMap = effectiveClrMap(slide, layout, masterClrMap);
         ThemeManager theme = ThemeManager.forDocument(doc);
 
@@ -305,33 +307,8 @@ public final class TextRunInspector {
         return byIdx;
     }
 
-    private static Document related(PPTXDocument doc, String relsPart, String baseDir, String typeSuffix) {
-        String part = relatedPart(doc, relsPart, baseDir, typeSuffix);
-        return part != null ? doc.getXmlPart(part) : null;
-    }
-
-    private static String relatedPart(PPTXDocument doc, String relsPart, String baseDir, String typeSuffix) {
-        Document rels = doc.getXmlPart(relsPart);
-        if (rels == null) return null;
-        NodeList list = rels.getElementsByTagNameNS("*", "Relationship");
-        for (int i = 0; i < list.getLength(); i++) {
-            Element r = (Element) list.item(i);
-            if (!r.getAttribute("Type").endsWith(typeSuffix)) continue;
-            String target = r.getAttribute("Target");
-            if (target.startsWith("/")) return target.substring(1);
-            String dir = baseDir;
-            while (target.startsWith("../")) {
-                target = target.substring(3);
-                dir = dir.substring(0, dir.lastIndexOf('/', dir.length() - 2) + 1);
-            }
-            return dir + target;
-        }
-        return null;
-    }
-
-    private static String relsOf(String part) {
-        int slash = part.lastIndexOf('/');
-        return part.substring(0, slash + 1) + "_rels/" + part.substring(slash + 1) + ".rels";
+    private static Document part(PPTXDocument doc, String partName) {
+        return partName != null ? doc.getXmlPart(partName) : null;
     }
 
     // ========== DOM helpers ==========

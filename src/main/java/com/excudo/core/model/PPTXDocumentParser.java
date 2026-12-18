@@ -281,28 +281,10 @@ public final class PPTXDocumentParser {
     private static void resolveSlideLayouts(PPTXDocument doc, List<Integer> slideNumbers,
                                              ParsedPresentationState state) {
         for (int slideNum : slideNumbers) {
-            String relsPartName = "ppt/slides/_rels/slide" + slideNum + ".xml.rels";
-            Document relsDom = doc.getXmlPart(relsPartName);
-            if (relsDom == null) continue;
-            String target = firstRelTarget(relsDom, XMLConstants.RELATIONSHIP_TYPE_SLIDE_LAYOUT);
-            String layoutId = idFromTarget(target); // "../slideLayouts/slideLayout1.xml" -> "slideLayout1"
+            String layoutId = idFromTarget(PartNames.related(doc, "ppt/slides/slide" + slideNum + ".xml",
+                XMLConstants.RELATIONSHIP_TYPE_SLIDE_LAYOUT)); // ppt/slideLayouts/slideLayout1.xml -> slideLayout1
             if (layoutId != null) state.slideToLayoutId.put(slideNum, layoutId);
         }
-    }
-
-    /** Target of the first {@code <Relationship>} with the given Type in a
-     *  .rels DOM, or null. Mirrors {@link #scanRelationships}'s direct
-     *  getElementsByTagName walk rather than paying XPath over the DOM. */
-    private static String firstRelTarget(Document relsDom, String type) {
-        NodeList rels = relsDom.getElementsByTagName("Relationship");
-        for (int i = 0; i < rels.getLength(); i++) {
-            Element rel = (Element) rels.item(i);
-            if (type.equals(rel.getAttribute("Type"))) {
-                String t = rel.getAttribute("Target");
-                return (t == null || t.isEmpty()) ? null : t;
-            }
-        }
-        return null;
     }
 
     // ========== LAYOUT -> MASTER RESOLUTION ==========
@@ -315,11 +297,8 @@ public final class PPTXDocumentParser {
      */
     private static void resolveLayoutMasters(PPTXDocument doc, ParsedPresentationState state) {
         for (String layoutId : state.layouts.keySet()) {
-            String relsPartName = "ppt/slideLayouts/_rels/" + layoutId + ".xml.rels";
-            Document relsDom = doc.getXmlPart(relsPartName);
-            if (relsDom == null) continue;
-            String masterId = idFromTarget(
-                firstRelTarget(relsDom, XMLConstants.RELATIONSHIP_TYPE_SLIDE_MASTER));
+            String masterId = idFromTarget(PartNames.related(doc, "ppt/slideLayouts/" + layoutId + ".xml",
+                XMLConstants.RELATIONSHIP_TYPE_SLIDE_MASTER));
             if (masterId != null) state.layoutToMasterId.put(layoutId, masterId);
         }
     }
@@ -335,12 +314,8 @@ public final class PPTXDocumentParser {
     private static void resolveMasterThemes(PPTXDocument doc, ParsedPresentationState state) {
         Set<String> masters = new HashSet<>(state.layoutToMasterId.values());
         for (String masterId : masters) {
-            String relsPartName = "ppt/slideMasters/_rels/" + masterId + ".xml.rels";
-            Document relsDom = doc.getXmlPart(relsPartName);
-            if (relsDom == null) continue;
-            // Target is relative to ppt/slideMasters/, e.g. "../theme/theme2.xml"
-            String target = firstRelTarget(relsDom, XMLConstants.RELATIONSHIP_TYPE_THEME);
-            String themePart = resolveRelativePart("ppt/slideMasters", target);
+            String themePart = PartNames.related(doc, "ppt/slideMasters/" + masterId + ".xml",
+                XMLConstants.RELATIONSHIP_TYPE_THEME);
             if (themePart != null) state.masterToThemePart.put(masterId, themePart);
         }
     }
@@ -350,20 +325,6 @@ public final class PPTXDocumentParser {
         if (target == null || target.isEmpty()) return null;
         String filename = target.substring(target.lastIndexOf('/') + 1);
         return filename.endsWith(".xml") ? filename.substring(0, filename.length() - 4) : filename;
-    }
-
-    /** Resolve a relative rels Target against a base directory into an OPC part name. */
-    private static String resolveRelativePart(String baseDir, String target) {
-        if (target == null || target.isEmpty()) return null;
-        if (target.startsWith("/")) return target.substring(1);
-        Deque<String> stack = new ArrayDeque<>();
-        for (String s : baseDir.split("/")) if (!s.isEmpty()) stack.addLast(s);
-        for (String seg : target.split("/")) {
-            if (seg.isEmpty() || ".".equals(seg)) continue;
-            if ("..".equals(seg)) { if (!stack.isEmpty()) stack.removeLast(); }
-            else stack.addLast(seg);
-        }
-        return String.join("/", stack);
     }
 
     // ========== LAYOUT PARSING ==========

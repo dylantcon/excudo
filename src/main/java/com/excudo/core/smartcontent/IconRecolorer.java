@@ -1,5 +1,6 @@
 package com.excudo.core.smartcontent;
 
+import com.excudo.core.model.PartNames;
 import com.excudo.core.model.ContentTypesModel;
 import com.excudo.core.model.MediaElement;
 import com.excudo.core.model.PPTXDocument;
@@ -42,8 +43,7 @@ public final class IconRecolorer {
                 + "enhanced-content and a color.");
         }
         String oldPngRel = SvgBlip.pngRelId(blip);
-        String relsPart = "ppt/slides/_rels/slide" + slideNumber + ".xml.rels";
-        String svgPart = targetPart(doc.getXmlPart(relsPart), oldSvgRel);
+        String svgPart = PartNames.relatedById(doc, "ppt/slides/slide" + slideNumber + ".xml", oldSvgRel);
         MediaElement svgMedia = svgPart == null ? null : doc.getMediaPart(svgPart);
         if (svgMedia == null) throw new IllegalArgumentException("Picture " + spid + "'s SVG is missing from the file");
 
@@ -93,8 +93,7 @@ public final class IconRecolorer {
     private static void dropIfUnused(PPTXDocument doc, RelationshipManager rels, int slideNumber, String rId)
             throws Exception {
         if (rId == null || rId.isEmpty() || referenced(doc.getSlideDocument(slideNumber), rId)) return;
-        String relsPart = "ppt/slides/_rels/slide" + slideNumber + ".xml.rels";
-        String part = targetPart(doc.getXmlPart(relsPart), rId);
+        String part = PartNames.relatedById(doc, "ppt/slides/slide" + slideNumber + ".xml", rId);
         rels.removeMediaRelationship(slideNumber, rId);
         if (part != null && !anyRelationshipTargets(doc, part)) doc.removeMediaPart(part);
     }
@@ -116,25 +115,14 @@ public final class IconRecolorer {
             if (!name.endsWith(".rels")) continue;
             Document relsDoc = doc.getXmlPart(name);
             if (relsDoc == null) continue;
-            String sourceFolder = name.replaceFirst("_rels/[^/]+$", "");
+            String source = PartNames.sourceOf(name);
             NodeList list = relsDoc.getElementsByTagNameNS("*", "Relationship");
             for (int i = 0; i < list.getLength(); i++) {
                 Element rel = (Element) list.item(i);
-                if (part.equals(resolve(sourceFolder, rel.getAttribute("Target")))) return true;
+                if (part.equals(PartNames.resolve(source, rel.getAttribute("Target")))) return true;
             }
         }
         return false;
-    }
-
-    /** The part a slide relationship points at, or null. */
-    private static String targetPart(Document relsDoc, String rId) {
-        if (relsDoc == null) return null;
-        NodeList list = relsDoc.getElementsByTagNameNS("*", "Relationship");
-        for (int i = 0; i < list.getLength(); i++) {
-            Element rel = (Element) list.item(i);
-            if (rId.equals(rel.getAttribute("Id"))) return resolve("ppt/slides/", rel.getAttribute("Target"));
-        }
-        return null;
     }
 
     private static long[] extent(Element pic) {
@@ -150,13 +138,5 @@ public final class IconRecolorer {
         return new long[] {com.excudo.core.model.units.Emu.PER_INCH, com.excudo.core.model.units.Emu.PER_INCH}; // 1in square
     }
 
-    private static String resolve(String folder, String target) {
-        if (target.startsWith("/")) return target.substring(1);
-        java.util.Deque<String> parts = new java.util.ArrayDeque<>();
-        for (String seg : (folder + target).split("/")) {
-            if (seg.equals("..")) { if (!parts.isEmpty()) parts.removeLast(); }
-            else if (!seg.isEmpty() && !seg.equals(".")) parts.addLast(seg);
-        }
-        return String.join("/", parts);
-    }
+
 }

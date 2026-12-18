@@ -1,5 +1,7 @@
 package com.excudo.core.themes;
 
+import com.excudo.core.utils.XMLConstants;
+import com.excudo.core.model.PartNames;
 import com.excudo.core.model.PPTXDocument;
 import com.excudo.xml.writers.themes.ThemeXMLGenerator;
 import org.w3c.dom.Document;
@@ -35,7 +37,7 @@ public final class DeckThemeReader {
         Document master = doc.getXmlPart(MASTER);
         if (master == null) throw new IllegalArgumentException("The deck has no slide master to take a theme from");
         List<String> notes = new ArrayList<>();
-        Document theme = doc.getXmlPart(related(doc, MASTER, "/theme"));
+        Document theme = doc.getXmlPart(PartNames.related(doc, MASTER, XMLConstants.RelTypes.THEME));
         if (theme == null) throw new IllegalArgumentException("The slide master has no theme");
 
         Map<String, String> colors = new LinkedHashMap<>();
@@ -68,7 +70,7 @@ public final class DeckThemeReader {
 
         List<LayoutDefinition> layouts = new ArrayList<>();
         Map<String, long[]> masterPlaceholders = placeholderBoxes(root);
-        for (String layoutPart : relatedAll(doc, MASTER, "/slideLayout")) {
+        for (String layoutPart : relatedAll(doc, MASTER, XMLConstants.RelTypes.SLIDE_LAYOUT)) {
             Document layout = doc.getXmlPart(layoutPart);
             if (layout != null) layouts.add(layout(layout, layoutPart, masterPlaceholders));
         }
@@ -160,25 +162,9 @@ public final class DeckThemeReader {
         return styles == null ? new TextLevelStyle[0] : styles;
     }
 
-    /** The part {@code from} relates to whose type ends with {@code typeSuffix}. */
-    private static String related(PPTXDocument doc, String from, String typeSuffix) {
-        List<String> all = relatedAll(doc, from, typeSuffix);
-        return all.isEmpty() ? null : all.get(0);
-    }
-
-    private static List<String> relatedAll(PPTXDocument doc, String from, String typeSuffix) {
-        int slash = from.lastIndexOf('/');
-        String dir = from.substring(0, slash);
-        Document rels = doc.getXmlPart(dir + "/_rels/" + from.substring(slash + 1) + ".rels");
-        List<String> out = new ArrayList<>();
-        if (rels == null) return out;
-        NodeList rs = rels.getElementsByTagNameNS("*", "Relationship");
-        for (int i = 0; i < rs.getLength(); i++) {
-            Element r = (Element) rs.item(i);
-            if (!r.getAttribute("Type").endsWith(typeSuffix)) continue;
-            java.nio.file.Path target = java.nio.file.Path.of(dir).resolve(r.getAttribute("Target")).normalize();
-            out.add(target.toString().replace('\\', '/'));
-        }
+    /** The parts {@code from} relates to by {@code type}, in number order. */
+    private static List<String> relatedAll(PPTXDocument doc, String from, String type) {
+        List<String> out = new ArrayList<>(PartNames.relatedAll(doc, from, type));
         out.sort(java.util.Comparator.comparingInt(DeckThemeReader::numberIn));
         return out;
     }

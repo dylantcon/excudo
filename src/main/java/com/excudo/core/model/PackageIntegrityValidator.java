@@ -49,7 +49,7 @@ public final class PackageIntegrityValidator {
         NodeList relNodes = rels.getElementsByTagNameNS("*", "Relationship");
         for (int i = 0; i < relNodes.getLength(); i++) {
             Element rel = (Element) relNodes.item(i);
-            targetById.put(rel.getAttribute("Id"), resolve("ppt/", rel.getAttribute("Target")));
+            targetById.put(rel.getAttribute("Id"), PartNames.resolve("ppt/presentation.xml", rel.getAttribute("Target")));
         }
         Set<String> listed = new HashSet<>();
         NodeList sldIds = pres.getElementsByTagNameNS(PNS, "sldId");
@@ -77,12 +77,12 @@ public final class PackageIntegrityValidator {
             if (!part.endsWith(".rels") || !part.contains("_rels/")) continue;
             Document rels = doc.getXmlPart(part);
             if (rels == null) continue;
-            String sourceDir = part.substring(0, part.indexOf("_rels/"));
+            String source = PartNames.sourceOf(part);
             NodeList nodes = rels.getElementsByTagNameNS("*", "Relationship");
             for (int i = 0; i < nodes.getLength(); i++) {
                 Element rel = (Element) nodes.item(i);
                 if ("External".equals(rel.getAttribute("TargetMode"))) continue;
-                String resolved = resolve(sourceDir, rel.getAttribute("Target"));
+                String resolved = PartNames.resolve(source, rel.getAttribute("Target"));
                 if (!doc.hasPart(resolved)) {
                     problems.add(part + " " + rel.getAttribute("Id") + " points at missing part " + resolved);
                 }
@@ -132,18 +132,5 @@ public final class PackageIntegrityValidator {
         }
     }
 
-    /** Resolve a relationship Target against the directory of its source part. */
-    static String resolve(String sourceDir, String target) {
-        if (target.startsWith("/")) return target.substring(1);
-        List<String> segments = new ArrayList<>(List.of(sourceDir.split("/")));
-        segments.removeIf(String::isEmpty);
-        for (String s : target.split("/")) {
-            if (s.equals("..")) {
-                if (!segments.isEmpty()) segments.remove(segments.size() - 1);
-            } else if (!s.equals(".") && !s.isEmpty()) {
-                segments.add(s);
-            }
-        }
-        return String.join("/", segments);
-    }
+
 }

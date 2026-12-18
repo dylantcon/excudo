@@ -2,6 +2,7 @@ package com.excudo.core.rendering;
 
 import com.excudo.core.model.MediaElement;
 import com.excudo.core.model.PPTXDocument;
+import com.excudo.core.model.PartNames;
 import com.excudo.core.model.SlideBackground;
 import com.excudo.core.themes.HexColor;
 import com.excudo.core.themes.ResolvedFill;
@@ -66,18 +67,9 @@ public final class SlideBackgroundResolver {
 
     /** The slide's layout part, via its relationships; null if it has none. */
     private static Document layoutOf(PPTXDocument doc, int slideNumber) {
-        Document rels = doc.getXmlPart("ppt/slides/_rels/slide" + slideNumber + ".xml.rels");
-        if (rels == null) return null;
-        org.w3c.dom.NodeList list = rels.getElementsByTagNameNS("*", "Relationship");
-        for (int i = 0; i < list.getLength(); i++) {
-            Element r = (Element) list.item(i);
-            if (!r.getAttribute("Type").endsWith("/slideLayout")) continue;
-            String target = r.getAttribute("Target");
-            String part = target.startsWith("/") ? target.substring(1)
-                : "ppt/" + target.replaceFirst("^\\.\\./", "");
-            return doc.getXmlPart(part);
-        }
-        return null;
+        String part = PartNames.related(doc, "ppt/slides/slide" + slideNumber + ".xml",
+            com.excudo.core.utils.XMLConstants.RelTypes.SLIDE_LAYOUT);
+        return part == null ? null : doc.getXmlPart(part);
     }
 
     private static SlideBackground extract(PPTXDocument doc, Document dom,
@@ -154,11 +146,8 @@ public final class SlideBackgroundResolver {
      *  out of the document's media store, and assemble a BlipImage. */
     private static SlideBackground.BlipImage loadBlipImage(PPTXDocument doc,
                                                             ResolvedFill.BlipFill blip) {
-        Document themeRels = doc.getXmlPart("ppt/theme/_rels/theme1.xml.rels");
-        if (themeRels == null) return null;
-        String target = findRelTarget(themeRels, blip.relId());
-        if (target == null) return null;
-        String partName = resolveRelativePart("ppt/theme", target);
+        String partName = PartNames.relatedById(doc, "ppt/theme/theme1.xml", blip.relId());
+        if (partName == null) return null;
         MediaElement media = doc.getMediaPart(partName);
         if (media == null || media.getData() == null || media.getData().length == 0) {
             return null;
@@ -171,33 +160,6 @@ public final class SlideBackgroundResolver {
         }
         return new SlideBackground.BlipImage(partName, media.getMimeType(),
             media.getData(), shadow, highlight);
-    }
-
-    private static String findRelTarget(Document relsDom, String relId) {
-        if (relId == null) return null;
-        Element root = relsDom.getDocumentElement();
-        if (root == null) return null;
-        NodeList rels = root.getElementsByTagName("Relationship");
-        for (int i = 0; i < rels.getLength(); i++) {
-            Element r = (Element) rels.item(i);
-            if (relId.equals(r.getAttribute("Id"))) {
-                String target = r.getAttribute("Target");
-                return (target == null || target.isEmpty()) ? null : target;
-            }
-        }
-        return null;
-    }
-
-    private static String resolveRelativePart(String baseDir, String target) {
-        if (target.startsWith("/")) return target.substring(1);
-        java.util.Deque<String> stack = new java.util.ArrayDeque<>();
-        for (String s : baseDir.split("/")) if (!s.isEmpty()) stack.addLast(s);
-        for (String seg : target.split("/")) {
-            if (seg.isEmpty() || ".".equals(seg)) continue;
-            if ("..".equals(seg)) { if (!stack.isEmpty()) stack.removeLast(); }
-            else stack.addLast(seg);
-        }
-        return String.join("/", stack);
     }
 
     /** Find the first direct child Element matching the given namespace + localName. */

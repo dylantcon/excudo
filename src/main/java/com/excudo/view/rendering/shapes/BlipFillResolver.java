@@ -51,25 +51,7 @@ public final class BlipFillResolver {
      */
     public static String resolveMediaPartName(PPTXDocument doc, int slideNumber, String rId) {
         if (doc == null || rId == null || slideNumber <= 0) return null;
-        String relsPartName = "ppt/slides/_rels/slide" + slideNumber + ".xml.rels";
-        org.w3c.dom.Document relsDoc = doc.getXmlPart(relsPartName);
-        if (relsDoc == null) return null;
-
-        NodeList rels = relsDoc.getElementsByTagName("Relationship");
-        for (int i = 0; i < rels.getLength(); i++) {
-            Element rel = (Element) rels.item(i);
-            if (rId.equals(rel.getAttribute("Id"))) {
-                String target = rel.getAttribute("Target");
-                if (target == null || target.isEmpty()) continue;
-                if (target.startsWith("../")) {
-                    return "ppt/" + target.substring(3);
-                } else if (target.startsWith("/")) {
-                    return target.substring(1);
-                }
-                return "ppt/slides/" + target;
-            }
-        }
-        return null;
+        return com.excudo.core.model.PartNames.relatedById(doc, "ppt/slides/slide" + slideNumber + ".xml", rId);
     }
 
     /**

@@ -27,7 +27,6 @@ import org.w3c.dom.NodeList;
 public final class TransitionReader {
 
     private static final String PML_NS = com.excudo.core.utils.XMLConstants.Namespaces.PML;
-    private static final String REL_NS = com.excudo.core.utils.XMLConstants.Namespaces.PACKAGE_REL;
     private static final String MASTER_REL_TYPE = com.excudo.core.utils.XMLConstants.RelTypes.SLIDE_MASTER;
 
     private final PPTXOrchestrator orchestrator;
@@ -68,7 +67,8 @@ public final class TransitionReader {
         if (layoutLevel != null) return layoutLevel;
 
         // Fall back to master by following the layout's .rels file.
-        Document masterDom = resolveMasterDom(doc, layoutPartName);
+        String masterPart = com.excudo.core.model.PartNames.related(doc, layoutPartName, MASTER_REL_TYPE);
+        Document masterDom = masterPart == null ? null : doc.getXmlPart(masterPart);
         return extract(masterDom, TransitionDescriptor.Source.MASTER);
     }
 
@@ -132,48 +132,6 @@ public final class TransitionReader {
             if (expected != null && expected.equals(actual)) return t;
         }
         return fallback;
-    }
-
-    /** Walk the layout's .rels file, find the slideMaster relationship,
-     *  resolve to a part key, and return the master DOM. */
-    private Document resolveMasterDom(PPTXDocument doc, String layoutPartName) {
-        int lastSlash = layoutPartName.lastIndexOf('/');
-        if (lastSlash < 0) return null;
-        String dir = layoutPartName.substring(0, lastSlash);           // ppt/slideLayouts
-        String filename = layoutPartName.substring(lastSlash + 1);     // slideLayout2.xml
-        String relsPartName = dir + "/_rels/" + filename + ".rels";
-        Document relsDom = doc.getXmlPart(relsPartName);
-        if (relsDom == null) return null;
-        Element relsRoot = relsDom.getDocumentElement();
-        if (relsRoot == null) return null;
-        NodeList rels = relsRoot.getElementsByTagNameNS(REL_NS, "Relationship");
-        for (int i = 0; i < rels.getLength(); i++) {
-            Element r = (Element) rels.item(i);
-            if (!MASTER_REL_TYPE.equals(r.getAttribute("Type"))) continue;
-            String target = r.getAttribute("Target");
-            if (target == null || target.isEmpty()) continue;
-            String masterPart = resolveRelativePart(dir, target);
-            Document masterDom = doc.getXmlPart(masterPart);
-            if (masterDom != null) return masterDom;
-        }
-        return null;
-    }
-
-    /** Resolve a relationship Target (possibly relative like
-     *  "../slideMasters/slideMaster1.xml") against the base directory
-     *  (e.g., "ppt/slideLayouts") into the absolute part key the
-     *  document uses (e.g., "ppt/slideMasters/slideMaster1.xml"). */
-    private String resolveRelativePart(String baseDir, String target) {
-        if (target.startsWith("/")) return target.substring(1);
-        String[] baseSeg = baseDir.split("/");
-        java.util.Deque<String> stack = new java.util.ArrayDeque<>();
-        for (String s : baseSeg) if (!s.isEmpty()) stack.addLast(s);
-        for (String seg : target.split("/")) {
-            if (seg.isEmpty() || ".".equals(seg)) continue;
-            if ("..".equals(seg)) { if (!stack.isEmpty()) stack.removeLast(); }
-            else stack.addLast(seg);
-        }
-        return String.join("/", stack);
     }
 
     /**
