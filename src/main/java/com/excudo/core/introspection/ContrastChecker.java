@@ -1,5 +1,6 @@
 package com.excudo.core.introspection;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.metrics.LayoutIssue;
 import com.excudo.core.model.PPTXDocument;
 import com.excudo.core.model.ShapeGeometry;
@@ -217,7 +218,7 @@ public final class ContrastChecker {
     }
 
     private static Fill fillOf(Element shape, ThemeManager theme, Map<String, String> clrMap) {
-        Element spPr = child(shape, P, "spPr");
+        Element spPr = Dom.child(shape, P, "spPr");
         if (spPr != null) {
             for (Node n = spPr.getFirstChild(); n != null; n = n.getNextSibling()) {
                 if (!(n instanceof Element e) || !A.equals(e.getNamespaceURI())) continue;
@@ -239,7 +240,7 @@ public final class ContrastChecker {
                             : new Fill(stops, false, null, "shape gradient fill").withAlpha(alphaOf(e));
                     }
                     case "pattFill": {
-                        Element fg = child(e, A, "fgClr");
+                        Element fg = Dom.child(e, A, "fgClr");
                         String c = fg != null ? TextRunInspector.colorOf(fg, theme, clrMap) : null;
                         return c != null ? new Fill(List.of(c), false, null, "shape pattern fill")
                             : new Fill(List.of(), false, "a pattern fill", null);
@@ -249,10 +250,10 @@ public final class ContrastChecker {
                 }
             }
         }
-        if (descendant(child(shape, P, "nvSpPr"), P, "ph") != null) {
+        if (Dom.descendant(Dom.child(shape, P, "nvSpPr"), P, "ph") != null) {
             return Fill.none(); // placeholders without a fill of their own are see-through
         }
-        Element fillRef = descendant(child(shape, P, "style"), A, "fillRef");
+        Element fillRef = Dom.descendant(Dom.child(shape, P, "style"), A, "fillRef");
         if (fillRef != null && !"0".equals(fillRef.getAttribute("idx"))) {
             String c = TextRunInspector.colorOf(fillRef, theme, clrMap);
             if (c != null) return new Fill(List.of(c), false, null, "shape style fill");
@@ -321,17 +322,4 @@ public final class ContrastChecker {
         try { return Integer.parseInt(((Element) c.item(0)).getAttribute("id")); } catch (NumberFormatException e) { return -1; }
     }
 
-    private static Element child(Element parent, String ns, String local) {
-        if (parent == null) return null;
-        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
-            if (n instanceof Element e && local.equals(e.getLocalName()) && ns.equals(e.getNamespaceURI())) return e;
-        }
-        return null;
-    }
-
-    private static Element descendant(Element root, String ns, String local) {
-        if (root == null) return null;
-        NodeList list = root.getElementsByTagNameNS(ns, local);
-        return list.getLength() > 0 ? (Element) list.item(0) : null;
-    }
 }

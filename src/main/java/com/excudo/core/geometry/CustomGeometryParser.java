@@ -1,5 +1,6 @@
 package com.excudo.core.geometry;
 
+import com.excudo.core.utils.Dom;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
@@ -40,13 +41,13 @@ public final class CustomGeometryParser {
         List<GeometryPath> paths = new ArrayList<>();
         GeometryDefinition.TextRect textRect = null;
 
-        for (Element child : childElements(container)) {
-            switch (localName(child)) {
+        for (Element child : Dom.children(container)) {
+            switch (Dom.localName(child)) {
                 case "avLst" -> parseGuideList(child, adjustDefaults);
                 case "gdLst" -> parseGuideList(child, guides);
                 case "pathLst" -> {
-                    for (Element pathEl : childElements(child)) {
-                        if ("path".equals(localName(pathEl))) {
+                    for (Element pathEl : Dom.children(child)) {
+                        if ("path".equals(Dom.localName(pathEl))) {
                             paths.add(parsePath(pathEl));
                         }
                     }
@@ -62,8 +63,8 @@ public final class CustomGeometryParser {
     }
 
     private static void parseGuideList(Element listEl, List<GeometryDefinition.Guide> out) {
-        for (Element gd : childElements(listEl)) {
-            if (!"gd".equals(localName(gd))) continue;
+        for (Element gd : Dom.children(listEl)) {
+            if (!"gd".equals(Dom.localName(gd))) continue;
             out.add(new GeometryDefinition.Guide(gd.getAttribute("name"), gd.getAttribute("fmla")));
         }
     }
@@ -76,8 +77,8 @@ public final class CustomGeometryParser {
         // extrusionOk: 3D hint, ignored.
 
         List<GeometryPath.Command> commands = new ArrayList<>();
-        for (Element cmd : childElements(pathEl)) {
-            switch (localName(cmd)) {
+        for (Element cmd : Dom.children(pathEl)) {
+            switch (Dom.localName(cmd)) {
                 case "moveTo" -> {
                     String[] pt = onePoint(cmd);
                     commands.add(new GeometryPath.MoveTo(pt[0], pt[1]));
@@ -101,7 +102,7 @@ public final class CustomGeometryParser {
                 }
                 case "close" -> commands.add(new GeometryPath.Close());
                 default -> throw new IllegalArgumentException(
-                    "Unknown path command <" + localName(cmd) + ">");
+                    "Unknown path command <" + Dom.localName(cmd) + ">");
             }
         }
         return new GeometryPath(w, h, fill, stroke, commands);
@@ -127,7 +128,7 @@ public final class CustomGeometryParser {
         String v = el.getAttribute(attr);
         if (v == null || v.isEmpty()) {
             throw new IllegalArgumentException(
-                "<" + localName(el) + "> is missing required attribute @" + attr);
+                "<" + Dom.localName(el) + "> is missing required attribute @" + attr);
         }
         return v;
     }
@@ -140,34 +141,19 @@ public final class CustomGeometryParser {
     private static String[][] points(Element cmd, int expected) {
         String[][] out = new String[expected][];
         int n = 0;
-        for (Element pt : childElements(cmd)) {
-            if (!"pt".equals(localName(pt))) continue;
+        for (Element pt : Dom.children(cmd)) {
+            if (!"pt".equals(Dom.localName(pt))) continue;
             if (n == expected) {
                 throw new IllegalArgumentException(
-                    "<" + localName(cmd) + "> has more than " + expected + " <pt> children");
+                    "<" + Dom.localName(cmd) + "> has more than " + expected + " <pt> children");
             }
             out[n++] = new String[]{requireAttr(pt, "x"), requireAttr(pt, "y")};
         }
         if (n != expected) {
             throw new IllegalArgumentException(
-                "<" + localName(cmd) + "> needs " + expected + " <pt> children, found " + n);
+                "<" + Dom.localName(cmd) + "> needs " + expected + " <pt> children, found " + n);
         }
         return out;
     }
 
-    private static List<Element> childElements(Element parent) {
-        List<Element> out = new ArrayList<>();
-        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
-            if (n instanceof Element el) out.add(el);
-        }
-        return out;
-    }
-
-    private static String localName(Element el) {
-        String local = el.getLocalName();
-        if (local != null) return local;
-        String tag = el.getTagName();
-        int colon = tag.indexOf(':');
-        return colon >= 0 ? tag.substring(colon + 1) : tag;
-    }
 }

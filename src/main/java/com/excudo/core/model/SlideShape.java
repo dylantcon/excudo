@@ -1,5 +1,6 @@
 package com.excudo.core.model;
 
+import com.excudo.core.utils.Dom;
 import org.w3c.dom.Element;
 
 /**
@@ -313,9 +314,9 @@ public class SlideShape {
     java.util.List<String> out = new java.util.ArrayList<>();
     if (xmlElement == null) return out;
     for (org.w3c.dom.Node n = xmlElement.getFirstChild(); n != null; n = n.getNextSibling()) {
-      if (!"txBody".equals(localName(n))) continue;
+      if (!"txBody".equals(Dom.localName(n))) continue;
       for (org.w3c.dom.Node p = n.getFirstChild(); p != null; p = p.getNextSibling()) {
-        if (!"p".equals(localName(p))) continue;
+        if (!"p".equals(Dom.localName(p))) continue;
         StringBuilder text = new StringBuilder();
         appendRunText(p, text);
         out.add(text.toString());
@@ -327,19 +328,11 @@ public class SlideShape {
   /** Concatenated text of every a:t under the node. */
   private static void appendRunText(org.w3c.dom.Node node, StringBuilder text) {
     for (org.w3c.dom.Node c = node.getFirstChild(); c != null; c = c.getNextSibling()) {
-      if ("t".equals(localName(c))) text.append(c.getTextContent());
+      if ("t".equals(Dom.localName(c))) text.append(c.getTextContent());
       else if (c.getNodeType() == org.w3c.dom.Node.ELEMENT_NODE) appendRunText(c, text);
     }
   }
 
-  /** Element local name whether or not the DOM was parsed namespace-aware; null for non-elements. */
-  private static String localName(org.w3c.dom.Node n) {
-    if (n.getNodeType() != org.w3c.dom.Node.ELEMENT_NODE) return null;
-    if (n.getLocalName() != null) return n.getLocalName();
-    String name = n.getNodeName();
-    int colon = name.indexOf(':');
-    return colon >= 0 ? name.substring(colon + 1) : name;
-  }
   
   /**
    * Get bullet point content by bullet index (not paragraph index)

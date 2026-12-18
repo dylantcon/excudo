@@ -1,5 +1,6 @@
 package com.excudo.view.rendering.shapes;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.model.PPTXDocument;
 import com.excudo.core.model.MediaElement;
 import com.excudo.core.model.ShapeGeometry;
@@ -105,9 +106,9 @@ public class PictureRenderer implements ModelShapeRenderer {
      */
     private String extractBlipRId(Element shapeElement) {
         if (shapeElement == null) return null;
-        Element blipFill = getChildByLocalName(shapeElement, "blipFill");
+        Element blipFill = Dom.child(shapeElement, "blipFill");
         if (blipFill == null) return null;
-        Element blip = getChildByLocalName(blipFill, "blip");
+        Element blip = Dom.child(blipFill, "blip");
         if (blip == null) return null;
         String rId = blip.getAttribute("r:embed");
         if (rId == null || rId.isEmpty()) {
@@ -134,16 +135,4 @@ public class PictureRenderer implements ModelShapeRenderer {
         surface.fillText(label, bounds.getMinX() + 4, bounds.getMinY() + 14);
     }
 
-    /**
-     * Get a child element by local name (ignoring namespace prefix).
-     */
-    private Element getChildByLocalName(Element parent, String localName) {
-        NodeList children = parent.getChildNodes();
-        for (int i = 0; i < children.getLength(); i++) {
-            if (children.item(i) instanceof Element el) {
-                if (localName.equals(el.getLocalName())) return el;
-            }
-        }
-        return null;
-    }
 }

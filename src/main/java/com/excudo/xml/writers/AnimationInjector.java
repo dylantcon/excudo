@@ -1,5 +1,6 @@
 package com.excudo.xml.writers;
 
+import com.excudo.core.utils.Dom;
 import org.w3c.dom.*;
 import javax.xml.xpath.*;
 import java.util.*;
@@ -635,9 +636,9 @@ public class AnimationInjector implements TimingNodeIdGenerator {
 
       for (int i = 0; i < existingTargets.getLength(); i++) {
         Element target = (Element) existingTargets.item(i);
-        Element txEl = findChildElement(target, "p:txEl");
-        if (txEl != null && (findChildElement(txEl, "p:pRg") != null
-            || findChildElement(txEl, "p:charRg") != null)) {
+        Element txEl = Dom.child(target, "p:txEl");
+        if (txEl != null && (Dom.child(txEl, "p:pRg") != null
+            || Dom.child(txEl, "p:charRg") != null)) {
           // Paragraph or character range: both target part of the text
           existingHasParagraph = true;
         } else {
@@ -692,22 +693,6 @@ public class AnimationInjector implements TimingNodeIdGenerator {
         return el;
       }
       current = current.getParentNode();
-    }
-    return null;
-  }
-
-  /**
-   * Find a direct child element by tag name.
-   */
-  private Element findChildElement(Element parent, String tagName) {
-    NodeList children = parent.getChildNodes();
-    for (int i = 0; i < children.getLength(); i++) {
-      if (children.item(i).getNodeType() == Node.ELEMENT_NODE) {
-        Element child = (Element) children.item(i);
-        if (tagName.equals(child.getNodeName())) {
-          return child;
-        }
-      }
     }
     return null;
   }

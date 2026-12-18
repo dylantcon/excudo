@@ -1,5 +1,6 @@
 package com.excudo.core.model;
 
+import com.excudo.core.utils.Dom;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
@@ -121,18 +122,18 @@ public final class TableModel {
      * merge covering.
      */
     public static TableModel parse(Element tbl) {
-        if (tbl == null || !"tbl".equals(localName(tbl))) {
+        if (tbl == null || !"tbl".equals(Dom.localName(tbl))) {
             throw new IllegalArgumentException("expected an a:tbl element, got "
                 + (tbl == null ? "null" : tbl.getTagName()));
         }
 
-        Properties props = parseProperties(childByLocalName(tbl, "tblPr"));
+        Properties props = parseProperties(Dom.child(tbl, "tblPr"));
 
-        Element grid = childByLocalName(tbl, "tblGrid");
+        Element grid = Dom.child(tbl, "tblGrid");
         if (grid == null) {
             throw new IllegalArgumentException("a:tbl has no a:tblGrid");
         }
-        List<Element> gridCols = childrenByLocalName(grid, "gridCol");
+        List<Element> gridCols = Dom.children(grid, "gridCol");
         if (gridCols.isEmpty()) {
             throw new IllegalArgumentException("a:tblGrid has no a:gridCol columns");
         }
@@ -145,7 +146,7 @@ public final class TableModel {
             }
         }
 
-        List<Element> trs = childrenByLocalName(tbl, "tr");
+        List<Element> trs = Dom.children(tbl, "tr");
         if (trs.isEmpty()) {
             throw new IllegalArgumentException("a:tbl has no a:tr rows");
         }
@@ -156,7 +157,7 @@ public final class TableModel {
             if (h < 0) {
                 throw new IllegalArgumentException("a:tr[" + r + "] height must be >= 0, got " + h);
             }
-            List<Element> tcs = childrenByLocalName(tr, "tc");
+            List<Element> tcs = Dom.children(tr, "tc");
             if (tcs.size() != widths.length) {
                 throw new IllegalArgumentException("a:tr[" + r + "] has " + tcs.size()
                     + " a:tc cells but the grid declares " + widths.length
@@ -178,7 +179,7 @@ public final class TableModel {
             return new Properties(false, false, false, false, false, false, null);
         }
         String styleId = null;
-        Element styleIdEl = childByLocalName(tblPr, "tableStyleId");
+        Element styleIdEl = Dom.child(tblPr, "tableStyleId");
         if (styleIdEl != null) {
             String text = styleIdEl.getTextContent();
             if (text != null && !text.isBlank()) styleId = text.trim();
@@ -197,8 +198,8 @@ public final class TableModel {
         boolean hMerge = boolAttr(tc, "hMerge");
         boolean vMerge = boolAttr(tc, "vMerge");
 
-        Element txBody = childByLocalName(tc, "txBody");
-        Element tcPr = childByLocalName(tc, "tcPr");
+        Element txBody = Dom.child(tc, "txBody");
+        Element tcPr = Dom.child(tc, "tcPr");
 
         Long marL = null, marR = null, marT = null, marB = null;
         String anchor = null;
@@ -211,13 +212,13 @@ public final class TableModel {
             String anchorAttr = tcPr.getAttribute("anchor");
             if (!anchorAttr.isEmpty()) anchor = anchorAttr;
             for (String choice : FILL_CHOICES) {
-                fill = childByLocalName(tcPr, choice);
+                fill = Dom.child(tcPr, choice);
                 if (fill != null) break;
             }
-            lnL = childByLocalName(tcPr, "lnL");
-            lnR = childByLocalName(tcPr, "lnR");
-            lnT = childByLocalName(tcPr, "lnT");
-            lnB = childByLocalName(tcPr, "lnB");
+            lnL = Dom.child(tcPr, "lnL");
+            lnR = Dom.child(tcPr, "lnR");
+            lnT = Dom.child(tcPr, "lnT");
+            lnB = Dom.child(tcPr, "lnB");
         }
         return new Cell(gridSpan, rowSpan, hMerge, vMerge, txBody,
             marL, marR, marT, marB, anchor, fill, lnL, lnR, lnT, lnB);
@@ -274,32 +275,6 @@ public final class TableModel {
     // ====================================================================
     // DOM helpers (namespace-prefix tolerant, plain DOM — no XPath)
     // ====================================================================
-
-    private static String localName(Element el) {
-        String local = el.getLocalName();
-        if (local != null) return local;
-        String tag = el.getTagName();
-        int colon = tag.indexOf(':');
-        return colon < 0 ? tag : tag.substring(colon + 1);
-    }
-
-    private static Element childByLocalName(Element parent, String local) {
-        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
-            if (n instanceof Element el && local.equals(localName(el))) return el;
-        }
-        return null;
-    }
-
-    private static List<Element> childrenByLocalName(Element parent, String local) {
-        List<Element> out = new ArrayList<>();
-        NodeList kids = parent.getChildNodes();
-        for (int i = 0; i < kids.getLength(); i++) {
-            if (kids.item(i) instanceof Element el && local.equals(localName(el))) {
-                out.add(el);
-            }
-        }
-        return out;
-    }
 
     private static boolean boolAttr(Element el, String name) {
         String v = el.getAttribute(name);

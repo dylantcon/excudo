@@ -1,5 +1,6 @@
 package com.excudo.core.synthesis;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.introspection.LayoutBaseline;
 import com.excudo.core.introspection.SlideIntrospector;
 import com.excudo.core.introspection.TransitionDescriptor;
@@ -145,9 +146,9 @@ public final class SlideStateBuilder {
     private com.excudo.core.model.BlipRef extractBlipRef(SlideShape s, int slideNumber) {
         if (s == null || s.getXmlElement() == null) return null;
         org.w3c.dom.Element root = s.getXmlElement();
-        org.w3c.dom.Element blipFill = firstDescendantElement(root, "blipFill");
+        org.w3c.dom.Element blipFill = Dom.descendant(root, "blipFill");
         if (blipFill == null) return null;
-        org.w3c.dom.Element blip = firstDescendantElement(blipFill, "blip");
+        org.w3c.dom.Element blip = Dom.descendant(blipFill, "blip");
         if (blip == null) return null;
 
         String rId = blip.getAttribute("r:embed");
@@ -171,7 +172,7 @@ public final class SlideStateBuilder {
         // srcRect: <a:srcRect l="..." t="..." r="..." b="..."/> -- a:srcRect
         // sits as a child of blipFill, NOT blip. Round-trip the attributes
         // verbatim so cropping intent survives.
-        org.w3c.dom.Element srcRectEl = firstDescendantElement(blipFill, "srcRect");
+        org.w3c.dom.Element srcRectEl = Dom.descendant(blipFill, "srcRect");
         String srcRect = srcRectEl == null ? null
             : "l=" + srcRectEl.getAttribute("l")
             + " t=" + srcRectEl.getAttribute("t")
@@ -216,17 +217,17 @@ public final class SlideStateBuilder {
 
         String connectorType = mapPresetToType(findPresetGeom(root));
 
-        org.w3c.dom.Element nvCxnSpPr = firstDescendantElement(root, "nvCxnSpPr");
+        org.w3c.dom.Element nvCxnSpPr = Dom.descendant(root, "nvCxnSpPr");
         Integer startSpid = null, startIdx = null, endSpid = null, endIdx = null;
         if (nvCxnSpPr != null) {
-            org.w3c.dom.Element cNvCxn = firstDescendantElement(nvCxnSpPr, "cNvCxnSpPr");
+            org.w3c.dom.Element cNvCxn = Dom.descendant(nvCxnSpPr, "cNvCxnSpPr");
             if (cNvCxn != null) {
-                org.w3c.dom.Element st = firstDescendantElement(cNvCxn, "stCxn");
+                org.w3c.dom.Element st = Dom.descendant(cNvCxn, "stCxn");
                 if (st != null) {
                     startSpid = parseIntOrNull(st.getAttribute("id"));
                     startIdx  = parseIntOrNull(st.getAttribute("idx"));
                 }
-                org.w3c.dom.Element en = firstDescendantElement(cNvCxn, "endCxn");
+                org.w3c.dom.Element en = Dom.descendant(cNvCxn, "endCxn");
                 if (en != null) {
                     endSpid = parseIntOrNull(en.getAttribute("id"));
                     endIdx  = parseIntOrNull(en.getAttribute("idx"));
@@ -234,7 +235,7 @@ public final class SlideStateBuilder {
             }
         }
 
-        org.w3c.dom.Element ln = firstDescendantElement(firstDescendantElement(root, "spPr"), "ln");
+        org.w3c.dom.Element ln = Dom.descendant(Dom.descendant(root, "spPr"), "ln");
         String headEnd = ln != null ? lineEndType(ln, "headEnd") : null;
         String tailEnd = ln != null ? lineEndType(ln, "tailEnd") : null;
 
@@ -260,15 +261,15 @@ public final class SlideStateBuilder {
                 || s.getGeometry() == null) return null;
         String path = com.excudo.core.model.OpenPaths.pathOf(root, s.getGeometry().getWidth(), s.getGeometry().getHeight());
         if (path == null) return null;
-        org.w3c.dom.Element ln = firstDescendantElement(firstDescendantElement(root, "spPr"), "ln");
+        org.w3c.dom.Element ln = Dom.descendant(Dom.descendant(root, "spPr"), "ln");
         return new com.excudo.core.model.ConnectorAttachment("line", null, null, null, null,
             ln != null ? lineEndType(ln, "headEnd") : null, ln != null ? lineEndType(ln, "tailEnd") : null, path);
     }
 
     private static String findPresetGeom(org.w3c.dom.Element shape) {
-        org.w3c.dom.Element spPr = firstDescendantElement(shape, "spPr");
+        org.w3c.dom.Element spPr = Dom.descendant(shape, "spPr");
         if (spPr == null) return null;
-        org.w3c.dom.Element prst = firstDescendantElement(spPr, "prstGeom");
+        org.w3c.dom.Element prst = Dom.descendant(spPr, "prstGeom");
         if (prst == null) return null;
         String attr = prst.getAttribute("prst");
         return attr.isEmpty() ? null : attr;
@@ -289,7 +290,7 @@ public final class SlideStateBuilder {
     }
 
     private static String lineEndType(org.w3c.dom.Element ln, String localName) {
-        org.w3c.dom.Element end = firstDescendantElement(ln, localName);
+        org.w3c.dom.Element end = Dom.descendant(ln, localName);
         if (end == null) return null;
         String t = end.getAttribute("type");
         return t.isEmpty() ? null : t;
@@ -298,12 +299,6 @@ public final class SlideStateBuilder {
     private static Integer parseIntOrNull(String s) {
         if (s == null || s.isEmpty()) return null;
         try { return Integer.parseInt(s); } catch (NumberFormatException e) { return null; }
-    }
-
-    private static org.w3c.dom.Element firstDescendantElement(org.w3c.dom.Element parent, String localName) {
-        if (parent == null) return null;
-        org.w3c.dom.NodeList kids = parent.getElementsByTagNameNS("*", localName);
-        return kids.getLength() > 0 ? (org.w3c.dom.Element) kids.item(0) : null;
     }
 
 }

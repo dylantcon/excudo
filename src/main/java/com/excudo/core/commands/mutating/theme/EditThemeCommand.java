@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.theme;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -102,14 +103,14 @@ public class EditThemeCommand implements Command, ReportsNotes {
                 Document theme = doc.getXmlPart(part);
                 Element root = theme.getDocumentElement();
                 if (slot != null) {
-                    Element el = first(first(root, "clrScheme"), slot);
+                    Element el = Dom.descendant(Dom.descendant(root, A, "clrScheme"), A, slot);
                     if (el == null) throw new IllegalStateException(part + " has no " + slot + " colour");
                     while (el.getFirstChild() != null) el.removeChild(el.getFirstChild());
                     Element srgb = theme.createElementNS(A, "a:srgbClr");
                     srgb.setAttribute("val", hex);
                     el.appendChild(srgb);
                 } else if (fontKind != null) {
-                    Element latin = first(first(first(root, "fontScheme"), fontKind), "latin");
+                    Element latin = Dom.descendant(Dom.descendant(Dom.descendant(root, A, "fontScheme"), A, fontKind), A, "latin");
                     if (latin == null) throw new IllegalStateException(part + " has no " + fontKind);
                     latin.setAttribute("typeface", value);
                 } else {
@@ -143,12 +144,6 @@ public class EditThemeCommand implements Command, ReportsNotes {
         }
         out.removeIf(p -> doc.getXmlPart(p) == null);
         return out;
-    }
-
-    private static Element first(Element parent, String local) {
-        if (parent == null) return null;
-        NodeList l = parent.getElementsByTagNameNS(A, local);
-        return l.getLength() == 0 ? null : (Element) l.item(0);
     }
 
     @Override

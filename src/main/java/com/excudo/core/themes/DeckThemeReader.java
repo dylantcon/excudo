@@ -1,5 +1,6 @@
 package com.excudo.core.themes;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.utils.XMLConstants;
 import com.excudo.core.model.PartNames;
 import com.excudo.core.model.PPTXDocument;
@@ -41,29 +42,29 @@ public final class DeckThemeReader {
         if (theme == null) throw new IllegalArgumentException("The slide master has no theme");
 
         Map<String, String> colors = new LinkedHashMap<>();
-        Element clrScheme = first(theme.getDocumentElement(), A, "clrScheme");
+        Element clrScheme = Dom.descendant(theme.getDocumentElement(), A, "clrScheme");
         for (String name : COLORS) {
-            Element slot = clrScheme == null ? null : first(clrScheme, A, name);
+            Element slot = clrScheme == null ? null : Dom.descendant(clrScheme, A, name);
             String hex = slot == null ? null : hexOf(slot);
             if (hex == null) throw new IllegalArgumentException("The theme's " + name + " colour can't be read");
             colors.put(name, hex);
         }
-        Element fontScheme = first(theme.getDocumentElement(), A, "fontScheme");
+        Element fontScheme = Dom.descendant(theme.getDocumentElement(), A, "fontScheme");
         String major = typeface(fontScheme, "majorFont"), minor = typeface(fontScheme, "minorFont");
 
         Element root = master.getDocumentElement();
-        Element clrMap = first(root, P, "clrMap");
+        Element clrMap = Dom.descendant(root, P, "clrMap");
         boolean dark = clrMap != null && "dk1".equals(clrMap.getAttribute("bg1"));
         int bgIndex = 1;
-        Element bg = first(root, P, "bg");
-        Element bgRef = bg == null ? null : first(bg, P, "bgRef");
+        Element bg = Dom.descendant(root, P, "bg");
+        Element bgRef = bg == null ? null : Dom.descendant(bg, P, "bgRef");
         if (bgRef != null) {
             try {
                 bgIndex = Math.max(1, Integer.parseInt(bgRef.getAttribute("idx")) - 1000);
             } catch (NumberFormatException ignored) {
                 // keep the default
             }
-        } else if (bg != null && first(bg, P, "bgPr") != null) {
+        } else if (bg != null && Dom.descendant(bg, P, "bgPr") != null) {
             notes.add("the master's own background colour (edit-master-bg with a hex colour) isn't part of a theme; "
                 + "the theme keeps its background style instead");
         }
@@ -93,7 +94,7 @@ public final class DeckThemeReader {
 
     private static LayoutDefinition layout(Document layout, String part, Map<String, long[]> masterBoxes) {
         Element root = layout.getDocumentElement();
-        Element cSld = first(root, P, "cSld");
+        Element cSld = Dom.descendant(root, P, "cSld");
         String name = cSld != null ? cSld.getAttribute("name") : "";
         LayoutDefinition.LayoutType type = LayoutDefinition.LayoutType.BLANK;
         for (LayoutDefinition.LayoutType t : LayoutDefinition.LayoutType.values()) {
@@ -103,7 +104,7 @@ public final class DeckThemeReader {
         NodeList shapes = root.getElementsByTagNameNS(P, "sp");
         for (int i = 0; i < shapes.getLength(); i++) {
             Element sp = (Element) shapes.item(i);
-            Element ph = first(sp, P, "ph");
+            Element ph = Dom.descendant(sp, P, "ph");
             if (ph == null) continue;
             String phType = ph.getAttribute("type").isEmpty() ? "body" : ph.getAttribute("type");
             Integer idx = ph.getAttribute("idx").isEmpty() ? null : Integer.valueOf(ph.getAttribute("idx"));
@@ -122,7 +123,7 @@ public final class DeckThemeReader {
         NodeList shapes = master.getElementsByTagNameNS(P, "sp");
         for (int i = 0; i < shapes.getLength(); i++) {
             Element sp = (Element) shapes.item(i);
-            Element ph = first(sp, P, "ph");
+            Element ph = Dom.descendant(sp, P, "ph");
             long[] box = boxOf(sp);
             if (ph != null && box != null) out.putIfAbsent(ph.getAttribute("type").isEmpty() ? "body" : ph.getAttribute("type"), box);
         }
@@ -134,8 +135,8 @@ public final class DeckThemeReader {
         NodeList xfrms = sp.getElementsByTagNameNS(A, "xfrm");
         if (xfrms.getLength() == 0) return null;
         Element xfrm = (Element) xfrms.item(0);
-        off = first(xfrm, A, "off");
-        ext = first(xfrm, A, "ext");
+        off = Dom.descendant(xfrm, A, "off");
+        ext = Dom.descendant(xfrm, A, "ext");
         if (off == null || ext == null) return null;
         return new long[] {Long.parseLong(off.getAttribute("x")), Long.parseLong(off.getAttribute("y")),
             Long.parseLong(ext.getAttribute("cx")), Long.parseLong(ext.getAttribute("cy"))};
@@ -153,8 +154,8 @@ public final class DeckThemeReader {
     }
 
     private static String typeface(Element fontScheme, String which) {
-        Element font = fontScheme == null ? null : first(fontScheme, A, which);
-        Element latin = font == null ? null : first(font, A, "latin");
+        Element font = fontScheme == null ? null : Dom.descendant(fontScheme, A, which);
+        Element latin = font == null ? null : Dom.descendant(font, A, "latin");
         return latin == null || latin.getAttribute("typeface").isBlank() ? null : latin.getAttribute("typeface");
     }
 
@@ -174,9 +175,4 @@ public final class DeckThemeReader {
         return digits.isEmpty() ? 0 : Integer.parseInt(digits.substring(Math.max(0, digits.length() - 6)));
     }
 
-    private static Element first(Element parent, String ns, String local) {
-        if (parent == null) return null;
-        NodeList l = parent.getElementsByTagNameNS(ns, local);
-        return l.getLength() == 0 ? null : (Element) l.item(0);
-    }
 }

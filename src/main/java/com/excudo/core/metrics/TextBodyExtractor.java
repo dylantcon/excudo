@@ -1,5 +1,6 @@
 package com.excudo.core.metrics;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.model.*;
 import com.excudo.core.utils.XMLConstants;
 import org.w3c.dom.Element;
@@ -28,7 +29,7 @@ public final class TextBodyExtractor {
         TextBody.Builder builder = TextBody.builder();
 
         // Parse a:bodyPr
-        Element bodyPr = getFirstChild(txBody, "a:bodyPr");
+        Element bodyPr = Dom.child(txBody, "a:bodyPr");
         if (bodyPr != null) {
             builder.bodyProperties(extractBodyProperties(bodyPr));
         }
@@ -52,8 +53,8 @@ public final class TextBodyExtractor {
     public static TextBody extractFromShape(Element shapeElement) {
         if (shapeElement == null) return null;
         // Try both prefixed and unprefixed name
-        Element txBody = getFirstChild(shapeElement, "p:txBody");
-        if (txBody == null) txBody = getFirstChild(shapeElement, "txBody");
+        Element txBody = Dom.child(shapeElement, "p:txBody");
+        if (txBody == null) txBody = Dom.child(shapeElement, "txBody");
         if (txBody == null) return null;
         return extract(txBody);
     }
@@ -89,16 +90,16 @@ public final class TextBodyExtractor {
         if ("1".equals(rtlCol)) builder.rtlCol(true);
 
         // Autofit child elements
-        if (getFirstChild(bodyPr, "a:normAutofit") != null) {
+        if (Dom.child(bodyPr, "a:normAutofit") != null) {
             builder.autofit(AutofitType.NORMAL);
-            Element normAutofit = getFirstChild(bodyPr, "a:normAutofit");
+            Element normAutofit = Dom.child(bodyPr, "a:normAutofit");
             String fontScale = normAutofit.getAttribute("fontScale");
             if (!fontScale.isEmpty()) builder.fontScale(Integer.parseInt(fontScale));
             String lnSpcReduction = normAutofit.getAttribute("lnSpcReduction");
             if (!lnSpcReduction.isEmpty()) builder.lnSpcReduction(Integer.parseInt(lnSpcReduction));
-        } else if (getFirstChild(bodyPr, "a:spAutoFit") != null) {
+        } else if (Dom.child(bodyPr, "a:spAutoFit") != null) {
             builder.autofit(AutofitType.SHAPE);
-        } else if (getFirstChild(bodyPr, "a:noAutofit") != null) {
+        } else if (Dom.child(bodyPr, "a:noAutofit") != null) {
             builder.autofit(AutofitType.NONE);
         }
 
@@ -109,7 +110,7 @@ public final class TextBodyExtractor {
         TextParagraph.Builder builder = TextParagraph.builder();
 
         // Parse a:pPr
-        Element pPr = getFirstChild(p, "a:pPr");
+        Element pPr = Dom.child(p, "a:pPr");
         if (pPr != null) {
             extractParagraphProperties(pPr, builder);
         } else {
@@ -259,9 +260,9 @@ public final class TextBodyExtractor {
         if (latinLnBrk != null) builder.latinLineBreak(latinLnBrk);
 
         // Line spacing
-        Element lnSpc = getFirstChild(pPr, "a:lnSpc");
+        Element lnSpc = Dom.child(pPr, "a:lnSpc");
         if (lnSpc != null) {
-            Element spcPct = getFirstChild(lnSpc, "a:spcPct");
+            Element spcPct = Dom.child(lnSpc, "a:spcPct");
             if (spcPct != null) {
                 String val = spcPct.getAttribute("val");
                 if (!val.isEmpty()) builder.lineSpacing(Integer.parseInt(val));
@@ -269,9 +270,9 @@ public final class TextBodyExtractor {
         }
 
         // Space before
-        Element spcBef = getFirstChild(pPr, "a:spcBef");
+        Element spcBef = Dom.child(pPr, "a:spcBef");
         if (spcBef != null) {
-            Element spcPts = getFirstChild(spcBef, "a:spcPts");
+            Element spcPts = Dom.child(spcBef, "a:spcPts");
             if (spcPts != null) {
                 String val = spcPts.getAttribute("val");
                 if (!val.isEmpty()) builder.spaceBefore(Integer.parseInt(val));
@@ -279,9 +280,9 @@ public final class TextBodyExtractor {
         }
 
         // Space after
-        Element spcAft = getFirstChild(pPr, "a:spcAft");
+        Element spcAft = Dom.child(pPr, "a:spcAft");
         if (spcAft != null) {
-            Element spcPts = getFirstChild(spcAft, "a:spcPts");
+            Element spcPts = Dom.child(spcAft, "a:spcPts");
             if (spcPts != null) {
                 String val = spcPts.getAttribute("val");
                 if (!val.isEmpty()) builder.spaceAfter(Integer.parseInt(val));
@@ -289,13 +290,13 @@ public final class TextBodyExtractor {
         }
 
         // Bullet color (a:buClr) — applies to whichever bullet kind follows
-        Element buClr = getFirstChild(pPr, "a:buClr");
+        Element buClr = Dom.child(pPr, "a:buClr");
         if (buClr != null) {
-            Element schemeClr = getFirstChild(buClr, "a:schemeClr");
+            Element schemeClr = Dom.child(buClr, "a:schemeClr");
             if (schemeClr != null) {
                 builder.bulletColor(TextColor.scheme(schemeClr.getAttribute("val")));
             } else {
-                Element srgbClr = getFirstChild(buClr, "a:srgbClr");
+                Element srgbClr = Dom.child(buClr, "a:srgbClr");
                 if (srgbClr != null) {
                     builder.bulletColor(TextColor.hex(srgbClr.getAttribute("val")));
                 }
@@ -303,7 +304,7 @@ public final class TextBodyExtractor {
         }
 
         // Bullet size (a:buSzPct, thousandths of a percent of the run size)
-        Element buSzPct = getFirstChild(pPr, "a:buSzPct");
+        Element buSzPct = Dom.child(pPr, "a:buSzPct");
         if (buSzPct != null) {
             String val = buSzPct.getAttribute("val");
             if (!val.isEmpty()) {
@@ -313,10 +314,10 @@ public final class TextBodyExtractor {
         }
 
         // Bullet: character
-        Element buChar = getFirstChild(pPr, "a:buChar");
+        Element buChar = Dom.child(pPr, "a:buChar");
         if (buChar != null) {
             String ch = buChar.getAttribute("char");
-            Element buFont = getFirstChild(pPr, "a:buFont");
+            Element buFont = Dom.child(pPr, "a:buFont");
             if (buFont != null) {
                 String typeface = buFont.getAttribute("typeface");
                 String panose = buFont.getAttribute("panose");
@@ -334,15 +335,15 @@ public final class TextBodyExtractor {
         }
 
         // Bullet: autonumber
-        Element buAutoNum = getFirstChild(pPr, "a:buAutoNum");
+        Element buAutoNum = Dom.child(pPr, "a:buAutoNum");
         if (buAutoNum != null) {
             builder.autonumber(buAutoNum.getAttribute("type"));
         }
 
         // Bullet: picture (a:buBlip > a:blip r:embed)
-        Element buBlip = getFirstChild(pPr, "a:buBlip");
+        Element buBlip = Dom.child(pPr, "a:buBlip");
         if (buBlip != null) {
-            Element blip = getFirstChild(buBlip, "a:blip");
+            Element blip = Dom.child(buBlip, "a:blip");
             if (blip != null) {
                 String embed = blip.getAttributeNS(XMLConstants.RELATIONSHIPS_NS, "embed");
                 if (embed == null || embed.isEmpty()) embed = blip.getAttribute("r:embed");
@@ -353,7 +354,7 @@ public final class TextBodyExtractor {
         }
 
         // Bullet: explicit none
-        Element buNone = getFirstChild(pPr, "a:buNone");
+        Element buNone = Dom.child(pPr, "a:buNone");
 
         // If no bullet element at all (no buChar, no buAutoNum, no buBlip,
         // no buNone), default to INHERITED -- the paragraph inherits
@@ -365,7 +366,7 @@ public final class TextBodyExtractor {
         }
 
         // tabLst: read each a:tab child into the paragraph's TabStop list.
-        Element tabLst = getFirstChild(pPr, "a:tabLst");
+        Element tabLst = Dom.child(pPr, "a:tabLst");
         if (tabLst != null) {
             NodeList tabs = tabLst.getChildNodes();
             for (int i = 0; i < tabs.getLength(); i++) {
@@ -384,13 +385,13 @@ public final class TextBodyExtractor {
     }
 
     private static TextRun extractRun(Element r) {
-        Element t = getFirstChild(r, "a:t");
+        Element t = Dom.child(r, "a:t");
         if (t == null) return null;
         String text = t.getTextContent();
 
         TextRun.Builder builder = TextRun.builder(text);
 
-        Element rPr = getFirstChild(r, "a:rPr");
+        Element rPr = Dom.child(r, "a:rPr");
         if (rPr != null) {
             String lang = rPr.getAttribute("lang");
             if (!lang.isEmpty()) builder.language(lang);
@@ -432,16 +433,16 @@ public final class TextBodyExtractor {
             }
 
             // Color: solidFill
-            Element solidFill = getFirstChild(rPr, "a:solidFill");
+            Element solidFill = Dom.child(rPr, "a:solidFill");
             if (solidFill != null) {
-                Element schemeClr = getFirstChild(solidFill, "a:schemeClr");
-                Element srgbClr = schemeClr == null ? getFirstChild(solidFill, "a:srgbClr") : null;
+                Element schemeClr = Dom.child(solidFill, "a:schemeClr");
+                Element srgbClr = schemeClr == null ? Dom.child(solidFill, "a:srgbClr") : null;
                 Element clr = schemeClr != null ? schemeClr : srgbClr;
                 if (clr != null) {
                     TextColor c = schemeClr != null ? TextColor.scheme(clr.getAttribute("val"))
                         : TextColor.hex(clr.getAttribute("val"));
                     // How opaque (dim writes it), so it survives a round trip and the renderer sees it
-                    Element alpha = getFirstChild(clr, "a:alpha");
+                    Element alpha = Dom.child(clr, "a:alpha");
                     if (alpha != null) {
                         try { c = c.withAlpha(Integer.parseInt(alpha.getAttribute("val"))); }
                         catch (NumberFormatException ignored) { /* malformed, skip */ }
@@ -451,7 +452,7 @@ public final class TextBodyExtractor {
             }
 
             // Font family: a:latin
-            Element latin = getFirstChild(rPr, "a:latin");
+            Element latin = Dom.child(rPr, "a:latin");
             if (latin != null) {
                 String typeface = latin.getAttribute("typeface");
                 if (!typeface.isEmpty()) builder.fontFamily(typeface);
@@ -482,24 +483,4 @@ public final class TextBodyExtractor {
         return null;
     }
 
-    private static Element getFirstChild(Element parent, String qualifiedName) {
-        // Strip prefix for localName comparison (e.g. "a:bodyPr" -> "bodyPr")
-        String localPart = qualifiedName.contains(":")
-            ? qualifiedName.substring(qualifiedName.indexOf(':') + 1)
-            : qualifiedName;
-
-        NodeList children = parent.getChildNodes();
-        for (int i = 0; i < children.getLength(); i++) {
-            Node child = children.item(i);
-            if (child instanceof Element el) {
-                String elLocal = el.getLocalName();
-                String elName = el.getNodeName();
-                if (localPart.equals(elLocal) || qualifiedName.equals(elName)
-                        || qualifiedName.equals(elLocal)) {
-                    return el;
-                }
-            }
-        }
-        return null;
-    }
 }

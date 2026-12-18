@@ -1,5 +1,6 @@
 package com.excudo.view.rendering.tables;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.model.TextColor;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -71,22 +72,22 @@ final class TableStyle {
     static TableStyle parse(Element tblStyle) {
         if (tblStyle == null) throw new IllegalArgumentException("null a:tblStyle");
         return new TableStyle(
-            parsePart(child(tblStyle, "wholeTbl")),
-            parsePart(child(tblStyle, "band1H")),
-            parsePart(child(tblStyle, "band2H")),
-            parsePart(child(tblStyle, "band1V")),
-            parsePart(child(tblStyle, "band2V")),
-            parsePart(child(tblStyle, "firstCol")),
-            parsePart(child(tblStyle, "lastCol")),
-            parsePart(child(tblStyle, "firstRow")),
-            parsePart(child(tblStyle, "lastRow")));
+            parsePart(Dom.child(tblStyle, "wholeTbl")),
+            parsePart(Dom.child(tblStyle, "band1H")),
+            parsePart(Dom.child(tblStyle, "band2H")),
+            parsePart(Dom.child(tblStyle, "band1V")),
+            parsePart(Dom.child(tblStyle, "band2V")),
+            parsePart(Dom.child(tblStyle, "firstCol")),
+            parsePart(Dom.child(tblStyle, "lastCol")),
+            parsePart(Dom.child(tblStyle, "firstRow")),
+            parsePart(Dom.child(tblStyle, "lastRow")));
     }
 
     private static Part parsePart(Element partEl) {
         if (partEl == null) return null;
 
         TextProps text = null;
-        Element tcTxStyle = child(partEl, "tcTxStyle");
+        Element tcTxStyle = Dom.child(partEl, "tcTxStyle");
         if (tcTxStyle != null) {
             // ST_OnOffStyleType: on / off / def (def = inherit = null).
             Boolean bold = switch (tcTxStyle.getAttribute("b")) {
@@ -95,15 +96,15 @@ final class TableStyle {
                 default -> null;
             };
             String fontRefIdx = null;
-            Element fontRef = child(tcTxStyle, "fontRef");
+            Element fontRef = Dom.child(tcTxStyle, "fontRef");
             if (fontRef != null && !fontRef.getAttribute("idx").isEmpty()) {
                 fontRefIdx = fontRef.getAttribute("idx");
             }
             // Text color is a DIRECT color-choice child of tcTxStyle --
             // fontRef carries its own nested color that must not leak.
             TextColor color = null;
-            Element srgb = child(tcTxStyle, "srgbClr");
-            Element scheme = child(tcTxStyle, "schemeClr");
+            Element srgb = Dom.child(tcTxStyle, "srgbClr");
+            Element scheme = Dom.child(tcTxStyle, "schemeClr");
             if (srgb != null && !srgb.getAttribute("val").isEmpty()) {
                 color = TextColor.hex(srgb.getAttribute("val"));
             } else if (scheme != null && !scheme.getAttribute("val").isEmpty()) {
@@ -114,16 +115,16 @@ final class TableStyle {
 
         Borders borders = Borders.EMPTY;
         Element fill = null;
-        Element tcStyle = child(partEl, "tcStyle");
+        Element tcStyle = Dom.child(partEl, "tcStyle");
         if (tcStyle != null) {
-            Element tcBdr = child(tcStyle, "tcBdr");
+            Element tcBdr = Dom.child(tcStyle, "tcBdr");
             if (tcBdr != null) {
                 borders = new Borders(
-                    lnOf(child(tcBdr, "left")), lnOf(child(tcBdr, "right")),
-                    lnOf(child(tcBdr, "top")), lnOf(child(tcBdr, "bottom")),
-                    lnOf(child(tcBdr, "insideH")), lnOf(child(tcBdr, "insideV")));
+                    lnOf(Dom.child(tcBdr, "left")), lnOf(Dom.child(tcBdr, "right")),
+                    lnOf(Dom.child(tcBdr, "top")), lnOf(Dom.child(tcBdr, "bottom")),
+                    lnOf(Dom.child(tcBdr, "insideH")), lnOf(Dom.child(tcBdr, "insideV")));
             }
-            Element fillEl = child(tcStyle, "fill");
+            Element fillEl = Dom.child(tcStyle, "fill");
             if (fillEl != null) {
                 // CT_FillProperties: the fill choice is fill's only child.
                 for (Node n = fillEl.getFirstChild(); n != null; n = n.getNextSibling()) {
@@ -135,22 +136,7 @@ final class TableStyle {
     }
 
     private static Element lnOf(Element borderWrapper) {
-        return borderWrapper == null ? null : child(borderWrapper, "ln");
+        return borderWrapper == null ? null : Dom.child(borderWrapper, "ln");
     }
 
-    private static Element child(Element parent, String local) {
-        if (parent == null) return null;
-        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
-            if (n instanceof Element el) {
-                String name = el.getLocalName();
-                if (name == null) {
-                    String tag = el.getTagName();
-                    int colon = tag.indexOf(':');
-                    name = colon < 0 ? tag : tag.substring(colon + 1);
-                }
-                if (local.equals(name)) return el;
-            }
-        }
-        return null;
-    }
 }

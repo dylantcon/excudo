@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.geometry.TravelPath;
 import com.excudo.core.model.ShapeGeometry;
 import com.excudo.core.model.ShapeRegistry;
@@ -47,10 +48,10 @@ public final class MotionPaths {
             route = alongPath(other);
         } else if (isLine(other)) {
             Element xml = other.getXmlElement();
-            Element xfrm = firstElement(xml, "xfrm");
-            Element geom = firstElement(xml, "prstGeom");
+            Element xfrm = Dom.descendant(xml, "xfrm");
+            Element geom = Dom.descendant(xml, "prstGeom");
             double adj = 0.5;
-            Element gd = firstElement(geom, "gd");
+            Element gd = Dom.descendant(geom, "gd");
             if (gd != null && gd.getAttribute("fmla").startsWith("val ")) {
                 Percent bend = Percent.ooxml(gd.getAttribute("fmla").substring(4));
                 if (bend != null) adj = bend.fraction();
@@ -96,8 +97,8 @@ public final class MotionPaths {
             return reverse ? along.end() : along.start();
         }
         Element xml = line.getXmlElement();
-        Element xfrm = firstElement(xml, "xfrm");
-        Element geom = firstElement(xml, "prstGeom");
+        Element xfrm = Dom.descendant(xml, "xfrm");
+        Element geom = Dom.descendant(xml, "prstGeom");
         Angle rot = xfrm != null ? Angle.ooxml(xfrm.getAttribute("rot")) : null;
         ShapeGeometry g = line.getGeometry();
         TravelPath.Route route = TravelPath.alongConnector(geom != null ? geom.getAttribute("prst") : "", g.getX(), g.getY(),
@@ -109,7 +110,7 @@ public final class MotionPaths {
     /** Whether the shape is a line or connector (a route), rather than an outline to go round. */
     public static boolean isLine(SlideShape shape) {
         Element xml = shape.getXmlElement();
-        Element geom = firstElement(xml, "prstGeom");
+        Element geom = Dom.descendant(xml, "prstGeom");
         String prst = geom != null ? geom.getAttribute("prst") : "";
         return (xml != null && "cxnSp".equals(xml.getLocalName())) || prst.equals("line")
             || com.excudo.core.model.OpenPaths.isOpenPath(xml)
@@ -141,7 +142,7 @@ public final class MotionPaths {
     }
 
     private static boolean isRound(SlideShape shape) {
-        Element geom = firstElement(shape.getXmlElement(), "prstGeom");
+        Element geom = Dom.descendant(shape.getXmlElement(), "prstGeom");
         String prst = geom != null ? geom.getAttribute("prst") : "";
         return prst.equals("ellipse") || prst.equals("donut") || prst.equals("pie") || prst.equals("arc");
     }
@@ -150,9 +151,4 @@ public final class MotionPaths {
         return SlideSize.of(orchestrator.getContext().map(c -> c.getDocument()).orElse(null));
     }
 
-    private static Element firstElement(Element in, String local) {
-        if (in == null) return null;
-        NodeList l = in.getElementsByTagNameNS("*", local);
-        return l.getLength() == 0 ? null : (Element) l.item(0);
-    }
 }

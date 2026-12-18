@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -128,12 +129,12 @@ public class SetGlowCommand implements Command, ReportsNotes {
                 }
             }
             case "sp", "cxnSp", "pic" -> {
-                Element spPr = child(shape, P, "spPr");
+                Element spPr = Dom.child(shape, P, "spPr");
                 if (spPr == null) return;
                 shapes++;
                 keep(spPr);
-                Element effectLst = child(spPr, A, "effectLst");
-                Element glow = effectLst == null ? null : child(effectLst, A, "glow");
+                Element effectLst = Dom.child(spPr, A, "effectLst");
+                Element glow = effectLst == null ? null : Dom.child(effectLst, A, "glow");
                 if (removing()) {
                     if (glow != null) effectLst.removeChild(glow);
                     return;
@@ -169,13 +170,6 @@ public class SetGlowCommand implements Command, ReportsNotes {
         Set<String> wanted = Set.of(names);
         for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
             if (n instanceof Element e && wanted.contains(e.getLocalName())) return e;
-        }
-        return null;
-    }
-
-    private static Element child(Element parent, String ns, String name) {
-        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
-            if (n instanceof Element e && ns.equals(e.getNamespaceURI()) && name.equals(e.getLocalName())) return e;
         }
         return null;
     }

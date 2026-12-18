@@ -1,5 +1,6 @@
 package com.excudo.core.introspection;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.model.FillType;
 import com.excudo.core.model.PPTXDocument;
 import com.excudo.core.model.ParsedSlideData;
@@ -112,9 +113,9 @@ public final class ShapeStyleReader {
     /** The preset geometry's adjust values: a:prstGeom/a:avLst/a:gd fmla="val N". */
     private java.util.Map<String, Long> readAdjustments(Element spEl) {
         java.util.Map<String, Long> adjust = new java.util.TreeMap<>();
-        Element spPr = firstDmlChild(spEl, "spPr", PML_NS);
-        Element prstGeom = spPr != null ? firstDmlChild(spPr, "prstGeom", DML_NS) : null;
-        Element avLst = prstGeom != null ? firstDmlChild(prstGeom, "avLst", DML_NS) : null;
+        Element spPr = Dom.child(spEl, PML_NS, "spPr");
+        Element prstGeom = spPr != null ? Dom.child(spPr, DML_NS, "prstGeom") : null;
+        Element avLst = prstGeom != null ? Dom.child(prstGeom, DML_NS, "avLst") : null;
         if (avLst == null) return adjust;
         for (org.w3c.dom.Node n = avLst.getFirstChild(); n != null; n = n.getNextSibling()) {
             if (n instanceof Element gd && "gd".equals(gd.getLocalName())) {
@@ -135,17 +136,17 @@ public final class ShapeStyleReader {
      * emits nothing for a null fill.
      */
     private ShapeFill readFill(Element spEl) {
-        Element spPr = firstDmlChild(spEl, "spPr", PML_NS);
+        Element spPr = Dom.child(spEl, PML_NS, "spPr");
         if (spPr == null) return null;
 
-        Element solidFill = firstDmlChild(spPr, "solidFill", DML_NS);
+        Element solidFill = Dom.child(spPr, DML_NS, "solidFill");
         if (solidFill != null) {
             TextColor c = readColor(solidFill);
             if (c == null) return null;
             Integer alpha = readAlphaPercent(solidFill);
             return alpha != null ? ShapeFill.solid(c).withAlphaPercent(alpha) : ShapeFill.solid(c);
         }
-        if (firstDmlChild(spPr, "noFill", DML_NS) != null) {
+        if (Dom.child(spPr, DML_NS, "noFill") != null) {
             return ShapeFill.noFill();
         }
         // gradFill / blipFill / pattFill: present but not modeled in
@@ -157,16 +158,16 @@ public final class ShapeStyleReader {
     // ========== Line ==========
 
     private ShapeLine readLine(Element spEl) {
-        Element spPr = firstDmlChild(spEl, "spPr", PML_NS);
+        Element spPr = Dom.child(spEl, PML_NS, "spPr");
         if (spPr == null) return null;
-        Element ln = firstDmlChild(spPr, "ln", DML_NS);
+        Element ln = Dom.child(spPr, DML_NS, "ln");
         if (ln == null) return null;
 
         Integer widthEMU = parseIntOrNull(ln.getAttribute("w"));
-        Element solidFill = firstDmlChild(ln, "solidFill", DML_NS);
+        Element solidFill = Dom.child(ln, DML_NS, "solidFill");
         TextColor color = solidFill != null ? readColor(solidFill) : null;
 
-        Element prstDash = firstDmlChild(ln, "prstDash", DML_NS);
+        Element prstDash = Dom.child(ln, DML_NS, "prstDash");
         String dash = prstDash != null && prstDash.hasAttribute("val")
             ? prstDash.getAttribute("val")
             : "solid"; // absence of prstDash == solid per OOXML
@@ -174,21 +175,21 @@ public final class ShapeStyleReader {
         // Partial lines are fine: an unset part is inherited from the theme.
         // A missing width stays unset (writing w="0" made a hairline), and
         // a:noFill is no outline, not an inherited one.
-        if (firstDmlChild(ln, "noFill", DML_NS) != null) return ShapeLine.noLine();
+        if (Dom.child(ln, DML_NS, "noFill") != null) return ShapeLine.noLine();
         return ShapeLine.inherited().withWidthEMU(widthEMU).withColor(color).withDashStyle(dash)
             .withAlphaPercent(solidFill != null ? readAlphaPercent(solidFill) : null)
             .withEnds(endType(ln, "headEnd"), endType(ln, "tailEnd"));
     }
 
     private String endType(Element ln, String name) {
-        Element end = firstDmlChild(ln, name, DML_NS);
+        Element end = Dom.child(ln, DML_NS, name);
         return end != null && end.hasAttribute("type") ? end.getAttribute("type") : null;
     }
 
     // ========== ThemeStyleRef ==========
 
     private ThemeStyleRef readThemeStyleRef(Element spEl, boolean isTextBox) {
-        Element styleEl = firstDmlChild(spEl, "style", PML_NS);
+        Element styleEl = Dom.child(spEl, PML_NS, "style");
         if (styleEl == null) {
             // A shape with NO p:style element. Two cases:
             //  - Text box: writer deliberately skips p:style (NONE sentinel).
@@ -196,10 +197,10 @@ public final class ShapeStyleReader {
             return isTextBox ? ThemeStyleRef.NONE : null;
         }
 
-        Element lnRef = firstDmlChild(styleEl, "lnRef", DML_NS);
-        Element fillRef = firstDmlChild(styleEl, "fillRef", DML_NS);
-        Element effectRef = firstDmlChild(styleEl, "effectRef", DML_NS);
-        Element fontRef = firstDmlChild(styleEl, "fontRef", DML_NS);
+        Element lnRef = Dom.child(styleEl, DML_NS, "lnRef");
+        Element fillRef = Dom.child(styleEl, DML_NS, "fillRef");
+        Element effectRef = Dom.child(styleEl, DML_NS, "effectRef");
+        Element fontRef = Dom.child(styleEl, DML_NS, "fontRef");
 
         int lnIdx = refIdx(lnRef);
         int fillIdx = refIdx(fillRef);
@@ -226,7 +227,7 @@ public final class ShapeStyleReader {
 
     private String refSchemeVal(Element ref) {
         if (ref == null) return "";
-        Element clr = firstDmlChild(ref, "schemeClr", DML_NS);
+        Element clr = Dom.child(ref, DML_NS, "schemeClr");
         return clr != null ? clr.getAttribute("val") : "";
     }
 
@@ -238,11 +239,11 @@ public final class ShapeStyleReader {
      * present (e.g., an empty solidFill -- malformed, treat as absent).
      */
     private TextColor readColor(Element container) {
-        Element schemeClr = firstDmlChild(container, "schemeClr", DML_NS);
+        Element schemeClr = Dom.child(container, DML_NS, "schemeClr");
         if (schemeClr != null && schemeClr.hasAttribute("val")) {
             return TextColor.scheme(schemeClr.getAttribute("val"));
         }
-        Element srgbClr = firstDmlChild(container, "srgbClr", DML_NS);
+        Element srgbClr = Dom.child(container, DML_NS, "srgbClr");
         if (srgbClr != null && srgbClr.hasAttribute("val")) {
             return TextColor.hex(srgbClr.getAttribute("val"));
         }
@@ -259,29 +260,16 @@ public final class ShapeStyleReader {
      * reaches the diff, the synthesized spec, or JSON.
      */
     private Integer readAlphaPercent(Element solidFill) {
-        Element clr = firstDmlChild(solidFill, "schemeClr", DML_NS);
-        if (clr == null) clr = firstDmlChild(solidFill, "srgbClr", DML_NS);
+        Element clr = Dom.child(solidFill, DML_NS, "schemeClr");
+        if (clr == null) clr = Dom.child(solidFill, DML_NS, "srgbClr");
         if (clr == null) return null;
-        Element alpha = firstDmlChild(clr, "alpha", DML_NS);
+        Element alpha = Dom.child(clr, DML_NS, "alpha");
         if (alpha == null || !alpha.hasAttribute("val")) return null;
         Integer raw = parseIntOrNull(alpha.getAttribute("val"));
         return raw != null ? raw / 1000 : null;
     }
 
     // ========== Helpers ==========
-
-    private static Element firstDmlChild(Element parent, String localName, String ns) {
-        NodeList children = parent.getChildNodes();
-        for (int i = 0; i < children.getLength(); i++) {
-            Node n = children.item(i);
-            if (n.getNodeType() != Node.ELEMENT_NODE) continue;
-            Element e = (Element) n;
-            if (!localName.equals(e.getLocalName())) continue;
-            if (ns != null && !ns.equals(e.getNamespaceURI())) continue;
-            return e;
-        }
-        return null;
-    }
 
     private static Integer parseIntOrNull(String s) {
         if (s == null || s.isEmpty()) return null;

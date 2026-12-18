@@ -1,5 +1,6 @@
 package com.excudo.xml.parsers;
 
+import com.excudo.core.utils.Dom;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -66,7 +67,7 @@ public final class MarkupCompatibilityUnwrapper {
 
     private static void unwrapElement(Element element) {
         // Snapshot children first; we'll mutate the tree below.
-        List<Element> kids = childElements(element);
+        List<Element> kids = Dom.children(element);
         for (Element kid : kids) {
             if (isAlternateContent(kid) && wrapsSlideTransition(element, kid)) {
                 // Kept whole: no shape walk reads it, and unwrapped in this
@@ -137,7 +138,7 @@ public final class MarkupCompatibilityUnwrapper {
      */
     private static Element pickBranch(Element altContent) {
         Element fallback = null;
-        for (Element kid : childElements(altContent)) {
+        for (Element kid : Dom.children(altContent)) {
             if (!MC_NS.equals(kid.getNamespaceURI())) continue;
             String local = kid.getLocalName();
             if ("Choice".equals(local)) {
@@ -160,13 +161,4 @@ public final class MarkupCompatibilityUnwrapper {
         return true;
     }
 
-    private static List<Element> childElements(Element parent) {
-        List<Element> out = new ArrayList<>();
-        NodeList kids = parent.getChildNodes();
-        for (int i = 0; i < kids.getLength(); i++) {
-            Node n = kids.item(i);
-            if (n instanceof Element e) out.add(e);
-        }
-        return out;
-    }
 }

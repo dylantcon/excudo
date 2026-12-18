@@ -1,5 +1,6 @@
 package com.excudo.core.model;
 
+import com.excudo.core.utils.Dom;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
@@ -19,8 +20,8 @@ public final class OpenPaths {
     /** Whether {@code shape} (a p:sp) is a line along a path of its own. */
     public static boolean isOpenPath(Element shape) {
         if (shape == null || !"sp".equals(shape.getLocalName())) return false;
-        Element spPr = child(shape, "spPr");
-        Element custGeom = spPr == null ? null : child(spPr, "custGeom");
+        Element spPr = Dom.child(shape, "spPr");
+        Element custGeom = spPr == null ? null : Dom.child(spPr, "custGeom");
         if (custGeom == null) return false;
         if (custGeom.getElementsByTagNameNS(A, "close").getLength() > 0) return false;
         for (Node n = spPr.getFirstChild(); n != null; n = n.getNextSibling()) {
@@ -28,9 +29,9 @@ public final class OpenPaths {
                     .contains(e.getLocalName())) return false;
         }
         // No fill in spPr: the style's fillRef decides, and idx 0 is none
-        Element style = child(shape, "style");
-        Element fillRef = style == null ? null : child(style, "fillRef");
-        return child(spPr, "noFill") != null || fillRef == null || "0".equals(fillRef.getAttribute("idx"));
+        Element style = Dom.child(shape, "style");
+        Element fillRef = style == null ? null : Dom.child(style, "fillRef");
+        return Dom.child(spPr, "noFill") != null || fillRef == null || "0".equals(fillRef.getAttribute("idx"));
     }
 
     /**
@@ -39,9 +40,9 @@ public final class OpenPaths {
      * or more than one path.
      */
     public static String pathOf(Element shape, long width, long height) {
-        Element spPr = child(shape, "spPr");
-        Element custGeom = spPr == null ? null : child(spPr, "custGeom");
-        Element pathLst = custGeom == null ? null : child(custGeom, "pathLst");
+        Element spPr = Dom.child(shape, "spPr");
+        Element custGeom = spPr == null ? null : Dom.child(spPr, "custGeom");
+        Element pathLst = custGeom == null ? null : Dom.child(custGeom, "pathLst");
         if (pathLst == null) return null;
         Element path = null;
         for (Node n = pathLst.getFirstChild(); n != null; n = n.getNextSibling()) {
@@ -83,10 +84,4 @@ public final class OpenPaths {
         }
     }
 
-    private static Element child(Element parent, String name) {
-        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
-            if (n instanceof Element e && name.equals(e.getLocalName())) return e;
-        }
-        return null;
-    }
 }

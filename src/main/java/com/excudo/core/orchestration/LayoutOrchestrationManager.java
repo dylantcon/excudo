@@ -1,5 +1,6 @@
 package com.excudo.core.orchestration;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.results.ExecutionResult;
 import com.excudo.core.model.PPTXDocument;
 import com.excudo.core.model.PresentationXmlHelper;
@@ -290,19 +291,19 @@ public class LayoutOrchestrationManager {
                     "No placeholder with idx=" + idx + " found in " + layoutId);
             }
 
-            Element ph = findDescendant(targetShape, PNS, "ph");
+            Element ph = Dom.descendant(targetShape, PNS, "ph");
             if (ph != null && updated.getType() != null) {
                 ph.setAttribute("type", updated.getType());
             }
 
-            Element xfrm = findDescendant(targetShape, ANS, "xfrm");
+            Element xfrm = Dom.descendant(targetShape, ANS, "xfrm");
             if (xfrm != null) {
-                Element off = findDescendant(xfrm, ANS, "off");
+                Element off = Dom.descendant(xfrm, ANS, "off");
                 if (off != null) {
                     off.setAttribute("x", String.valueOf(updated.getX()));
                     off.setAttribute("y", String.valueOf(updated.getY()));
                 }
-                Element ext = findDescendant(xfrm, ANS, "ext");
+                Element ext = Dom.descendant(xfrm, ANS, "ext");
                 if (ext != null) {
                     ext.setAttribute("cx", String.valueOf(updated.getCx()));
                     ext.setAttribute("cy", String.valueOf(updated.getCy()));
@@ -668,7 +669,7 @@ public class LayoutOrchestrationManager {
         NodeList shapes = spTree.getElementsByTagNameNS(PNS, "sp");
         for (int i = 0; i < shapes.getLength(); i++) {
             Element sp = (Element) shapes.item(i);
-            Element ph = findDescendant(sp, PNS, "ph");
+            Element ph = Dom.descendant(sp, PNS, "ph");
             if (ph != null) {
                 String idxStr = ph.getAttribute("idx");
                 if (!idxStr.isEmpty() && Integer.parseInt(idxStr) == idx) {
@@ -681,11 +682,6 @@ public class LayoutOrchestrationManager {
             }
         }
         return null;
-    }
-
-    private Element findDescendant(Element parent, String ns, String localName) {
-        NodeList list = parent.getElementsByTagNameNS(ns, localName);
-        return list.getLength() > 0 ? (Element) list.item(0) : null;
     }
 
     /**

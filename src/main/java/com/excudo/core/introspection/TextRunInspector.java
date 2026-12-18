@@ -1,5 +1,6 @@
 package com.excudo.core.introspection;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.color.ColorTransforms;
 import com.excudo.core.model.PPTXDocument;
 import com.excudo.core.model.PartNames;
@@ -60,7 +61,7 @@ public final class TextRunInspector {
     public static List<RunReport> inspect(PPTXDocument doc, int slideNumber, Element shape,
                                           Map<String, String> masterClrMap) {
         List<RunReport> out = new ArrayList<>();
-        Element txBody = child(shape, P, "txBody");
+        Element txBody = Dom.child(shape, P, "txBody");
         if (txBody == null) return out;
 
         Document slide = doc.getSlideDocument(slideNumber);
@@ -72,7 +73,7 @@ public final class TextRunInspector {
         Map<String, String> clrMap = effectiveClrMap(slide, layout, masterClrMap);
         ThemeManager theme = ThemeManager.forDocument(doc);
 
-        Element ph = descendant(child(shape, P, "nvSpPr"), P, "ph");
+        Element ph = Dom.descendant(Dom.child(shape, P, "nvSpPr"), P, "ph");
         String phType = ph != null ? attr(ph, "type") : null;
         String phIdx = ph != null ? attr(ph, "idx") : null;
         boolean isPlaceholder = ph != null;
@@ -83,26 +84,26 @@ public final class TextRunInspector {
         List<String> labels = new ArrayList<>();
         if (isPlaceholder) {
             if (master != null) {
-                Element txStyles = descendant(master.getDocumentElement(), P, "txStyles");
+                Element txStyles = Dom.descendant(master.getDocumentElement(), P, "txStyles");
                 String styleName = isTitle ? "titleStyle"
                     : (phType == null || "body".equals(phType) || "obj".equals(phType)
                        || "subTitle".equals(phType) ? "bodyStyle" : "otherStyle");
-                add(chain, labels, txStyles != null ? child(txStyles, P, styleName) : null, "master " + styleName);
+                add(chain, labels, txStyles != null ? Dom.child(txStyles, P, styleName) : null, "master " + styleName);
             }
             if (layout != null) add(chain, labels, layoutPlaceholderLstStyle(layout, phType, phIdx), "layout placeholder");
         } else {
             Document pres = doc.getXmlPart("ppt/presentation.xml");
-            add(chain, labels, pres != null ? descendant(pres.getDocumentElement(), P, "defaultTextStyle") : null,
+            add(chain, labels, pres != null ? Dom.descendant(pres.getDocumentElement(), P, "defaultTextStyle") : null,
                 "presentation defaultTextStyle");
         }
-        add(chain, labels, child(txBody, A, "lstStyle"), "shape lstStyle");
+        add(chain, labels, Dom.child(txBody, A, "lstStyle"), "shape lstStyle");
 
         // Non-placeholder shapes take colour and font from their style's fontRef
-        Element fontRef = isPlaceholder ? null : descendant(child(shape, P, "style"), A, "fontRef");
+        Element fontRef = isPlaceholder ? null : Dom.descendant(Dom.child(shape, P, "style"), A, "fontRef");
 
         int paragraphIndex = 0;
-        for (Element para : children(txBody, A, "p")) {
-            Element pPr = child(para, A, "pPr");
+        for (Element para : Dom.children(txBody, A, "p")) {
+            Element pPr = Dom.child(para, A, "pPr");
             int level = pPr != null && pPr.hasAttribute("lvl") ? parseInt(pPr.getAttribute("lvl"), 0) : 0;
             String lvlTag = "lvl" + (level + 1) + "pPr";
 
@@ -110,15 +111,15 @@ public final class TextRunInspector {
             List<Element> defRPrs = new ArrayList<>();
             List<String> defLabels = new ArrayList<>();
             for (int i = 0; i < chain.size(); i++) {
-                Element lvl = child(chain.get(i), A, lvlTag);
-                Element def = lvl != null ? child(lvl, A, "defRPr") : null;
+                Element lvl = Dom.child(chain.get(i), A, lvlTag);
+                Element def = lvl != null ? Dom.child(lvl, A, "defRPr") : null;
                 if (def != null) { defRPrs.add(def); defLabels.add(labels.get(i)); }
             }
-            Element paraDef = pPr != null ? child(pPr, A, "defRPr") : null;
+            Element paraDef = pPr != null ? Dom.child(pPr, A, "defRPr") : null;
 
-            for (Element run : children(para, A, "r")) {
-                Element rPr = child(run, A, "rPr");
-                Element t = child(run, A, "t");
+            for (Element run : Dom.children(para, A, "r")) {
+                Element rPr = Dom.child(run, A, "rPr");
+                Element t = Dom.child(run, A, "t");
                 String text = t != null ? t.getTextContent() : "";
 
                 // Colour: theme default < chain < fontRef (shapes) < paragraph defRPr < run
@@ -187,10 +188,10 @@ public final class TextRunInspector {
 
     /** Colour from an element's a:solidFill (or "none" for a:noFill), else null. */
     private static String fillColor(Element props, ThemeManager theme, Map<String, String> clrMap) {
-        if (child(props, A, "noFill") != null) return "none (no fill: invisible)";
-        Element solid = child(props, A, "solidFill");
+        if (Dom.child(props, A, "noFill") != null) return "none (no fill: invisible)";
+        Element solid = Dom.child(props, A, "solidFill");
         if (solid != null) return colorOf(solid, theme, clrMap);
-        if (child(props, A, "gradFill") != null) return "gradient";
+        if (Dom.child(props, A, "gradFill") != null) return "gradient";
         return null;
     }
 
@@ -254,7 +255,7 @@ public final class TextRunInspector {
         }
         for (Document d : new Document[] { layout, slide }) {
             if (d == null) continue;
-            Element override = descendant(d.getDocumentElement(), A, "overrideClrMapping");
+            Element override = Dom.descendant(d.getDocumentElement(), A, "overrideClrMapping");
             if (override == null) continue;
             var attrs = override.getAttributes();
             for (int i = 0; i < attrs.getLength(); i++) map.put(attrs.item(i).getLocalName() != null
@@ -266,7 +267,7 @@ public final class TextRunInspector {
     // ========== Fonts, sizes, flags ==========
 
     private static String latin(Element props, ThemeManager theme) {
-        Element latin = child(props, A, "latin");
+        Element latin = Dom.child(props, A, "latin");
         if (latin == null || !latin.hasAttribute("typeface")) return null;
         String face = latin.getAttribute("typeface");
         return face.startsWith("+") ? themeFont(theme, face) : face;
@@ -299,7 +300,7 @@ public final class TextRunInspector {
             Element ph = (Element) phs.item(i);
             Element sp = ancestor(ph, P, "sp");
             if (sp == null) continue;
-            Element lst = child(child(sp, P, "txBody"), A, "lstStyle");
+            Element lst = Dom.child(Dom.child(sp, P, "txBody"), A, "lstStyle");
             String type = attr(ph, "type");
             if (phType != null && phType.equals(type)) return lst;
             if (phType == null && type == null && phIdx != null && phIdx.equals(attr(ph, "idx")) && byIdx == null) byIdx = lst;
@@ -315,29 +316,6 @@ public final class TextRunInspector {
 
     private static void add(List<Element> chain, List<String> labels, Element el, String label) {
         if (el != null) { chain.add(el); labels.add(label); }
-    }
-
-    private static Element child(Element parent, String ns, String local) {
-        if (parent == null) return null;
-        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
-            if (n instanceof Element e && local.equals(e.getLocalName()) && ns.equals(e.getNamespaceURI())) return e;
-        }
-        return null;
-    }
-
-    private static List<Element> children(Element parent, String ns, String local) {
-        List<Element> out = new ArrayList<>();
-        if (parent == null) return out;
-        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
-            if (n instanceof Element e && local.equals(e.getLocalName()) && ns.equals(e.getNamespaceURI())) out.add(e);
-        }
-        return out;
-    }
-
-    private static Element descendant(Element root, String ns, String local) {
-        if (root == null) return null;
-        NodeList list = root.getElementsByTagNameNS(ns, local);
-        return list.getLength() > 0 ? (Element) list.item(0) : null;
     }
 
     private static Element ancestor(Element el, String ns, String local) {

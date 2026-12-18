@@ -1,5 +1,6 @@
 package com.excudo.view.rendering;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.color.ColorTransforms;
 import com.excudo.core.model.ShapeGeometry;
 import com.excudo.core.model.SlideShape;
@@ -69,28 +70,28 @@ public final class ShapeStyleExtractor {
         double aspectH = geom != null && geom.getHeight() > 0 ? geom.getHeight() : 1;
 
         // Check for explicit fill in spPr
-        Element spPr = getChild(spEl, "p:spPr");
+        Element spPr = Dom.child(spEl, "p:spPr");
         if (spPr != null) {
-            if (getChild(spPr, "a:noFill") != null) {
+            if (Dom.child(spPr, "a:noFill") != null) {
                 return SurfacePaint.Transparent.INSTANCE;
             }
 
-            Element solidFill = getChild(spPr, "a:solidFill");
+            Element solidFill = Dom.child(spPr, "a:solidFill");
             if (solidFill != null) {
                 return parseColorElement(solidFill, slideCtx);
             }
 
-            Element gradFill = getChild(spPr, "a:gradFill");
+            Element gradFill = Dom.child(spPr, "a:gradFill");
             if (gradFill != null) {
                 return parseGradientFill(gradFill, slideCtx, aspectW, aspectH);
             }
 
-            Element pattFill = getChild(spPr, "a:pattFill");
+            Element pattFill = Dom.child(spPr, "a:pattFill");
             if (pattFill != null) {
                 return parsePatternFill(pattFill, slideCtx);
             }
 
-            Element blipFill = getChild(spPr, "a:blipFill");
+            Element blipFill = Dom.child(spPr, "a:blipFill");
             if (blipFill != null) {
                 return parseBlipFill(blipFill, shape, slideCtx, surface);
             }
@@ -102,9 +103,9 @@ public final class ShapeStyleExtractor {
         }
 
         // Check p:style fillRef -- resolve through fmtScheme for full gradient/modifier support
-        Element pStyle = getChild(spEl, "p:style");
+        Element pStyle = Dom.child(spEl, "p:style");
         if (pStyle != null) {
-            Element fillRef = getChild(pStyle, "a:fillRef");
+            Element fillRef = Dom.child(pStyle, "a:fillRef");
             if (fillRef != null && slideCtx != null) {
                 int idx = 0;
                 try { idx = Integer.parseInt(fillRef.getAttribute("idx")); }
@@ -117,7 +118,7 @@ public final class ShapeStyleExtractor {
                     return SurfacePaint.Transparent.INSTANCE;
                 }
 
-                Element schemeClr = getChild(fillRef, "a:schemeClr");
+                Element schemeClr = Dom.child(fillRef, "a:schemeClr");
                 if (schemeClr != null && schemeClr.hasAttribute("val")) {
                     String phColorHex = slideCtx.resolveSchemeColor(schemeClr.getAttribute("val"));
 
@@ -157,11 +158,11 @@ public final class ShapeStyleExtractor {
             return LineStyle.NONE;
         }
 
-        Element spPr = getChild(shape.getXmlElement(), "p:spPr");
-        Element ln = spPr != null ? getChild(spPr, "a:ln") : null;
+        Element spPr = Dom.child(shape.getXmlElement(), "p:spPr");
+        Element ln = spPr != null ? Dom.child(spPr, "a:ln") : null;
 
         // Explicit noFill on the line always wins.
-        if (ln != null && getChild(ln, "a:noFill") != null) {
+        if (ln != null && Dom.child(ln, "a:noFill") != null) {
             return LineStyle.NONE;
         }
 
@@ -170,7 +171,7 @@ public final class ShapeStyleExtractor {
         LnDetails details = parseLnDetails(ln);
 
         // Explicit line fill in a:ln.
-        Element solidFill = ln != null ? getChild(ln, "a:solidFill") : null;
+        Element solidFill = ln != null ? Dom.child(ln, "a:solidFill") : null;
         if (solidFill != null) {
             SurfacePaint parsed = parseColorElement(solidFill, slideCtx);
             SurfacePaint.Solid lineColor =
@@ -184,14 +185,14 @@ public final class ShapeStyleExtractor {
         // from the style reference (every python-pptx add_shape() shape:
         // lnRef idx=2 over shaded accent1), and skipping them left every
         // themed preset shape borderless.
-        Element pStyle = getChild(shape.getXmlElement(), "p:style");
-        Element lnRef = pStyle != null ? getChild(pStyle, "a:lnRef") : null;
+        Element pStyle = Dom.child(shape.getXmlElement(), "p:style");
+        Element lnRef = pStyle != null ? Dom.child(pStyle, "a:lnRef") : null;
         if (lnRef != null && slideCtx != null) {
             int idx = 0;
             try { idx = Integer.parseInt(lnRef.getAttribute("idx")); }
             catch (NumberFormatException ignored) {}
 
-            Element schemeClr = getChild(lnRef, "a:schemeClr");
+            Element schemeClr = Dom.child(lnRef, "a:schemeClr");
             if (schemeClr != null && schemeClr.hasAttribute("val")) {
                 // The ref's color (with ITS modifiers -- e.g. the shade
                 // 50000 python-pptx puts on accent1) is the phClr input
@@ -260,7 +261,7 @@ public final class ShapeStyleExtractor {
             catch (NumberFormatException ignored) {}
         }
 
-        Element prstDash = getChild(ln, "a:prstDash");
+        Element prstDash = Dom.child(ln, "a:prstDash");
         String dashName = (prstDash != null && prstDash.hasAttribute("val"))
             ? prstDash.getAttribute("val") : null;
 
@@ -275,10 +276,10 @@ public final class ShapeStyleExtractor {
         // stroke 1 j everywhere a:bevel/a:miter is not authored).
         StrokeJoin join = StrokeJoin.ROUND;
         double miterLimit = 10;
-        if (getChild(ln, "a:bevel") != null) {
+        if (Dom.child(ln, "a:bevel") != null) {
             join = StrokeJoin.BEVEL;
         } else {
-            Element miter = getChild(ln, "a:miter");
+            Element miter = Dom.child(ln, "a:miter");
             if (miter != null) {
                 join = StrokeJoin.MITER;
                 if (miter.hasAttribute("lim")) {
@@ -293,8 +294,8 @@ public final class ShapeStyleExtractor {
         String cmpd = ln.hasAttribute("cmpd") ? ln.getAttribute("cmpd") : "sng";
 
         return new LnDetails(widthEmu, dashName, cap, join, miterLimit, cmpd,
-            parseLineEnd(getChild(ln, "a:headEnd")),
-            parseLineEnd(getChild(ln, "a:tailEnd")));
+            parseLineEnd(Dom.child(ln, "a:headEnd")),
+            parseLineEnd(Dom.child(ln, "a:tailEnd")));
     }
 
     private static LineEnd parseLineEnd(Element end) {
@@ -348,7 +349,7 @@ public final class ShapeStyleExtractor {
      */
     private static SurfacePaint parseGradientFill(Element gradFill, SlideRenderContext slideCtx,
                                                   double aspectW, double aspectH) {
-        Element gsLst = getChild(gradFill, "a:gsLst");
+        Element gsLst = Dom.child(gradFill, "a:gsLst");
         if (gsLst == null) return SurfacePaint.Solid.rgb(211, 211, 211); // LIGHTGRAY
 
         // Collect gradient stops
@@ -372,7 +373,7 @@ public final class ShapeStyleExtractor {
         // sinusoidal ease) so backends' linear-sRGB ramps match truth.
         List<SurfacePaint.LinearGradient.Stop> expanded = GradientStops.expand(stops);
 
-        Element path = getChild(gradFill, "a:path");
+        Element path = Dom.child(gradFill, "a:path");
         if (path != null) {
             return parsePathGradient(path, expanded);
         }
@@ -381,7 +382,7 @@ public final class ShapeStyleExtractor {
         // from east (0 = pointing right). Default 0.
         double angleDeg = 0;
         boolean scaled = false;
-        Element lin = getChild(gradFill, "a:lin");
+        Element lin = Dom.child(gradFill, "a:lin");
         if (lin != null) {
             if (lin.hasAttribute("ang")) {
                 try { angleDeg = com.excudo.core.model.units.Angle.ooxml(lin.getAttribute("ang")).degrees(); }
@@ -461,7 +462,7 @@ public final class ShapeStyleExtractor {
         }
         double cx = 0.5;
         double cy = 0.5;
-        Element ftr = getChild(path, "a:fillToRect");
+        Element ftr = Dom.child(path, "a:fillToRect");
         if (ftr != null) {
             double l = per100k(ftr, "l");
             double t = per100k(ftr, "t");
@@ -552,11 +553,11 @@ public final class ShapeStyleExtractor {
 
         SurfacePaint.Solid fg = SurfacePaint.Solid.rgb(0, 0, 0);
         SurfacePaint.Solid bg = SurfacePaint.Solid.rgb(255, 255, 255);
-        Element fgClr = getChild(pattFill, "a:fgClr");
+        Element fgClr = Dom.child(pattFill, "a:fgClr");
         if (fgClr != null) {
             try { fg = parseColorElement(fgClr, slideCtx); } catch (IllegalStateException ignored) {}
         }
-        Element bgClr = getChild(pattFill, "a:bgClr");
+        Element bgClr = Dom.child(pattFill, "a:bgClr");
         if (bgClr != null) {
             try { bg = parseColorElement(bgClr, slideCtx); } catch (IllegalStateException ignored) {}
         }
@@ -584,7 +585,7 @@ public final class ShapeStyleExtractor {
         if (surface == null || slideCtx == null || slideCtx.getDocument() == null) {
             return SurfacePaint.Transparent.INSTANCE;
         }
-        Element blip = getChild(blipFill, "a:blip");
+        Element blip = Dom.child(blipFill, "a:blip");
         if (blip == null) return SurfacePaint.Transparent.INSTANCE;
         String rId = blip.getAttribute("r:embed");
         if (rId == null || rId.isEmpty()) {
@@ -599,7 +600,7 @@ public final class ShapeStyleExtractor {
         SurfaceImage image = BlipFillResolver.loadCached(surface, slideCtx.getDocument(), partName);
         if (image == null) return SurfacePaint.Transparent.INSTANCE;
 
-        Element tile = getChild(blipFill, "a:tile");
+        Element tile = Dom.child(blipFill, "a:tile");
         ShapeGeometry geom = shape.getGeometry();
         if (tile != null && geom != null && geom.getWidth() > 0 && geom.getHeight() > 0) {
             // Tile geometry is defined against the image's NATIVE pixel
@@ -661,18 +662,18 @@ public final class ShapeStyleExtractor {
      * fg/bg, shadow colors.
      */
     private static SurfacePaint.Solid parseColorElement(Element fillElement, SlideRenderContext slideCtx) {
-        Element srgb = getChild(fillElement, "a:srgbClr");
+        Element srgb = Dom.child(fillElement, "a:srgbClr");
         if (srgb != null && srgb.hasAttribute("val")) {
             return applyDomModifiers(srgb.getAttribute("val"), srgb);
         }
 
-        Element scheme = getChild(fillElement, "a:schemeClr");
+        Element scheme = Dom.child(fillElement, "a:schemeClr");
         if (scheme != null && scheme.hasAttribute("val") && slideCtx != null) {
             return applyDomModifiers(
                 slideCtx.resolveSchemeColor(scheme.getAttribute("val")), scheme);
         }
 
-        Element sys = getChild(fillElement, "a:sysClr");
+        Element sys = Dom.child(fillElement, "a:sysClr");
         if (sys != null && sys.hasAttribute("lastClr")) {
             return applyDomModifiers(sys.getAttribute("lastClr"), sys);
         }
@@ -797,24 +798,15 @@ public final class ShapeStyleExtractor {
         return Math.max(0.0, Math.min(1.0, v));
     }
 
-    private static Element getChild(Element parent, String tagName) {
-        for (org.w3c.dom.Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
-            if (n instanceof Element el && tagName.equals(el.getTagName())) {
-                return el;
-            }
-        }
-        return null;
-    }
-
     /** A glow: its colour (with its alpha) and how far it reaches, in pixels. */
     public record GlowStyle(SurfacePaint.Solid color, double radiusPx) {}
 
     /** The shape's a:glow, from its spPr effect list, or null. */
     public static GlowStyle resolveGlow(SlideShape shape, SlideRenderContext slideCtx) {
         if (shape == null || shape.getXmlElement() == null) return null;
-        Element spPr = getChild(shape.getXmlElement(), "p:spPr");
-        Element effectLst = spPr != null ? getChild(spPr, "a:effectLst") : null;
-        Element glow = effectLst != null ? getChild(effectLst, "a:glow") : null;
+        Element spPr = Dom.child(shape.getXmlElement(), "p:spPr");
+        Element effectLst = spPr != null ? Dom.child(spPr, "a:effectLst") : null;
+        Element glow = effectLst != null ? Dom.child(effectLst, "a:glow") : null;
         if (glow == null) return null;
         double radEmu = 0;
         try { radEmu = Double.parseDouble(glow.getAttribute("rad")); } catch (NumberFormatException ignored) {}
@@ -830,9 +822,9 @@ public final class ShapeStyleExtractor {
      */
     public static ShadowStyle resolveShadow(SlideShape shape, SlideRenderContext slideCtx) {
         if (shape == null || shape.getXmlElement() == null) return null;
-        Element spPr = getChild(shape.getXmlElement(), "p:spPr");
-        Element effectLst = spPr != null ? getChild(spPr, "a:effectLst") : null;
-        Element outerShdw = effectLst != null ? getChild(effectLst, "a:outerShdw") : null;
+        Element spPr = Dom.child(shape.getXmlElement(), "p:spPr");
+        Element effectLst = spPr != null ? Dom.child(spPr, "a:effectLst") : null;
+        Element outerShdw = effectLst != null ? Dom.child(effectLst, "a:outerShdw") : null;
         if (outerShdw == null) {
             // No explicit effect list: PowerPoint falls back to the
             // p:style effectRef -- the soft drop shadow every default-
@@ -863,8 +855,8 @@ public final class ShapeStyleExtractor {
 
         // Shadow color (default: semi-transparent black at 40% opacity)
         SurfacePaint.Solid shadowColor = SurfacePaint.Solid.rgba(0, 0, 0, 0.4);
-        Element colorEl = getChild(outerShdw, "a:srgbClr");
-        if (colorEl == null) colorEl = getChild(outerShdw, "a:schemeClr");
+        Element colorEl = Dom.child(outerShdw, "a:srgbClr");
+        if (colorEl == null) colorEl = Dom.child(outerShdw, "a:schemeClr");
         if (colorEl != null) {
             SurfacePaint parsed = parseColorElement(outerShdw, slideCtx);
             if (parsed instanceof SurfacePaint.Solid s) {
@@ -882,8 +874,8 @@ public final class ShapeStyleExtractor {
     /** Shadow from p:style effectRef via the theme effectStyleLst, or null. */
     private static ShadowStyle resolveStyleRefShadow(SlideShape shape, SlideRenderContext slideCtx) {
         if (slideCtx == null || !ThemeManager.forDocument(slideCtx.getDocument()).isThemeLoaded()) return null;
-        Element pStyle = getChild(shape.getXmlElement(), "p:style");
-        Element effectRef = pStyle != null ? getChild(pStyle, "a:effectRef") : null;
+        Element pStyle = Dom.child(shape.getXmlElement(), "p:style");
+        Element effectRef = pStyle != null ? Dom.child(pStyle, "a:effectRef") : null;
         if (effectRef == null) return null;
 
         int idx = 0;
@@ -894,7 +886,7 @@ public final class ShapeStyleExtractor {
         // The ref's color (with modifiers) is the phClr input; theme
         // shadows are usually literal srgbClr black so it rarely matters.
         String phColorHex = "#000000";
-        Element schemeClr = getChild(effectRef, "a:schemeClr");
+        Element schemeClr = Dom.child(effectRef, "a:schemeClr");
         if (schemeClr != null && schemeClr.hasAttribute("val")) {
             phColorHex = slideCtx.resolveSchemeColor(schemeClr.getAttribute("val"));
             var mods = com.excudo.core.color.ColorTransforms.modifiersFromDom(schemeClr);

@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -149,7 +150,7 @@ public class DimCommand implements Command, ReportsNotes {
     private void dim(Element shape) {
         switch (shape.getLocalName()) {
             case "grpSp" -> {
-                Element grpSpPr = child(shape, P, "grpSpPr");
+                Element grpSpPr = Dom.child(shape, P, "grpSpPr");
                 if (grpSpPr != null) {
                     keep(grpSpPr);
                     dimFill(grpSpPr);
@@ -163,12 +164,12 @@ public class DimCommand implements Command, ReportsNotes {
             }
             case "sp", "cxnSp" -> {
                 shapes++;
-                Element spPr = child(shape, P, "spPr");
-                Element style = child(shape, P, "style");
+                Element spPr = Dom.child(shape, P, "spPr");
+                Element style = Dom.child(shape, P, "style");
                 if (spPr != null) {
                     keep(spPr);
                     if (!dimFill(spPr) && factor < 1) fromStyle(spPr, style, "fillRef", fillPosition(spPr));
-                    Element ln = child(spPr, A, "ln");
+                    Element ln = Dom.child(spPr, A, "ln");
                     if ((ln == null || !dimFill(ln)) && factor < 1) {
                         Element styleColor = styleColor(style, "lnRef");
                         if (styleColor != null) {
@@ -184,11 +185,11 @@ public class DimCommand implements Command, ReportsNotes {
             }
             case "pic" -> {
                 shapes++;
-                Element blipFill = child(shape, P, "blipFill");
-                Element blip = blipFill == null ? null : child(blipFill, A, "blip");
+                Element blipFill = Dom.child(shape, P, "blipFill");
+                Element blip = blipFill == null ? null : Dom.child(blipFill, A, "blip");
                 if (blip != null) {
                     keep(blipFill);
-                    Element mod = child(blip, A, "alphaModFix");
+                    Element mod = Dom.child(blip, A, "alphaModFix");
                     if (mod == null) {
                         mod = blip.getOwnerDocument().createElementNS(A, "a:alphaModFix");
                         blip.insertBefore(mod, blip.getFirstChild());
@@ -197,8 +198,8 @@ public class DimCommand implements Command, ReportsNotes {
                     if (amt >= 100000) blip.removeChild(mod);
                     else mod.setAttribute("amt", Integer.toString(amt));
                 }
-                Element spPr = child(shape, P, "spPr");
-                Element ln = spPr == null ? null : child(spPr, A, "ln");
+                Element spPr = Dom.child(shape, P, "spPr");
+                Element ln = spPr == null ? null : Dom.child(spPr, A, "ln");
                 if (ln != null) {
                     keep(spPr);
                     dimFill(ln);
@@ -210,20 +211,20 @@ public class DimCommand implements Command, ReportsNotes {
 
     /** Text: each run's colour, written out first where it's inherited. */
     private void dimText(Element shape, Element style) {
-        Element txBody = child(shape, P, "txBody");
+        Element txBody = Dom.child(shape, P, "txBody");
         if (txBody == null) return;
         keep(txBody);
         // Where inherited colours come from: the shape style's fontRef (kept as the theme colour it names,
         // as PowerPoint does), else what the text styles resolve to
-        Element fontRefColor = child(shape, P, "nvSpPr") != null && isPlaceholder(shape) ? null : styleColor(style, "fontRef");
+        Element fontRefColor = Dom.child(shape, P, "nvSpPr") != null && isPlaceholder(shape) ? null : styleColor(style, "fontRef");
         List<TextRunInspector.RunReport> runs = TextRunInspector.inspect(doc, slideNumber, shape, clrMap);
         int i = 0;
         Document owner = shape.getOwnerDocument();
-        for (Element p : children(txBody, A, "p")) {
-            for (Element r : children(p, A, "r")) {
+        for (Element p : Dom.children(txBody, A, "p")) {
+            for (Element r : Dom.children(p, A, "r")) {
                 TextRunInspector.RunReport report = i < runs.size() ? runs.get(i) : null;
                 i++;
-                Element rPr = child(r, A, "rPr");
+                Element rPr = Dom.child(r, A, "rPr");
                 if (rPr == null) {
                     rPr = owner.createElementNS(A, "a:rPr");
                     r.insertBefore(rPr, r.getFirstChild());
@@ -241,7 +242,7 @@ public class DimCommand implements Command, ReportsNotes {
                 fill.appendChild(color);
                 alpha(color);
                 // In a:rPr the fill follows a:ln, before effects, fonts and links
-                Element ln = child(rPr, A, "ln");
+                Element ln = Dom.child(rPr, A, "ln");
                 rPr.insertBefore(fill, ln != null ? ln.getNextSibling() : rPr.getFirstChild());
             }
         }
@@ -254,12 +255,12 @@ public class DimCommand implements Command, ReportsNotes {
             switch (e.getLocalName()) {
                 case "solidFill" -> colorsIn(e);
                 case "gradFill" -> {
-                    Element gsLst = child(e, A, "gsLst");
-                    if (gsLst != null) for (Element gs : children(gsLst, A, "gs")) colorsIn(gs);
+                    Element gsLst = Dom.child(e, A, "gsLst");
+                    if (gsLst != null) for (Element gs : Dom.children(gsLst, A, "gs")) colorsIn(gs);
                 }
                 case "pattFill" -> {
                     for (String k : List.of("fgClr", "bgClr")) {
-                        Element c = child(e, A, k);
+                        Element c = Dom.child(e, A, k);
                         if (c != null) colorsIn(c);
                     }
                 }
@@ -278,7 +279,7 @@ public class DimCommand implements Command, ReportsNotes {
 
     /** The colour's alpha (100% when it has none) times the opacity. */
     private void alpha(Element color) {
-        Element a = child(color, A, "alpha");
+        Element a = Dom.child(color, A, "alpha");
         int now = a != null && a.hasAttribute("val") ? Integer.parseInt(a.getAttribute("val")) : 100000;
         int next = scaled(now);
         if (next >= 100000) {
@@ -313,7 +314,7 @@ public class DimCommand implements Command, ReportsNotes {
 
     /** The colour a style reference names, or null when it names none (idx 0: no fill or line). */
     private static Element styleColor(Element style, String ref) {
-        Element r = style == null ? null : child(style, A, ref);
+        Element r = style == null ? null : Dom.child(style, A, ref);
         if (r == null || "0".equals(r.getAttribute("idx"))) return null;
         for (Node n = r.getFirstChild(); n != null; n = n.getNextSibling()) {
             if (n instanceof Element c && A.equals(c.getNamespaceURI()) && COLORS.contains(c.getLocalName())) return c;
@@ -335,9 +336,9 @@ public class DimCommand implements Command, ReportsNotes {
     }
 
     private static boolean isPlaceholder(Element shape) {
-        Element nv = child(shape, P, "nvSpPr");
-        Element nvPr = nv == null ? null : child(nv, P, "nvPr");
-        return nvPr != null && child(nvPr, P, "ph") != null;
+        Element nv = Dom.child(shape, P, "nvSpPr");
+        Element nvPr = nv == null ? null : Dom.child(nv, P, "nvPr");
+        return nvPr != null && Dom.child(nvPr, P, "ph") != null;
     }
 
     // ========== Undo ==========
@@ -384,19 +385,4 @@ public class DimCommand implements Command, ReportsNotes {
 
     // ========== DOM ==========
 
-    private static Element child(Element parent, String ns, String name) {
-        if (parent == null) return null;
-        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
-            if (n instanceof Element e && ns.equals(e.getNamespaceURI()) && name.equals(e.getLocalName())) return e;
-        }
-        return null;
-    }
-
-    private static List<Element> children(Element parent, String ns, String name) {
-        List<Element> out = new ArrayList<>();
-        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
-            if (n instanceof Element e && ns.equals(e.getNamespaceURI()) && name.equals(e.getLocalName())) out.add(e);
-        }
-        return out;
-    }
 }

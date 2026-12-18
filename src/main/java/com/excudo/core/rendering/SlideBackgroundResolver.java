@@ -1,5 +1,6 @@
 package com.excudo.core.rendering;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.model.MediaElement;
 import com.excudo.core.model.PPTXDocument;
 import com.excudo.core.model.PartNames;
@@ -76,19 +77,19 @@ public final class SlideBackgroundResolver {
                                             Map<String, String> clrMap) {
         // Per PML: p:bg is a child of p:cSld (not the root). The same
         // layout applies across sld / sldLayout / sldMaster.
-        Element cSld = firstChildNS(dom.getDocumentElement(), PNS, "cSld");
+        Element cSld = Dom.child(dom.getDocumentElement(), PNS, "cSld");
         if (cSld == null) return null;
-        Element bg = firstChildNS(cSld, PNS, "bg");
+        Element bg = Dom.child(cSld, PNS, "bg");
         if (bg == null) return null;
 
         // bgPr > solidFill (srgbClr / schemeClr)
-        Element bgPr = firstChildNS(bg, PNS, "bgPr");
+        Element bgPr = Dom.child(bg, PNS, "bgPr");
         if (bgPr != null) {
             String hex = extractBgPrSolidHex(doc, bgPr, clrMap);
             if (hex != null) return new SlideBackground.Solid(hex);
         }
 
-        Element bgRef = firstChildNS(bg, PNS, "bgRef");
+        Element bgRef = Dom.child(bg, PNS, "bgRef");
         if (bgRef == null) return null;
 
         int idx = 0;
@@ -96,7 +97,7 @@ public final class SlideBackgroundResolver {
         catch (NumberFormatException ignored) {}
         if (idx <= 0 || !ThemeManager.forDocument(doc).isThemeLoaded()) return null;
 
-        Element scheme = firstChildNS(bgRef, ANS, "schemeClr");
+        Element scheme = Dom.child(bgRef, ANS, "schemeClr");
         if (scheme == null || !scheme.hasAttribute("val")) return null;
 
         String colorName = scheme.getAttribute("val");
@@ -127,13 +128,13 @@ public final class SlideBackgroundResolver {
     }
 
     private static String extractBgPrSolidHex(PPTXDocument doc, Element bgPr, Map<String, String> clrMap) {
-        Element solidFill = firstChildNS(bgPr, ANS, "solidFill");
+        Element solidFill = Dom.child(bgPr, ANS, "solidFill");
         if (solidFill == null) return null;
-        Element srgb = firstChildNS(solidFill, ANS, "srgbClr");
+        Element srgb = Dom.child(solidFill, ANS, "srgbClr");
         if (srgb != null && srgb.hasAttribute("val")) {
             return "#" + srgb.getAttribute("val");
         }
-        Element scheme = firstChildNS(solidFill, ANS, "schemeClr");
+        Element scheme = Dom.child(solidFill, ANS, "schemeClr");
         if (scheme != null && scheme.hasAttribute("val")) {
             String colorName = scheme.getAttribute("val");
             String resolved = clrMap != null ? clrMap.getOrDefault(colorName, colorName) : colorName;
@@ -162,16 +163,4 @@ public final class SlideBackgroundResolver {
             media.getData(), shadow, highlight);
     }
 
-    /** Find the first direct child Element matching the given namespace + localName. */
-    private static Element firstChildNS(Element parent, String ns, String localName) {
-        if (parent == null) return null;
-        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
-            if (n instanceof Element el
-                    && ns.equals(el.getNamespaceURI())
-                    && localName.equals(el.getLocalName())) {
-                return el;
-            }
-        }
-        return null;
-    }
 }

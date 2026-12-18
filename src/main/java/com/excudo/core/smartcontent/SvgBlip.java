@@ -1,5 +1,6 @@
 package com.excudo.core.smartcontent;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.utils.XMLConstants;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -65,7 +66,7 @@ public final class SvgBlip {
         Element svgBlip = svgBlip(blip);
         if (svgBlip == null) {
             Document d = blip.getOwnerDocument();
-            Element extLst = child(blip, "extLst");
+            Element extLst = Dom.child(blip, A, "extLst");
             if (extLst == null) {
                 extLst = d.createElementNS(A, "a:extLst");
                 blip.appendChild(extLst);
@@ -85,10 +86,4 @@ public final class SvgBlip {
         return found.getLength() == 0 ? null : (Element) found.item(0);
     }
 
-    private static Element child(Element parent, String localName) {
-        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
-            if (n instanceof Element e && A.equals(e.getNamespaceURI()) && localName.equals(e.getLocalName())) return e;
-        }
-        return null;
-    }
 }

@@ -1,5 +1,6 @@
 package com.excudo.xml.writers;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.model.PartNames;
 import com.excudo.core.model.ContentTypesModel;
 import com.excudo.core.model.PPTXDocument;
@@ -169,14 +170,14 @@ public final class SpeakerNotesWriter {
         Element id = pres.createElementNS(P, "p:notesMasterId");
         id.setAttributeNS(R, "r:id", rId);
         list.appendChild(id);
-        Element after = firstChild(presRoot, "sldMasterIdLst");
+        Element after = Dom.child(presRoot, "sldMasterIdLst");
         presRoot.insertBefore(list, after != null ? after.getNextSibling() : presRoot.getFirstChild());
         doc.markPresentationXmlDirty();
         return NOTES_MASTER;
     }
 
     private static long[] notesSize(PPTXDocument doc) {
-        Element sz = firstChild(doc.getPresentationXml().getDocumentElement(), "notesSz");
+        Element sz = Dom.child(doc.getPresentationXml().getDocumentElement(), "notesSz");
         try {
             return new long[] {Long.parseLong(sz.getAttribute("cx")), Long.parseLong(sz.getAttribute("cy"))};
         } catch (RuntimeException e) {
@@ -207,7 +208,7 @@ public final class SpeakerNotesWriter {
     }
 
     private static void position(Element sp, long x, long y, long cx, long cy) {
-        Element spPr = firstChild(sp, "spPr");
+        Element spPr = Dom.child(sp, "spPr");
         Element xfrm = append(spPr, A, "a:xfrm");
         Element off = append(xfrm, A, "a:off");
         off.setAttribute("x", String.valueOf(x));
@@ -223,7 +224,7 @@ public final class SpeakerNotesWriter {
     /** Replace the shape's text body with one paragraph per line. */
     private static void writeText(Element sp, String text) {
         Document d = sp.getOwnerDocument();
-        Element old = firstChild(sp, "txBody");
+        Element old = Dom.child(sp, "txBody");
         Element txBody = d.createElementNS(P, "p:txBody");
         append(txBody, A, "a:bodyPr");
         append(txBody, A, "a:lstStyle");
@@ -314,10 +315,4 @@ public final class SpeakerNotesWriter {
         return e;
     }
 
-    private static Element firstChild(Element parent, String localName) {
-        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
-            if (n instanceof Element e && localName.equals(e.getLocalName())) return e;
-        }
-        return null;
-    }
 }

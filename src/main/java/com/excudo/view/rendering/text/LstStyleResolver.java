@@ -1,5 +1,6 @@
 package com.excudo.view.rendering.text;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.metrics.TextStyleSource;
 import com.excudo.core.model.TextColor;
 import com.excudo.core.themes.TextLevelStyle;
@@ -118,11 +119,11 @@ public final class LstStyleResolver implements TextStyleSource {
         LevelStyle merged = themeFallback(level);
         for (Element source : chain) {
             if (source == null) continue;
-            Element defPPr = firstDescendantLocal(source, "defPPr");
+            Element defPPr = Dom.child(source, "defPPr");
             if (defPPr != null) {
                 merged = merged.overlaidBy(parseLevelElement(defPPr));
             }
-            Element lvl = firstDescendantLocal(source, "lvl" + (level + 1) + "pPr");
+            Element lvl = Dom.child(source, "lvl" + (level + 1) + "pPr");
             if (lvl != null) {
                 merged = merged.overlaidBy(parseLevelElement(lvl));
             }
@@ -165,29 +166,29 @@ public final class LstStyleResolver implements TextStyleSource {
         String algn = strAttr(lvl, "algn");
 
         Integer lnSpcPct = null;
-        Element lnSpc = firstChildLocal(lvl, "lnSpc");
+        Element lnSpc = Dom.child(lvl, "lnSpc");
         if (lnSpc != null) {
-            Element spcPct = firstChildLocal(lnSpc, "spcPct");
+            Element spcPct = Dom.child(lnSpc, "spcPct");
             if (spcPct != null) lnSpcPct = intAttr(spcPct, "val");
         }
         Integer spcBef = spcPtsVal(lvl, "spcBef");
         Integer spcAft = spcPtsVal(lvl, "spcAft");
 
-        Boolean buNone = firstChildLocal(lvl, "buNone") != null ? Boolean.TRUE : null;
+        Boolean buNone = Dom.child(lvl, "buNone") != null ? Boolean.TRUE : null;
         String buChar = null;
-        Element buCharEl = firstChildLocal(lvl, "buChar");
+        Element buCharEl = Dom.child(lvl, "buChar");
         if (buCharEl != null) buChar = strAttr(buCharEl, "char");
         String autonum = null;
-        Element buAutoNum = firstChildLocal(lvl, "buAutoNum");
+        Element buAutoNum = Dom.child(lvl, "buAutoNum");
         if (buAutoNum != null) autonum = strAttr(buAutoNum, "type");
         String buFont = null;
-        Element buFontEl = firstChildLocal(lvl, "buFont");
+        Element buFontEl = Dom.child(lvl, "buFont");
         if (buFontEl != null) buFont = resolveTypeface(strAttr(buFontEl, "typeface"));
         Integer buSzPct = null;
-        Element buSzPctEl = firstChildLocal(lvl, "buSzPct");
+        Element buSzPctEl = Dom.child(lvl, "buSzPct");
         if (buSzPctEl != null) buSzPct = intAttr(buSzPctEl, "val");
         TextColor buClr = null;
-        Element buClrEl = firstChildLocal(lvl, "buClr");
+        Element buClrEl = Dom.child(lvl, "buClr");
         if (buClrEl != null) buClr = parseColorChoice(buClrEl);
 
         Integer sz = null;
@@ -195,16 +196,16 @@ public final class LstStyleResolver implements TextStyleSource {
         Boolean italic = null;
         String family = null;
         TextColor color = null;
-        Element defRPr = firstChildLocal(lvl, "defRPr");
+        Element defRPr = Dom.child(lvl, "defRPr");
         if (defRPr != null) {
             sz = intAttr(defRPr, "sz");
             String b = strAttr(defRPr, "b");
             if (b != null) bold = "1".equals(b) || "true".equalsIgnoreCase(b);
             String i = strAttr(defRPr, "i");
             if (i != null) italic = "1".equals(i) || "true".equalsIgnoreCase(i);
-            Element latin = firstChildLocal(defRPr, "latin");
+            Element latin = Dom.child(defRPr, "latin");
             if (latin != null) family = resolveTypeface(strAttr(latin, "typeface"));
-            Element solidFill = firstChildLocal(defRPr, "solidFill");
+            Element solidFill = Dom.child(defRPr, "solidFill");
             if (solidFill != null) color = parseColorChoice(solidFill);
         }
 
@@ -221,12 +222,12 @@ public final class LstStyleResolver implements TextStyleSource {
     }
 
     private static TextColor parseColorChoice(Element parent) {
-        Element srgb = firstChildLocal(parent, "srgbClr");
+        Element srgb = Dom.child(parent, "srgbClr");
         if (srgb != null) {
             String val = strAttr(srgb, "val");
             if (val != null) return TextColor.hex(val);
         }
-        Element scheme = firstChildLocal(parent, "schemeClr");
+        Element scheme = Dom.child(parent, "schemeClr");
         if (scheme != null) {
             String val = strAttr(scheme, "val");
             if (val != null) return TextColor.scheme(val);
@@ -235,9 +236,9 @@ public final class LstStyleResolver implements TextStyleSource {
     }
 
     private static Integer spcPtsVal(Element lvl, String tag) {
-        Element el = firstChildLocal(lvl, tag);
+        Element el = Dom.child(lvl, tag);
         if (el == null) return null;
-        Element spcPts = firstChildLocal(el, "spcPts");
+        Element spcPts = Dom.child(el, "spcPts");
         return spcPts != null ? intAttr(spcPts, "val") : null;
     }
 
@@ -255,7 +256,7 @@ public final class LstStyleResolver implements TextStyleSource {
         } else {
             key = "bodyStyle";
         }
-        return firstChildLocal(txStyles, key);
+        return Dom.child(txStyles, key);
     }
 
     /**
@@ -286,7 +287,7 @@ public final class LstStyleResolver implements TextStyleSource {
     private static Element shapeTxBodyLstStyle(Element shapeElement) {
         Element txBody = firstDescendant(shapeElement, "txBody");
         if (txBody == null) return null;
-        return firstChildLocal(txBody, "lstStyle");
+        return Dom.child(txBody, "lstStyle");
     }
 
     // ========== NAMESPACE-TOLERANT DOM HELPERS ==========
@@ -303,36 +304,14 @@ public final class LstStyleResolver implements TextStyleSource {
         return v.isEmpty() ? null : v;
     }
 
-    private static Element firstChildLocal(Element parent, String localName) {
-        NodeList children = parent.getChildNodes();
-        for (int i = 0; i < children.getLength(); i++) {
-            Node n = children.item(i);
-            if (n instanceof Element el && localName.equals(localName(el))) {
-                return el;
-            }
-        }
-        return null;
-    }
-
-    private static Element firstDescendantLocal(Element parent, String localName) {
-        return firstChildLocal(parent, localName);
-    }
-
     private static Element firstDescendant(Element parent, String localName) {
         NodeList all = parent.getElementsByTagName("*");
-        if (localName.equals(localName(parent))) return parent;
+        if (localName.equals(Dom.localName(parent))) return parent;
         for (int i = 0; i < all.getLength(); i++) {
             Element el = (Element) all.item(i);
-            if (localName.equals(localName(el))) return el;
+            if (localName.equals(Dom.localName(el))) return el;
         }
         return null;
     }
 
-    private static String localName(Element el) {
-        String local = el.getLocalName();
-        if (local != null) return local;
-        String tag = el.getTagName();
-        int colon = tag.indexOf(':');
-        return colon < 0 ? tag : tag.substring(colon + 1);
-    }
 }

@@ -1,5 +1,6 @@
 package com.excudo.xml.writers;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.model.TransitionType;
 import com.excudo.core.utils.XMLConstants;
 import com.excudo.exceptions.XMLParsingException;
@@ -78,7 +79,7 @@ public final class TransitionInjector {
 
     /** After p:clrMapOvr, before p:timing. */
     private static void insert(Element sld, Element transition) {
-        Element timing = findChildElement(sld, "p:timing");
+        Element timing = Dom.child(sld, "p:timing");
         if (timing != null) {
             sld.insertBefore(transition, timing);
         } else {
@@ -151,16 +152,4 @@ public final class TransitionInjector {
         return sld.getElementsByTagNameNS(P, "transition").getLength() > 0;
     }
 
-    private static Element findChildElement(Element parent, String qualifiedName) {
-        NodeList children = parent.getChildNodes();
-        for (int i = 0; i < children.getLength(); i++) {
-            if (children.item(i) instanceof Element) {
-                Element el = (Element) children.item(i);
-                if (qualifiedName.equals(el.getTagName())) {
-                    return el;
-                }
-            }
-        }
-        return null;
-    }
 }

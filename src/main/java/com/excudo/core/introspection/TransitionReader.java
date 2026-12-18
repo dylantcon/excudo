@@ -1,5 +1,6 @@
 package com.excudo.core.introspection;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.model.LayoutInfo;
 import com.excudo.core.model.PPTXDocument;
 import com.excudo.core.model.PPTXDocumentParser;
@@ -81,7 +82,7 @@ public final class TransitionReader {
         if (dom == null) return null;
         Element root = dom.getDocumentElement();
         if (root == null) return null;
-        Element transitionEl = firstChildElement(root, "transition");
+        Element transitionEl = Dom.child(root, PML_NS, "transition");
         if (transitionEl == null) transitionEl = wrappedTransition(root);
         if (transitionEl == null) return null;
 
@@ -146,7 +147,7 @@ public final class TransitionReader {
             Element fallback = null;
             for (Node b = ac.getFirstChild(); b != null; b = b.getNextSibling()) {
                 if (!(b instanceof Element branch)) continue;
-                Element t = firstChildElement(branch, "transition");
+                Element t = Dom.child(branch, PML_NS, "transition");
                 if (t == null) continue;
                 if ("Choice".equals(branch.getLocalName())) {
                     Element kind = firstElementChild(t);
@@ -163,19 +164,6 @@ public final class TransitionReader {
     private static final String MC_NS = "http://schemas.openxmlformats.org/markup-compatibility/2006";
     private static final String P14_NS = "http://schemas.microsoft.com/office/powerpoint/2010/main";
     private static final String P159_NS = "http://schemas.microsoft.com/office/powerpoint/2015/09/main";
-
-    private static Element firstChildElement(Element parent, String localName) {
-        NodeList kids = parent.getChildNodes();
-        for (int i = 0; i < kids.getLength(); i++) {
-            Node n = kids.item(i);
-            if (n.getNodeType() != Node.ELEMENT_NODE) continue;
-            if (localName.equals(((Element) n).getLocalName())
-                    && PML_NS.equals(n.getNamespaceURI())) {
-                return (Element) n;
-            }
-        }
-        return null;
-    }
 
     private static Element firstElementChild(Element parent) {
         NodeList kids = parent.getChildNodes();

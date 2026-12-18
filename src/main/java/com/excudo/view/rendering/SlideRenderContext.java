@@ -1,5 +1,6 @@
 package com.excudo.view.rendering;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.model.LayoutInfo;
 import com.excudo.core.model.PlaceholderGeometry;
 import com.excudo.core.model.PPTXDocument;
@@ -361,7 +362,7 @@ public class SlideRenderContext {
         String idxMatch = null; // fallback if type doesn't match anything
         for (int i = 0; i < shapes.getLength(); i++) {
             Element sp = (Element) shapes.item(i);
-            Element ph = firstDescendant(sp, "p:ph");
+            Element ph = Dom.descendant(sp, "p:ph");
             if (ph == null) continue;
             String shapePhType = ph.getAttribute("type");
             String shapePhIdx = ph.getAttribute("idx");
@@ -381,9 +382,9 @@ public class SlideRenderContext {
             boolean idxHit = phIdx != null && !phIdx.isEmpty()
                 && phIdx.equals(shapePhIdx);
             if (!typeHit && !idxHit) continue;
-            Element txBody = firstDescendant(sp, "p:txBody");
+            Element txBody = Dom.descendant(sp, "p:txBody");
             if (txBody == null) continue;
-            Element bodyPr = firstDescendant(txBody, "a:bodyPr");
+            Element bodyPr = Dom.descendant(txBody, "a:bodyPr");
             if (bodyPr == null) continue;
             String anchor = bodyPr.getAttribute("anchor");
             if (anchor.isEmpty()) continue;
@@ -391,11 +392,6 @@ public class SlideRenderContext {
             if (idxMatch == null) idxMatch = anchor;
         }
         return idxMatch;
-    }
-
-    private static Element firstDescendant(Element parent, String tag) {
-        NodeList kids = parent.getElementsByTagName(tag);
-        return kids.getLength() > 0 ? (Element) kids.item(0) : null;
     }
 
     /** Fold placeholder subtypes onto the master placeholder they inherit from. */

@@ -1,5 +1,6 @@
 package com.excudo.xml.builders;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.model.*;
 import com.excudo.core.utils.XMLConstants;
 import org.w3c.dom.Document;
@@ -41,7 +42,7 @@ public final class ShapeStyleXMLWriter {
         // the OLDER fill (first child) won at every read, and set-style returned OK while
         // the visual stayed unchanged. The 2026-04-22 beta logs documented this as silent-accept
         // on color overrides.
-        Element spPr = findChild(shapeElem, "p:spPr");
+        Element spPr = Dom.child(shapeElem, "p:spPr");
         if (spPr != null) {
             if (style.getFill() != null) {
                 removeFillChildren(spPr);
@@ -71,7 +72,7 @@ public final class ShapeStyleXMLWriter {
         boolean explicitColorOverride = style.getFill() != null || style.getLine() != null;
         if (effectiveTheme != ThemeStyleRef.NONE && (effectiveTheme != null || !explicitColorOverride)) {
             Element styleElem = writeThemeStyleRef(doc, effectiveTheme, hasText);
-            Element txBody = findChild(shapeElem, "p:txBody");
+            Element txBody = Dom.child(shapeElem, "p:txBody");
             if (txBody != null) {
                 shapeElem.insertBefore(styleElem, txBody);
             } else {
@@ -86,7 +87,7 @@ public final class ShapeStyleXMLWriter {
      */
     public static void writeGlow(Document doc, Element spPr, com.excudo.core.model.ShapeGlow glow) {
         String a = "http://schemas.openxmlformats.org/drawingml/2006/main";
-        Element effectLst = findChild(spPr, "a:effectLst");
+        Element effectLst = Dom.child(spPr, "a:effectLst");
         if (effectLst == null) {
             effectLst = doc.createElementNS(a, "a:effectLst");
             org.w3c.dom.Node before = null;
@@ -226,9 +227,9 @@ public final class ShapeStyleXMLWriter {
      * and no adj2.
      */
     public static void writeAdjustments(Document doc, Element spPr, java.util.Map<String, Long> adjustments) {
-        Element prstGeom = findChild(spPr, "a:prstGeom");
+        Element prstGeom = Dom.child(spPr, "a:prstGeom");
         if (prstGeom == null) throw new IllegalStateException("only a preset shape has adjust values");
-        Element avLst = findChild(prstGeom, "a:avLst");
+        Element avLst = Dom.child(prstGeom, "a:avLst");
         if (avLst == null) {
             avLst = doc.createElementNS(XMLConstants.DRAWING_NS, "a:avLst");
             prstGeom.insertBefore(avLst, prstGeom.getFirstChild());
@@ -258,7 +259,7 @@ public final class ShapeStyleXMLWriter {
      * theme style reference alone.
      */
     public static void replaceLine(Document doc, Element shapeElem, ShapeLine line) {
-        Element spPr = findChild(shapeElem, "p:spPr");
+        Element spPr = Dom.child(shapeElem, "p:spPr");
         if (spPr == null) throw new IllegalStateException("shape has no spPr");
         removeChildrenByTagName(spPr, "a:ln");
         writeLine(doc, spPr, line);
@@ -349,15 +350,4 @@ public final class ShapeStyleXMLWriter {
         parent.appendChild(clr);
     }
 
-    private static Element findChild(Element parent, String tagName) {
-        NodeList children = parent.getChildNodes();
-        for (int i = 0; i < children.getLength(); i++) {
-            if (children.item(i) instanceof Element elem) {
-                if (elem.getTagName().equals(tagName) || elem.getLocalName().equals(tagName.substring(tagName.indexOf(':') + 1))) {
-                    return elem;
-                }
-            }
-        }
-        return null;
-    }
 }

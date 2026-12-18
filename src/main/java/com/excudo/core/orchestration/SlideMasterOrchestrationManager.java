@@ -1,5 +1,6 @@
 package com.excudo.core.orchestration;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.model.MediaElement;
 import com.excudo.core.model.SlideBackground;
 import com.excudo.core.results.ExecutionResult;
@@ -89,18 +90,18 @@ public class SlideMasterOrchestrationManager {
             }
 
             // Find p:txStyles > p:{target}Style > a:lvl{N}pPr > a:defRPr
-            Element txStyles = findFirstElement(doc.getDocumentElement(), PNS, "txStyles");
+            Element txStyles = Dom.descendant(doc.getDocumentElement(), PNS, "txStyles");
             if (txStyles == null) {
                 return ExecutionResult.failure("EditMasterStyle", "p:txStyles not found in slide master");
             }
 
-            Element styleEl = findFirstElement(txStyles, PNS, styleName.replace("p:", ""));
+            Element styleEl = Dom.descendant(txStyles, PNS, styleName.replace("p:", ""));
             if (styleEl == null) {
                 return ExecutionResult.failure("EditMasterStyle", styleName + " not found in p:txStyles");
             }
 
             String lvlTag = "lvl" + level + "pPr";
-            Element lvlPPr = findFirstElement(styleEl, ANS, lvlTag);
+            Element lvlPPr = Dom.descendant(styleEl, ANS, lvlTag);
             if (lvlPPr == null) {
                 return ExecutionResult.failure("EditMasterStyle", "a:" + lvlTag + " not found in " + styleName);
             }
@@ -134,7 +135,7 @@ public class SlideMasterOrchestrationManager {
         try {
             Document doc = context.getXmlPart(MASTER_PART);
             if (doc == null) return result;
-            Element txStyles = findFirstElement(doc.getDocumentElement(), PNS, "txStyles");
+            Element txStyles = Dom.descendant(doc.getDocumentElement(), PNS, "txStyles");
             if (txStyles == null) return result;
 
             result.put("titleStyle", parseTextStyle(txStyles, "titleStyle"));
@@ -161,7 +162,7 @@ public class SlideMasterOrchestrationManager {
             if (doc == null) {
                 return ExecutionResult.failure("SetClrMap", "slideMaster1.xml not found");
             }
-            Element clrMap = findFirstElement(doc.getDocumentElement(), PNS, "clrMap");
+            Element clrMap = Dom.descendant(doc.getDocumentElement(), PNS, "clrMap");
             if (clrMap == null) {
                 return ExecutionResult.failure("SetClrMap", "p:clrMap not found in slide master");
             }
@@ -194,7 +195,7 @@ public class SlideMasterOrchestrationManager {
         try {
             Document doc = context.getXmlPart(MASTER_PART);
             if (doc == null) return result;
-            Element clrMap = findFirstElement(doc.getDocumentElement(), PNS, "clrMap");
+            Element clrMap = Dom.descendant(doc.getDocumentElement(), PNS, "clrMap");
             if (clrMap == null) return result;
 
             NamedNodeMap attrs = clrMap.getAttributes();
@@ -226,13 +227,13 @@ public class SlideMasterOrchestrationManager {
             if (doc == null) {
                 return ExecutionResult.failure("SetMasterBg", "slideMaster1.xml not found");
             }
-            Element cSld = findFirstElement(doc.getDocumentElement(), PNS, "cSld");
+            Element cSld = Dom.descendant(doc.getDocumentElement(), PNS, "cSld");
             if (cSld == null) {
                 return ExecutionResult.failure("SetMasterBg", "p:cSld not found in slide master");
             }
 
             // Find or create p:bg
-            Element bg = findFirstElement(cSld, PNS, "bg");
+            Element bg = Dom.descendant(cSld, PNS, "bg");
             if (bg == null) {
                 bg = doc.createElementNS(PNS, "p:bg");
                 cSld.insertBefore(bg, cSld.getFirstChild());
@@ -264,7 +265,7 @@ public class SlideMasterOrchestrationManager {
             schemeColor = com.excudo.core.model.TextColor.schemeName(schemeColor);
 
             // Find or create p:bgRef
-            Element bgRef = findFirstElement(bg, PNS, "bgRef");
+            Element bgRef = Dom.descendant(bg, PNS, "bgRef");
             if (bgRef == null) {
                 // Remove any existing bg children (like p:bgPr) and add bgRef
                 while (bg.hasChildNodes()) {
@@ -277,7 +278,7 @@ public class SlideMasterOrchestrationManager {
             bgRef.setAttribute("idx", String.valueOf(fillIndex));
 
             // Find or create a:schemeClr inside bgRef
-            Element schemeClrEl = findFirstElement(bgRef, ANS, "schemeClr");
+            Element schemeClrEl = Dom.descendant(bgRef, ANS, "schemeClr");
             if (schemeClrEl == null) {
                 // Remove existing children
                 while (bgRef.hasChildNodes()) {
@@ -340,19 +341,19 @@ public class SlideMasterOrchestrationManager {
      * Handles both bgPr/solidFill/srgbClr and bgPr/solidFill/schemeClr patterns.
      */
     private String extractBgSolidFillHex(Document dom) {
-        Element bg = findFirstElement(dom.getDocumentElement(), PNS, "bg");
+        Element bg = Dom.descendant(dom.getDocumentElement(), PNS, "bg");
         if (bg == null) return null;
 
         // Check bgPr > solidFill > srgbClr
-        Element bgPr = findFirstElement(bg, PNS, "bgPr");
+        Element bgPr = Dom.descendant(bg, PNS, "bgPr");
         if (bgPr != null) {
-            Element solidFill = findFirstElement(bgPr, ANS, "solidFill");
+            Element solidFill = Dom.descendant(bgPr, ANS, "solidFill");
             if (solidFill != null) {
-                Element srgb = findFirstElement(solidFill, ANS, "srgbClr");
+                Element srgb = Dom.descendant(solidFill, ANS, "srgbClr");
                 if (srgb != null && srgb.hasAttribute("val")) {
                     return "#" + srgb.getAttribute("val");
                 }
-                Element scheme = findFirstElement(solidFill, ANS, "schemeClr");
+                Element scheme = Dom.descendant(solidFill, ANS, "schemeClr");
                 if (scheme != null && scheme.hasAttribute("val")) {
                     String colorName = scheme.getAttribute("val");
                     Map<String, String> clrMap = getClrMap();
@@ -363,13 +364,13 @@ public class SlideMasterOrchestrationManager {
         }
 
         // Check bgRef (theme fill reference via fmtScheme index)
-        Element bgRef = findFirstElement(bg, PNS, "bgRef");
+        Element bgRef = Dom.descendant(bg, PNS, "bgRef");
         if (bgRef != null) {
             int idx = 0;
             try { idx = Integer.parseInt(bgRef.getAttribute("idx")); }
             catch (NumberFormatException ignored) {}
 
-            Element scheme = findFirstElement(bgRef, ANS, "schemeClr");
+            Element scheme = Dom.descendant(bgRef, ANS, "schemeClr");
             if (scheme != null && scheme.hasAttribute("val")) {
                 // Resolve through clrMap first (bg1->lt1, tx1->dk1, etc.)
                 String colorName = scheme.getAttribute("val");
@@ -434,11 +435,11 @@ public class SlideMasterOrchestrationManager {
 
             // Find a:objectDefaults under a:theme
             Element themeEl = doc.getDocumentElement();
-            Element objDefaults = findFirstElement(themeEl, ANS, "objectDefaults");
+            Element objDefaults = Dom.descendant(themeEl, ANS, "objectDefaults");
             if (objDefaults == null) {
                 objDefaults = doc.createElementNS(ANS, "a:objectDefaults");
                 // Insert after themeElements
-                Element themeElements = findFirstElement(themeEl, ANS, "themeElements");
+                Element themeElements = Dom.descendant(themeEl, ANS, "themeElements");
                 if (themeElements != null && themeElements.getNextSibling() != null) {
                     themeEl.insertBefore(objDefaults, themeElements.getNextSibling());
                 } else {
@@ -552,19 +553,19 @@ public class SlideMasterOrchestrationManager {
             int phCount = 0;
             for (int i = 0; i < shapes.getLength(); i++) {
                 Element sp = (Element) shapes.item(i);
-                if (findFirstElement(sp, PNS, "ph") != null) {
+                if (Dom.descendant(sp, PNS, "ph") != null) {
                     phCount++;
                 }
             }
             info.put("placeholderCount", phCount);
 
             // Background
-            Element bg = findFirstElement(doc.getDocumentElement(), PNS, "bg");
+            Element bg = Dom.descendant(doc.getDocumentElement(), PNS, "bg");
             if (bg != null) {
-                Element bgRef = findFirstElement(bg, PNS, "bgRef");
+                Element bgRef = Dom.descendant(bg, PNS, "bgRef");
                 if (bgRef != null) {
                     info.put("bgRefIdx", bgRef.getAttribute("idx"));
-                    Element schemeClr = findFirstElement(bgRef, ANS, "schemeClr");
+                    Element schemeClr = Dom.descendant(bgRef, ANS, "schemeClr");
                     if (schemeClr != null) {
                         info.put("bgColor", schemeClr.getAttribute("val"));
                     }
@@ -593,7 +594,7 @@ public class SlideMasterOrchestrationManager {
             // Object defaults check
             Document themeDoc = context.getXmlPart(THEME_PART);
             if (themeDoc != null) {
-                Element objDefaults = findFirstElement(themeDoc.getDocumentElement(), ANS, "objectDefaults");
+                Element objDefaults = Dom.descendant(themeDoc.getDocumentElement(), ANS, "objectDefaults");
                 boolean hasDefaults = objDefaults != null && objDefaults.hasChildNodes();
                 info.put("objectDefaultsPopulated", hasDefaults);
             }
@@ -617,7 +618,7 @@ public class SlideMasterOrchestrationManager {
 
     private void applyStyleUpdates(Document doc, Element lvlPPr, Map<String, Object> updates) {
         // Find or create a:defRPr
-        Element defRPr = findFirstElement(lvlPPr, ANS, "defRPr");
+        Element defRPr = Dom.descendant(lvlPPr, ANS, "defRPr");
         if (defRPr == null) {
             defRPr = doc.createElementNS(ANS, "a:defRPr");
             lvlPPr.appendChild(defRPr);
@@ -649,7 +650,7 @@ public class SlideMasterOrchestrationManager {
         if (updates.containsKey("color")) {
             String colorRef = updates.get("color").toString();
             // Remove existing solidFill
-            Element existingFill = findFirstElement(defRPr, ANS, "solidFill");
+            Element existingFill = Dom.descendant(defRPr, ANS, "solidFill");
             if (existingFill != null) {
                 defRPr.removeChild(existingFill);
             }
@@ -707,11 +708,11 @@ public class SlideMasterOrchestrationManager {
 
     private TextLevelStyle[] parseTextStyle(Element txStyles, String localName) {
         TextLevelStyle[] levels = new TextLevelStyle[9];
-        Element styleEl = findFirstElement(txStyles, PNS, localName);
+        Element styleEl = Dom.descendant(txStyles, PNS, localName);
         if (styleEl == null) return levels;
 
         for (int i = 0; i < 9; i++) {
-            Element lvlPPr = findFirstElement(styleEl, ANS, "lvl" + (i + 1) + "pPr");
+            Element lvlPPr = Dom.descendant(styleEl, ANS, "lvl" + (i + 1) + "pPr");
             if (lvlPPr == null) continue;
 
             TextLevelStyle.Builder b = TextLevelStyle.builder(i);
@@ -725,10 +726,10 @@ public class SlideMasterOrchestrationManager {
             if (!algn.isEmpty()) b.alignment(algn);
 
             // Parse bullet
-            Element buChar = findFirstElement(lvlPPr, ANS, "buChar");
+            Element buChar = Dom.descendant(lvlPPr, ANS, "buChar");
             if (buChar != null) {
                 String bulletChar = buChar.getAttribute("char");
-                Element buFont = findFirstElement(lvlPPr, ANS, "buFont");
+                Element buFont = Dom.descendant(lvlPPr, ANS, "buFont");
                 String bulletFont = buFont != null ? buFont.getAttribute("typeface") : null;
                 b.bullet(bulletChar, bulletFont);
             } else {
@@ -736,7 +737,7 @@ public class SlideMasterOrchestrationManager {
             }
 
             // Parse defRPr
-            Element defRPr = findFirstElement(lvlPPr, ANS, "defRPr");
+            Element defRPr = Dom.descendant(lvlPPr, ANS, "defRPr");
             if (defRPr != null) {
                 String sz = defRPr.getAttribute("sz");
                 if (!sz.isEmpty()) b.fontSize(com.excudo.core.model.units.FontSize.ooxml(sz));
@@ -744,13 +745,13 @@ public class SlideMasterOrchestrationManager {
                 b.bold("1".equals(boldAttr));
 
                 // Parse color from solidFill
-                Element solidFill = findFirstElement(defRPr, ANS, "solidFill");
+                Element solidFill = Dom.descendant(defRPr, ANS, "solidFill");
                 if (solidFill != null) {
-                    Element schemeClr = findFirstElement(solidFill, ANS, "schemeClr");
+                    Element schemeClr = Dom.descendant(solidFill, ANS, "schemeClr");
                     if (schemeClr != null) {
                         b.colorRef(schemeClr.getAttribute("val"));
                     }
-                    Element srgbClr = findFirstElement(solidFill, ANS, "srgbClr");
+                    Element srgbClr = Dom.descendant(solidFill, ANS, "srgbClr");
                     if (srgbClr != null) {
                         b.hexColor(srgbClr.getAttribute("val"));
                     }
@@ -777,14 +778,6 @@ public class SlideMasterOrchestrationManager {
         clr.setAttribute("val", schemeColorVal);
         ref.appendChild(clr);
         parent.appendChild(ref);
-    }
-
-    private Element findFirstElement(Element parent, String ns, String localName) {
-        NodeList list = parent.getElementsByTagNameNS(ns, localName);
-        if (list.getLength() > 0) {
-            return (Element) list.item(0);
-        }
-        return null;
     }
 
     private void removeDirectChild(Element parent, String ns, String localName) {

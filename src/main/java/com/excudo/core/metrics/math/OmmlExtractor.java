@@ -1,5 +1,6 @@
 package com.excudo.core.metrics.math;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.model.math.MathBody;
 import com.excudo.core.model.math.MathElement;
 import com.excudo.core.model.math.MathElement.BarPosition;
@@ -46,11 +47,11 @@ public final class OmmlExtractor {
      */
     public static MathBody extract(Element mathRoot) {
         if (mathRoot == null) return null;
-        String local = localName(mathRoot);
+        String local = Dom.localName(mathRoot);
         if ("oMathPara".equals(local)) {
             // Display-mode wrapper: descend to the inner m:oMath.
-            for (Element kid : childElements(mathRoot)) {
-                if ("oMath".equals(localName(kid))) {
+            for (Element kid : Dom.children(mathRoot)) {
+                if ("oMath".equals(Dom.localName(kid))) {
                     return new MathBody(true, extractElements(kid));
                 }
             }
@@ -67,7 +68,7 @@ public final class OmmlExtractor {
      *  are read by their parent's record builder. */
     private static List<MathElement> extractElements(Element parent) {
         List<MathElement> out = new ArrayList<>();
-        for (Element kid : childElements(parent)) {
+        for (Element kid : Dom.children(parent)) {
             MathElement el = extractElement(kid);
             if (el != null) out.add(el);
         }
@@ -76,7 +77,7 @@ public final class OmmlExtractor {
 
     /** Dispatch on the local name of a math child. */
     private static MathElement extractElement(Element el) {
-        return switch (localName(el)) {
+        return switch (Dom.localName(el)) {
             case "r"        -> extractRun(el);
             case "f"        -> extractFraction(el);
             case "rad"      -> extractRadical(el);
@@ -106,8 +107,8 @@ public final class OmmlExtractor {
 
     private static MathElement.Run extractRun(Element r) {
         StringBuilder text = new StringBuilder();
-        for (Element kid : childElements(r)) {
-            if ("t".equals(localName(kid))) {
+        for (Element kid : Dom.children(r)) {
+            if ("t".equals(Dom.localName(kid))) {
                 String t = kid.getTextContent();
                 if (t != null) text.append(t);
             }
@@ -116,10 +117,10 @@ public final class OmmlExtractor {
     }
 
     private static MathElement.Fraction extractFraction(Element f) {
-        Element fPr = firstChild(f, "fPr");
+        Element fPr = Dom.child(f, "fPr");
         FractionType type = readFractionType(fPr);
-        MathBody num = bodyOf(firstChild(f, "num"));
-        MathBody den = bodyOf(firstChild(f, "den"));
+        MathBody num = bodyOf(Dom.child(f, "num"));
+        MathBody den = bodyOf(Dom.child(f, "den"));
         return new MathElement.Fraction(num, den, type);
     }
 
@@ -127,10 +128,10 @@ public final class OmmlExtractor {
         // m:radPr/m:degHide tells whether to render the degree slot at
         // all. When degHide is true (or there's no <m:deg> child), this
         // is a plain sqrt.
-        Element radPr = firstChild(rad, "radPr");
+        Element radPr = Dom.child(rad, "radPr");
         boolean hideDegree = radPr != null && hasFlag(radPr, "degHide");
-        Element baseE = firstChild(rad, "e");
-        Element degE = firstChild(rad, "deg");
+        Element baseE = Dom.child(rad, "e");
+        Element degE = Dom.child(rad, "deg");
         MathBody base = bodyOf(baseE);
         MathBody degree = (hideDegree || degE == null || isEmptyBody(degE))
             ? null
@@ -140,32 +141,32 @@ public final class OmmlExtractor {
 
     private static MathElement.Superscript extractSuperscript(Element sSup) {
         return new MathElement.Superscript(
-            bodyOf(firstChild(sSup, "e")),
-            bodyOf(firstChild(sSup, "sup")));
+            bodyOf(Dom.child(sSup, "e")),
+            bodyOf(Dom.child(sSup, "sup")));
     }
 
     private static MathElement.Subscript extractSubscript(Element sSub) {
         return new MathElement.Subscript(
-            bodyOf(firstChild(sSub, "e")),
-            bodyOf(firstChild(sSub, "sub")));
+            bodyOf(Dom.child(sSub, "e")),
+            bodyOf(Dom.child(sSub, "sub")));
     }
 
     private static MathElement.SubSuperscript extractSubSuperscript(Element sSubSup) {
         return new MathElement.SubSuperscript(
-            bodyOf(firstChild(sSubSup, "e")),
-            bodyOf(firstChild(sSubSup, "sub")),
-            bodyOf(firstChild(sSubSup, "sup")));
+            bodyOf(Dom.child(sSubSup, "e")),
+            bodyOf(Dom.child(sSubSup, "sub")),
+            bodyOf(Dom.child(sSubSup, "sup")));
     }
 
     private static MathElement.Prescript extractPrescript(Element sPre) {
         return new MathElement.Prescript(
-            bodyOf(firstChild(sPre, "sub")),
-            bodyOf(firstChild(sPre, "sup")),
-            bodyOf(firstChild(sPre, "e")));
+            bodyOf(Dom.child(sPre, "sub")),
+            bodyOf(Dom.child(sPre, "sup")),
+            bodyOf(Dom.child(sPre, "e")));
     }
 
     private static MathElement.Nary extractNary(Element nary) {
-        Element naryPr = firstChild(nary, "naryPr");
+        Element naryPr = Dom.child(nary, "naryPr");
         String chr = readPropertyVal(naryPr, "chr", "∑");
         boolean grow = readBoolFlag(naryPr, "grow", false);
         boolean hideSub = hasFlag(naryPr, "subHide");
@@ -174,14 +175,14 @@ public final class OmmlExtractor {
             ? LimitLocation.UNDER_OVER : LimitLocation.SUB_SUP;
         NaryProperties props = new NaryProperties(limitLoc, grow, hideSub, hideSup);
 
-        MathBody sub = hideSub ? MathBody.empty() : bodyOf(firstChild(nary, "sub"));
-        MathBody sup = hideSup ? MathBody.empty() : bodyOf(firstChild(nary, "sup"));
-        MathBody base = bodyOf(firstChild(nary, "e"));
+        MathBody sub = hideSub ? MathBody.empty() : bodyOf(Dom.child(nary, "sub"));
+        MathBody sup = hideSup ? MathBody.empty() : bodyOf(Dom.child(nary, "sup"));
+        MathBody base = bodyOf(Dom.child(nary, "e"));
         return new MathElement.Nary(chr, sub, sup, base, props);
     }
 
     private static MathElement.Delimiter extractDelimiter(Element d) {
-        Element dPr = firstChild(d, "dPr");
+        Element dPr = Dom.child(d, "dPr");
         String beg = readPropertyVal(dPr, "begChr", "(");
         String end = readPropertyVal(dPr, "endChr", ")");
         String sep = readPropertyVal(dPr, "sepChr", "|");
@@ -190,49 +191,49 @@ public final class OmmlExtractor {
         // m:d carries one or more m:e children (multiple when used as
         // a separator-list, e.g. (a, b, c)).
         List<MathBody> bodies = new ArrayList<>();
-        for (Element kid : childElements(d)) {
-            if ("e".equals(localName(kid))) bodies.add(bodyOf(kid));
+        for (Element kid : Dom.children(d)) {
+            if ("e".equals(Dom.localName(kid))) bodies.add(bodyOf(kid));
         }
         return new MathElement.Delimiter(beg, end, sep, grow, bodies);
     }
 
     private static MathElement.Bar extractBar(Element bar) {
-        Element barPr = firstChild(bar, "barPr");
+        Element barPr = Dom.child(bar, "barPr");
         BarPosition pos = "bot".equals(readPropertyVal(barPr, "pos", "top"))
             ? BarPosition.BOTTOM : BarPosition.TOP;
-        return new MathElement.Bar(bodyOf(firstChild(bar, "e")), pos);
+        return new MathElement.Bar(bodyOf(Dom.child(bar, "e")), pos);
     }
 
     private static MathElement.Accent extractAccent(Element acc) {
-        Element accPr = firstChild(acc, "accPr");
+        Element accPr = Dom.child(acc, "accPr");
         String chr = readPropertyVal(accPr, "chr", "̂"); // combining circumflex default
-        return new MathElement.Accent(bodyOf(firstChild(acc, "e")), chr);
+        return new MathElement.Accent(bodyOf(Dom.child(acc, "e")), chr);
     }
 
     private static MathElement.LimitLower extractLimitLower(Element limLow) {
         return new MathElement.LimitLower(
-            bodyOf(firstChild(limLow, "e")),
-            bodyOf(firstChild(limLow, "lim")));
+            bodyOf(Dom.child(limLow, "e")),
+            bodyOf(Dom.child(limLow, "lim")));
     }
 
     private static MathElement.LimitUpper extractLimitUpper(Element limUpp) {
         return new MathElement.LimitUpper(
-            bodyOf(firstChild(limUpp, "e")),
-            bodyOf(firstChild(limUpp, "lim")));
+            bodyOf(Dom.child(limUpp, "e")),
+            bodyOf(Dom.child(limUpp, "lim")));
     }
 
     private static MathElement.Function extractFunction(Element func) {
         return new MathElement.Function(
-            bodyOf(firstChild(func, "fName")),
-            bodyOf(firstChild(func, "e")));
+            bodyOf(Dom.child(func, "fName")),
+            bodyOf(Dom.child(func, "e")));
     }
 
     private static MathElement.GroupChar extractGroupChar(Element gc) {
-        Element gcPr = firstChild(gc, "groupChrPr");
+        Element gcPr = Dom.child(gc, "groupChrPr");
         String chr = readPropertyVal(gcPr, "chr", "⏟");
         GroupCharPosition pos = "top".equals(readPropertyVal(gcPr, "pos", "bot"))
             ? GroupCharPosition.TOP : GroupCharPosition.BOTTOM;
-        return new MathElement.GroupChar(bodyOf(firstChild(gc, "e")), chr, pos);
+        return new MathElement.GroupChar(bodyOf(Dom.child(gc, "e")), chr, pos);
     }
 
     /** Fallback for OMML elements we haven't modelled yet: walk the
@@ -250,7 +251,7 @@ public final class OmmlExtractor {
         for (int i = 0; i < kids.getLength(); i++) {
             Node n = kids.item(i);
             if (n instanceof Element kid) {
-                if ("t".equals(localName(kid))) {
+                if ("t".equals(Dom.localName(kid))) {
                     String t = kid.getTextContent();
                     if (t != null) sb.append(t);
                 } else {
@@ -278,7 +279,7 @@ public final class OmmlExtractor {
      *  Math runs default to italic; an {@code <m:nor/>} or
      *  {@code <m:sty m:val="p"/>} opts out. */
     private static MathStyle readMathStyle(Element r) {
-        Element rPr = firstChild(r, "rPr");
+        Element rPr = Dom.child(r, "rPr");
         if (rPr == null) return MathStyle.DEFAULT;
 
         boolean italic = true;
@@ -286,11 +287,11 @@ public final class OmmlExtractor {
         ScriptVariant variant = ScriptVariant.ROMAN;
 
         // <m:nor/> forces normal (upright) text.
-        if (firstChild(rPr, "nor") != null) {
+        if (Dom.child(rPr, "nor") != null) {
             italic = false;
         }
         // <m:sty m:val="p|b|i|bi"/> chooses style explicitly.
-        Element sty = firstChild(rPr, "sty");
+        Element sty = Dom.child(rPr, "sty");
         if (sty != null) {
             String val = sty.getAttributeNS(MATH_NS, "val");
             if (val.isEmpty()) val = sty.getAttribute("val");
@@ -303,7 +304,7 @@ public final class OmmlExtractor {
             }
         }
         // <m:scr m:val="roman|script|fraktur|double-struck|sans-serif|monospace"/>
-        Element scr = firstChild(rPr, "scr");
+        Element scr = Dom.child(rPr, "scr");
         if (scr != null) {
             String val = scr.getAttributeNS(MATH_NS, "val");
             if (val.isEmpty()) val = scr.getAttribute("val");
@@ -321,7 +322,7 @@ public final class OmmlExtractor {
 
     private static FractionType readFractionType(Element fPr) {
         if (fPr == null) return FractionType.BAR;
-        Element type = firstChild(fPr, "type");
+        Element type = Dom.child(fPr, "type");
         if (type == null) return FractionType.BAR;
         String val = type.getAttributeNS(MATH_NS, "val");
         if (val.isEmpty()) val = type.getAttribute("val");
@@ -338,7 +339,7 @@ public final class OmmlExtractor {
      *  supplied default when missing. */
     private static String readPropertyVal(Element propContainer, String childName, String defaultVal) {
         if (propContainer == null) return defaultVal;
-        Element p = firstChild(propContainer, childName);
+        Element p = Dom.child(propContainer, childName);
         if (p == null) return defaultVal;
         String val = p.getAttributeNS(MATH_NS, "val");
         if (val.isEmpty()) val = p.getAttribute("val");
@@ -350,7 +351,7 @@ public final class OmmlExtractor {
      *  default. (OOXML uses 1/0 for booleans on math properties.) */
     private static boolean readBoolFlag(Element propContainer, String childName, boolean defaultVal) {
         if (propContainer == null) return defaultVal;
-        Element p = firstChild(propContainer, childName);
+        Element p = Dom.child(propContainer, childName);
         if (p == null) return defaultVal;
         String val = p.getAttributeNS(MATH_NS, "val");
         if (val.isEmpty()) val = p.getAttribute("val");
@@ -361,7 +362,7 @@ public final class OmmlExtractor {
     /** Bare-presence flag: the element is the flag (e.g.
      *  {@code <m:degHide/>} present means hide the degree). */
     private static boolean hasFlag(Element propContainer, String childName) {
-        return propContainer != null && firstChild(propContainer, childName) != null;
+        return propContainer != null && Dom.child(propContainer, childName) != null;
     }
 
     /** True iff a slot wrapper is empty -- used to detect plain
@@ -369,11 +370,11 @@ public final class OmmlExtractor {
      *  omitting it. */
     private static boolean isEmptyBody(Element wrapper) {
         if (wrapper == null) return true;
-        for (Element kid : childElements(wrapper)) {
-            if ("r".equals(localName(kid))) {
+        for (Element kid : Dom.children(wrapper)) {
+            if ("r".equals(Dom.localName(kid))) {
                 // any non-whitespace m:t makes the slot non-empty
-                for (Element rkid : childElements(kid)) {
-                    if ("t".equals(localName(rkid))) {
+                for (Element rkid : Dom.children(kid)) {
+                    if ("t".equals(Dom.localName(rkid))) {
                         String t = rkid.getTextContent();
                         if (t != null && !t.isBlank()) return false;
                     }
@@ -383,34 +384,6 @@ public final class OmmlExtractor {
             }
         }
         return true;
-    }
-
-    private static List<Element> childElements(Element parent) {
-        List<Element> out = new ArrayList<>();
-        NodeList kids = parent.getChildNodes();
-        for (int i = 0; i < kids.getLength(); i++) {
-            Node n = kids.item(i);
-            if (n instanceof Element e) out.add(e);
-        }
-        return out;
-    }
-
-    private static Element firstChild(Element parent, String localName) {
-        if (parent == null) return null;
-        for (Element kid : childElements(parent)) {
-            if (localName.equals(localName(kid))) return kid;
-        }
-        return null;
-    }
-
-    private static String localName(Element el) {
-        String local = el.getLocalName();
-        if (local != null) return local;
-        // Fallback when the document was parsed without namespace
-        // awareness (older callers): strip the prefix.
-        String tag = el.getTagName();
-        int colon = tag.indexOf(':');
-        return colon < 0 ? tag : tag.substring(colon + 1);
     }
 
     /** OMML namespace URI -- the {@code val} attribute on properties

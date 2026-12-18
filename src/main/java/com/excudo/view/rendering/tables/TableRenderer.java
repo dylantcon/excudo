@@ -1,5 +1,6 @@
 package com.excudo.view.rendering.tables;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.metrics.MeasuredText;
 import com.excudo.core.metrics.TextBodyExtractor;
 import com.excudo.core.metrics.TextMeasurer;
@@ -397,10 +398,10 @@ public class TableRenderer implements ModelShapeRenderer {
         }
         double widthPx = mapper.mapDimensionToCanvas(Math.round(widthEmu));
 
-        if (childByLocal(ln, "noFill") != null) {
+        if (Dom.child(ln, "noFill") != null) {
             return new Border(0, null, rank);
         }
-        Element solid = childByLocal(ln, "solidFill");
+        Element solid = Dom.child(ln, "solidFill");
         SurfacePaint.Solid color = SurfacePaint.Solid.rgb(0, 0, 0);
         if (solid != null) {
             SurfacePaint paint = ShapeStyleExtractor.resolveFillChoice(solid, slideCtx);
@@ -555,18 +556,4 @@ public class TableRenderer implements ModelShapeRenderer {
     // DOM helper
     // ====================================================================
 
-    private static Element childByLocal(Element parent, String local) {
-        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
-            if (n instanceof Element el) {
-                String name = el.getLocalName();
-                if (name == null) {
-                    String tag = el.getTagName();
-                    int colon = tag.indexOf(':');
-                    name = colon < 0 ? tag : tag.substring(colon + 1);
-                }
-                if (local.equals(name)) return el;
-            }
-        }
-        return null;
-    }
 }

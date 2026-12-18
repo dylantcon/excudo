@@ -1,5 +1,6 @@
 package com.excudo.core.themes;
 
+import com.excudo.core.utils.Dom;
 import com.excudo.core.utils.XMLFactoryProvider;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -56,7 +57,7 @@ public final class FmtSchemeParser {
     // ====================================================================
 
     private static List<FmtSchemeModel.FillDef> parseFillList(Element fmtScheme, String listTag) {
-        Element listEl = directChild(fmtScheme, listTag);
+        Element listEl = Dom.child(fmtScheme, listTag);
         if (listEl == null) return Collections.emptyList();
 
         List<FmtSchemeModel.FillDef> fills = new ArrayList<>(3);
@@ -83,7 +84,7 @@ public final class FmtSchemeParser {
 
     private static FmtSchemeModel.GradientFillDef parseGradient(Element gradEl) {
         List<FmtSchemeModel.GradientStopDef> stops = new ArrayList<>();
-        Element gsLst = directChild(gradEl, "a:gsLst");
+        Element gsLst = Dom.child(gradEl, "a:gsLst");
         if (gsLst != null) {
             for (Node n = gsLst.getFirstChild(); n != null; n = n.getNextSibling()) {
                 if (n instanceof Element gs && "a:gs".equals(gs.getTagName())) {
@@ -100,13 +101,13 @@ public final class FmtSchemeParser {
         FmtSchemeModel.GradientKind kind = FmtSchemeModel.GradientKind.LINEAR;
         double angleDegrees = 0;
 
-        Element lin = directChild(gradEl, "a:lin");
+        Element lin = Dom.child(gradEl, "a:lin");
         if (lin != null && lin.hasAttribute("ang")) {
             try { angleDegrees = com.excudo.core.model.units.Angle.ooxml(lin.getAttribute("ang")).degrees(); }
             catch (NumberFormatException ignored) {}
         }
 
-        if (directChild(gradEl, "a:path") != null) {
+        if (Dom.child(gradEl, "a:path") != null) {
             kind = FmtSchemeModel.GradientKind.PATH;
         }
 
@@ -114,7 +115,7 @@ public final class FmtSchemeParser {
     }
 
     private static FmtSchemeModel.BlipFillDef parseBlipFill(Element blipFillEl) {
-        Element blip = directChild(blipFillEl, "a:blip");
+        Element blip = Dom.child(blipFillEl, "a:blip");
         String embedRelId = null;
         String linkRelId = null;
         List<FmtSchemeModel.ColorSpec> duotone = List.of();
@@ -124,7 +125,7 @@ public final class FmtSchemeParser {
 
             // a:duotone carries two color children (shadow + highlight)
             // that remap the source image's luminance range.
-            Element duotoneEl = directChild(blip, "a:duotone");
+            Element duotoneEl = Dom.child(blip, "a:duotone");
             if (duotoneEl != null) {
                 List<FmtSchemeModel.ColorSpec> colors = new ArrayList<>(2);
                 for (Node n = duotoneEl.getFirstChild(); n != null; n = n.getNextSibling()) {
@@ -164,8 +165,8 @@ public final class FmtSchemeParser {
         String preset = pattFillEl.getAttribute("prst");
         FmtSchemeModel.ColorSpec fg = null;
         FmtSchemeModel.ColorSpec bg = null;
-        Element fgEl = directChild(pattFillEl, "a:fgClr");
-        Element bgEl = directChild(pattFillEl, "a:bgClr");
+        Element fgEl = Dom.child(pattFillEl, "a:fgClr");
+        Element bgEl = Dom.child(pattFillEl, "a:bgClr");
         if (fgEl != null) fg = parseColorChild(fgEl);
         if (bgEl != null) bg = parseColorChild(bgEl);
         return new FmtSchemeModel.PatternFillDef(preset, fg, bg);
@@ -176,7 +177,7 @@ public final class FmtSchemeParser {
     // ====================================================================
 
     private static List<FmtSchemeModel.LineDef> parseLineList(Element fmtScheme, String listTag) {
-        Element listEl = directChild(fmtScheme, listTag);
+        Element listEl = Dom.child(fmtScheme, listTag);
         if (listEl == null) return Collections.emptyList();
 
         List<FmtSchemeModel.LineDef> lines = new ArrayList<>(3);
@@ -196,7 +197,7 @@ public final class FmtSchemeParser {
         }
 
         String dashStyle = "solid";
-        Element prstDash = directChild(lnEl, "a:prstDash");
+        Element prstDash = Dom.child(lnEl, "a:prstDash");
         if (prstDash != null && prstDash.hasAttribute("val")) {
             dashStyle = prstDash.getAttribute("val");
         }
@@ -221,7 +222,7 @@ public final class FmtSchemeParser {
     // ====================================================================
 
     private static List<FmtSchemeModel.EffectDef> parseEffectList(Element fmtScheme) {
-        Element listEl = directChild(fmtScheme, "a:effectStyleLst");
+        Element listEl = Dom.child(fmtScheme, "a:effectStyleLst");
         if (listEl == null) return Collections.emptyList();
 
         List<FmtSchemeModel.EffectDef> effects = new ArrayList<>(3);
@@ -236,8 +237,8 @@ public final class FmtSchemeParser {
     /** The a:outerShdw of an effect style's a:effectLst, or null. Glow,
      *  reflection and 3D children are not modeled. */
     private static FmtSchemeModel.OuterShadowDef parseOuterShadow(Element effectStyle) {
-        Element effectLst = directChild(effectStyle, "a:effectLst");
-        Element shdw = effectLst != null ? directChild(effectLst, "a:outerShdw") : null;
+        Element effectLst = Dom.child(effectStyle, "a:effectLst");
+        Element shdw = effectLst != null ? Dom.child(effectLst, "a:outerShdw") : null;
         if (shdw == null) return null;
         return new FmtSchemeModel.OuterShadowDef(
             doubleAttr(shdw, "blurRad"),
@@ -263,14 +264,14 @@ public final class FmtSchemeParser {
      *  pattern-color element. Returns a typed ColorSpec with modifiers
      *  in document order. */
     private static FmtSchemeModel.ColorSpec parseColorChild(Element parent) {
-        Element srgb = directChild(parent, "a:srgbClr");
+        Element srgb = Dom.child(parent, "a:srgbClr");
         if (srgb != null && srgb.hasAttribute("val")) {
             return new FmtSchemeModel.SrgbColor(
                 "#" + srgb.getAttribute("val"),
                 extractModifiers(srgb));
         }
 
-        Element scheme = directChild(parent, "a:schemeClr");
+        Element scheme = Dom.child(parent, "a:schemeClr");
         if (scheme != null && scheme.hasAttribute("val")) {
             String val = scheme.getAttribute("val");
             List<ColorModifierUtils.ColorModifier> mods = extractModifiers(scheme);
@@ -308,12 +309,4 @@ public final class FmtSchemeParser {
     // Utility
     // ====================================================================
 
-    private static Element directChild(Element parent, String tagName) {
-        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) {
-            if (n instanceof Element el && tagName.equals(el.getTagName())) {
-                return el;
-            }
-        }
-        return null;
-    }
 }
