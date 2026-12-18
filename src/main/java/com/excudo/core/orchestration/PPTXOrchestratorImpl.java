@@ -144,6 +144,11 @@ public class PPTXOrchestratorImpl implements PPTXOrchestrator {
 
             String contextId = "inmemory-" + System.currentTimeMillis();
             contexts.put(contextId, context);
+            // The deck this replaces is done with
+            if (this.currentContext != null && this.currentContext.getDocument() != pptxDocument
+                    && this.currentContext.getDocument() != null) {
+                this.currentContext.getDocument().close();
+            }
             this.currentContext = context;
             this.currentState = OrchestratorState.READY;
 
@@ -478,7 +483,7 @@ public class PPTXOrchestratorImpl implements PPTXOrchestrator {
     @Override
     public void close() {
         if (currentContext != null) {
-            // Close PPTXDocument (deletes lock file)
+            // Close PPTXDocument
             PPTXDocument pptxDoc = currentContext.getDocument();
             if (pptxDoc != null) {
                 pptxDoc.close();

@@ -516,7 +516,7 @@ public class SessionManager {
         public void cleanup() {
             logger.debug("Cleaning up session {}", sessionId);
 
-            // Close PPTXDocument (releases lock file)
+            // Close PPTXDocument
             if (orchestrator != null) {
                 orchestrator.close();
             }

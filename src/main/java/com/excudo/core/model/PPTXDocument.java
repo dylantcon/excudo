@@ -51,7 +51,6 @@ public class PPTXDocument implements AutoCloseable {
     // Legacy compatibility
     private final File extractedDir;   // null for in-memory path
     private final File sourceFile;
-    private File lockFile;
     private Thread shutdownHook;
 
     // Monotonic revision counter. Bumped by every mutation path (put/remove
@@ -127,7 +126,7 @@ public class PPTXDocument implements AutoCloseable {
     public static PPTXDocument load(File extractedDir, File sourceFile) throws XMLParsingException {
         PPTXDocument doc = new PPTXDocument(extractedDir, sourceFile);
         doc.loadAllDocumentsFromDir();
-        doc.createLockFile();
+        if (sourceFile != null) doc.watchForExit(sourceFile);
         return doc;
     }
 
@@ -146,7 +145,7 @@ public class PPTXDocument implements AutoCloseable {
     public static PPTXDocument loadFromZip(File pptxFile) throws XMLParsingException {
         try (FileInputStream fis = new FileInputStream(pptxFile)) {
             PPTXDocument doc = loadFromZip(fis);
-            doc.createLockFileFor(pptxFile);
+            doc.watchForExit(pptxFile);
             return doc;
         } catch (IOException e) {
             throw new XMLParsingException("Failed to load PPTX from " + pptxFile, e);
@@ -810,16 +809,7 @@ public class PPTXDocument implements AutoCloseable {
 
     @Override
     public void close() {
-        if (lockFile != null && lockFile.exists()) {
-            boolean deleted = lockFile.delete();
-            if (deleted) {
-                logger.debug("Deleted lock file: {}", lockFile.getName());
-            } else {
-                logger.warn("Failed to delete lock file: {}", lockFile.getName());
-            }
-            lockFile = null;
-        }
-        // Deregister shutdown hook since we cleaned up normally
+        // Done with normally: nothing to rescue at exit
         if (shutdownHook != null) {
             try {
                 Runtime.getRuntime().removeShutdownHook(shutdownHook);
@@ -1010,47 +1000,27 @@ public class PPTXDocument implements AutoCloseable {
         }
     }
 
-    // ========== INTERNAL: LOCK FILE ==========
+    // ========== INTERNAL: EXIT ==========
 
-    private void createLockFile() {
-        if (sourceFile == null) return;
-        createLockFileFor(sourceFile);
-    }
-
-    private void createLockFileFor(File forFile) {
-        try {
-            if (forFile.getParentFile() == null) return;
-            File candidate = new File(forFile.getParentFile(), "~$" + forFile.getName());
-            // Only own (and later delete) a lock file we created -- an existing
-            // one may be PowerPoint's or another Excudo instance's.
-            if (candidate.createNewFile()) {
-                lockFile = candidate;
-                Files.writeString(lockFile.toPath(),
-                    "PID=" + ProcessHandle.current().pid() +
-                    "\nTimestamp=" + System.currentTimeMillis() + "\n");
-                logger.debug("Created lock file: {}", lockFile.getName());
-
-                // Register shutdown hook for crash recovery:
-                // 1. Dump unsaved premium media (icons the user paid for)
-                // 2. Clean up lock file
-                shutdownHook = new Thread(() -> {
-                    if (!mediaParts.isEmpty()) {
-                        // Per-deck, per-run folder so a dump never overwrites
-                        // an earlier one (media names like image1.png repeat).
-                        File recoveryDir = new File(System.getProperty("user.home"),
-                            ".excudo/crash-recovery/" + forFile.getName() + "-" + System.currentTimeMillis());
-                        dumpUnsavedMedia(recoveryDir);
-                    }
-                    if (lockFile != null && lockFile.exists()) {
-                        lockFile.delete();
-                    }
-                }, "PPTXDocument-Shutdown-" + forFile.getName());
-                Runtime.getRuntime().addShutdownHook(shutdownHook);
+    /**
+     * If the process ends with this deck still open, keep the media in it that
+     * wasn't saved (icons the user paid for). No owner file (~$deck.pptx) is
+     * written: PowerPoint's own names who has a deck it holds open, but Excudo
+     * reads a deck into memory and holds nothing, so one of ours protected
+     * nothing, PowerPoint ignored it, and a killed server left it behind. A
+     * save refuses a file that changed since it was loaded or saved instead.
+     */
+    private void watchForExit(File forFile) {
+        shutdownHook = new Thread(() -> {
+            if (!mediaParts.isEmpty()) {
+                // Per-deck, per-run folder so a dump never overwrites
+                // an earlier one (media names like image1.png repeat).
+                File recoveryDir = new File(System.getProperty("user.home"),
+                    ".excudo/crash-recovery/" + forFile.getName() + "-" + System.currentTimeMillis());
+                dumpUnsavedMedia(recoveryDir);
             }
-        } catch (IOException e) {
-            logger.warn("Failed to create lock file: {}", e.getMessage());
-            lockFile = null;
-        }
+        }, "PPTXDocument-Shutdown-" + forFile.getName());
+        Runtime.getRuntime().addShutdownHook(shutdownHook);
     }
 
     // ========== INTERNAL: PART NAME UTILITIES ==========
