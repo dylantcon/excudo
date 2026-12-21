@@ -532,6 +532,70 @@ public class RealDeckFindingsTest {
         @Override public String getDescription() { return "fail in lines"; }
     }
 
+    /**
+     * PowerPoint's Transparency given a duration is see-through for that long and then solid
+     * again: update-animation's duration on one made a dim that undid itself. A time on a
+     * transparency is now how long it takes to dim, and it stays. (add-animation dropped
+     * durationMs for it without a word.) Checked in PowerPoint by video: the ease plays and
+     * holds, and with no start value it goes on from a dim the shape already has.
+     */
+    @Test
+    public void aTransparencyGivenATimeEasesThereAndStays() {
+        int[] s = {box("1in", "1in"), box("3in", "1in"), box("5in", "1in")};
+        String dim = "{\"type\":\"add-animation\",\"slideNumber\":1,\"animationType\":\"transparency\",\"transparency\":75,\"targetSpid\":";
+        ok(dim + s[0] + "}");
+        ok(dim + s[1] + ",\"durationMs\":800,\"animationGroup\":\"with-previous\"}");
+        ok(dim + s[2] + ",\"animationGroup\":\"with-previous\"}");
+        List<Integer> ids = effects();
+
+        Element atOnce = effect(ids.get(0)), eased = effect(ids.get(1));
+        assertEquals("PowerPoint's own, when no time is asked for", 1, atOnce.getElementsByTagNameNS("*", "set").getLength());
+        assertFalse(atOnce.hasAttribute("fill"));
+        assertEquals(0, eased.getElementsByTagNameNS("*", "set").getLength());
+        Element anim = (Element) eased.getElementsByTagNameNS("*", "anim").item(0);
+        assertEquals("0.25", anim.getAttribute("to"));
+        assertEquals("no start value: it goes on from where the shape is", 0, anim.getElementsByTagNameNS("*", "tav").getLength());
+        Element inner = (Element) anim.getElementsByTagNameNS("*", "cTn").item(0);
+        assertEquals("800", inner.getAttribute("dur"));
+        assertEquals("hold", inner.getAttribute("fill"));
+        assertEquals("held when its time is up, or the shape is solid again", "hold", eased.getAttribute("fill"));
+
+        // A time given afterwards makes the same thing
+        ok("{\"type\":\"update-animation\",\"slideNumber\":1,\"timingNodeId\":" + ids.get(2) + ",\"property\":\"duration\",\"value\":\"800\"}");
+        assertEquals(shapeOf(eased), shapeOf(effect(ids.get(2))));
+        ok("{\"type\":\"update-animation\",\"slideNumber\":1,\"timingNodeId\":" + ids.get(2) + ",\"property\":\"transparency\",\"value\":\"50\"}");
+        assertEquals("0.50", ((Element) effect(ids.get(2)).getElementsByTagNameNS("*", "anim").item(0)).getAttribute("to"));
+
+        JsonObject input = new JsonObject();
+        input.addProperty("slideNumber", 1);
+        String listed = dispatcher.dispatch("get_slide_animations", input.toString());
+        assertTrue(listed, listed.contains("TRANSPARENCY | on-click | at once, and stays | transparency 75%"));
+        assertTrue(listed, listed.contains("TRANSPARENCY | with-previous | 800ms | transparency 75%"));
+        assertTrue(listed, listed.contains("TRANSPARENCY | with-previous | 800ms | transparency 50%"));
+
+        // and a render after the click shows all three dimmed
+        org.w3c.dom.Document slide = doc().getXmlPart("ppt/slides/slide1.xml");
+        org.w3c.dom.Document then = doc().workingCopy(slide);
+        com.excudo.core.introspection.SlideTimeline.of(slide).applyTo(then, 1, com.excudo.core.model.SlideSize.of(doc()));
+        List<String> alphas = new java.util.ArrayList<>();
+        NodeList found = then.getElementsByTagNameNS("*", "alpha");
+        for (int i = 0; i < found.getLength(); i++) alphas.add(((Element) found.item(i)).getAttribute("val"));
+        assertEquals(List.of("25000", "25000", "50000"), alphas);
+    }
+
+    private Element effect(int id) {
+        NodeList nodes = mainSequence().getElementsByTagNameNS("*", "cTn");
+        for (int i = 0; i < nodes.getLength(); i++) {
+            if (((Element) nodes.item(i)).getAttribute("id").equals(String.valueOf(id))) return (Element) nodes.item(i);
+        }
+        throw new AssertionError("no effect " + id);
+    }
+
+    /** An effect's XML with the ids and the shape it's on taken out, to compare two. */
+    private static String shapeOf(Element effect) {
+        return com.excudo.core.utils.Dom.toXml(effect).replaceAll(" (id|spid|grpId)=\"\\d+\"", "");
+    }
+
     private List<Integer> targets() {
         List<Integer> out = new java.util.ArrayList<>();
         NodeList cTns = doc().getXmlPart("ppt/slides/slide1.xml").getElementsByTagNameNS("*", "cTn");

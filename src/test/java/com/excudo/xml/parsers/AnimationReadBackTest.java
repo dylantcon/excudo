@@ -79,6 +79,16 @@ public class AnimationReadBackTest {
             .duration("500").delay("0").animationGroup("on-click").transparency(75).build());
 
         assertEquals("75", only().getEffectParam(AnimationBinding.PARAM_TRANSPARENCY));
+        assertEquals("a time is how long it takes to dim", "500", only().getDuration());
+    }
+
+    @Test
+    public void transparencyAtOnceIsReadBack() {
+        add(AnimationBinding.builder().target(spid).type(AnimationType.TRANSPARENCY).emphasis()
+            .duration("indefinite").delay("0").animationGroup("on-click").transparency(50).build());
+
+        assertEquals("50", only().getEffectParam(AnimationBinding.PARAM_TRANSPARENCY));
+        assertEquals("PowerPoint's own form, which has no time", "indefinite", only().getDuration());
     }
 
     @Test
@@ -93,7 +103,7 @@ public class AnimationReadBackTest {
 
         var dom = orchestrator.getContext().get().getDocument().getSlideDocument(1);
         org.w3c.dom.NodeList ranges = dom.getElementsByTagName("p:pRg");
-        assertEquals("3 effects x (p:set + p:animEffect)", 6, ranges.getLength());
+        assertEquals("3 effects, each one p:anim easing the opacity", 3, ranges.getLength());
         for (int i = 0; i < ranges.getLength(); i++) {
             var r = (org.w3c.dom.Element) ranges.item(i);
             assertEquals("No multi-paragraph range may be written", r.getAttribute("st"), r.getAttribute("end"));

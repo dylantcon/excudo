@@ -201,13 +201,10 @@ public final class SlideTimeline {
         if (colours.containsKey("stroke.color")) {
             steps.add(new Step(clicks, order, spid, Kind.LINE, 0, 0, colours.get("stroke.color"), 0));
         }
-        NodeList sets = effect.getElementsByTagNameNS("*", "set");
-        for (int i = 0; i < sets.getLength(); i++) {
-            Element attribute = Dom.descendant((Element) sets.item(i), "attrName");
-            Element to = Dom.descendant(Dom.child((Element) sets.item(i), "to"), "strVal");
-            if (attribute == null || to == null || !"style.opacity".equals(attribute.getTextContent().trim())) continue;
+        String opacity = com.excudo.xml.writers.animations.EmphasisEffectFactory.opacityOf(effect);
+        if (opacity != null) {
             try {
-                steps.add(new Step(clicks, order, spid, Kind.OPACITY, 0, 0, null, Double.parseDouble(to.getAttribute("val"))));
+                steps.add(new Step(clicks, order, spid, Kind.OPACITY, 0, 0, null, Double.parseDouble(opacity)));
             } catch (NumberFormatException ignored) {
                 // not a number: no opacity to apply
             }

@@ -61,7 +61,8 @@ public class AddAnimationCommand extends AbstractCommand {
         .llmName("animationGroup")
         .defaultValue("on-click").build();
     static final Parameter<Integer> DURATION = Parameter.ofInt("duration")
-        .description("Duration in milliseconds (e.g., 500 = 0.5 seconds)")
+        .description("Duration in milliseconds (e.g., 500 = 0.5 seconds). On transparency it is the time "
+            + "the shape takes to dim, and without it the shape dims at once; either way it stays dim")
         .llmName("durationMs")
         .defaultValue("500").build();
     static final Parameter<Integer> DELAY = Parameter.ofInt("delay")
@@ -262,8 +263,11 @@ public class AddAnimationCommand extends AbstractCommand {
             .ifPresent(v -> effectParams.put(AnimationBinding.PARAM_MOTION_PATH, v));
         p.opt(TRANSPARENCY).ifPresent(v -> effectParams.put(AnimationBinding.PARAM_TRANSPARENCY, String.valueOf(v)));
         effectParams.put(AnimationBinding.PARAM_DELAY_MS, String.valueOf(p.get(DELAY)));
-        effectParams.put(AnimationBinding.PARAM_DURATION_MS, String.valueOf(p.get(DURATION)));
         String typeName = resolveTypeName(p.get(TYPE), p.get(SLIDE), p.get(SPID), ctx);
+        // A transparency changes at once unless a time is asked for; everything else takes the default
+        if (p.hasParameter(DURATION.getName()) || AnimationType.parseType(typeName) != AnimationType.TRANSPARENCY) {
+            effectParams.put(AnimationBinding.PARAM_DURATION_MS, String.valueOf(p.get(DURATION)));
+        }
         if (p.opt(TO_SPID).isPresent() || p.opt(ALONG_SPID).isPresent()) {
             if (p.opt(TO_SPID).isPresent() && p.opt(ALONG_SPID).isPresent()) {
                 throw new IllegalArgumentException("Use toSpid or alongSpid, not both");
@@ -718,6 +722,11 @@ public class AddAnimationCommand extends AbstractCommand {
                 .type(animationType)
                 .clickTrigger(triggerValue)
                 .durationMs(effectiveDuration);
+            // A transparency with no time asked for changes at once
+            if (AnimationType.parseType(animationType) == AnimationType.TRANSPARENCY
+                    && !effectParams.containsKey(AnimationBinding.PARAM_DURATION_MS)) {
+                builder.duration(com.excudo.xml.writers.animations.EmphasisEffectFactory.AT_ONCE);
+            }
 
             // Optional pre-start delay. Honors the schema's `delay` parameter
             // (llmName: delayMs). Used with with-previous to stagger effects.

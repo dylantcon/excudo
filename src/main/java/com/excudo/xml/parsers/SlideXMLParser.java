@@ -757,11 +757,9 @@ public class SlideXMLParser {
                                    AnimationBinding.Builder builder) throws XPathExpressionException {
     switch (animType) {
       case TRANSPARENCY -> {
-        // p:set style.opacity carries the opacity; the param is transparency
-        String val = (String) xpath.evaluate(
-            ".//p:set[p:cBhvr/p:attrNameLst/p:attrName='style.opacity']/p:to/p:strVal/@val",
-            parElement, XPathConstants.STRING);
-        if (!val.isEmpty()) {
+        // The effect carries the opacity; the param is transparency
+        String val = com.excudo.xml.writers.animations.EmphasisEffectFactory.opacityOf(parElement);
+        if (val != null && !val.isEmpty()) {
           try {
             long pct = Math.round((1.0 - Double.parseDouble(val)) * 100);
             builder.transparency((int) Math.max(0, Math.min(100, pct)));

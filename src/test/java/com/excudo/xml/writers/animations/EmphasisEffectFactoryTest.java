@@ -203,6 +203,32 @@ public class EmphasisEffectFactoryTest {
         assertEquals("opacity: 0.25", elements.get(1).getAttribute("prLst"));
     }
 
+    /** PowerPoint's own with a time is solid again when the time is up, so a time is written as an ease that's held. */
+    @Test
+    public void testTransparencyWithATimeEasesAndHolds() throws Exception {
+        EmphasisEffectFactory factory = WriterTestFixtures.configureFactory(new EmphasisEffectFactory());
+        Document doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().newDocument();
+        AnimationBinding binding = baseBinding(AnimationType.TRANSPARENCY).duration("800").transparency(75).build();
+        List<Element> elements = factory.createAnimationElements(doc, binding, null);
+
+        assertEquals(1, elements.size());
+        Element anim = elements.get(0);
+        assertEquals("p:anim", anim.getTagName());
+        assertEquals("0.25", anim.getAttribute("to"));
+        assertNull("no start value, so it goes on from a dim the shape already has", getChildByTag(anim, "p:tavLst"));
+        Element cTn = getChildByTag(getChildByTag(anim, "p:cBhvr"), "p:cTn");
+        assertEquals("800", cTn.getAttribute("dur"));
+        assertEquals("hold", cTn.getAttribute("fill"));
+        assertEquals("hold", factory.getOuterFill(binding));
+        assertNull(factory.getOuterFill(baseBinding(AnimationType.TRANSPARENCY).build()));
+
+        Element effect = doc.createElementNS(com.excudo.core.utils.XMLConstants.PRESENTATION_NS, "p:cTn");
+        effect.appendChild(anim);
+        assertEquals("0.25", EmphasisEffectFactory.opacityOf(effect));
+        assertTrue(EmphasisEffectFactory.setOpacity(effect, "0.50"));
+        assertEquals("0.50", anim.getAttribute("to"));
+    }
+
     private List<Element> createElements(EmphasisEffectFactory factory, AnimationType type) throws Exception {
         Document doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().newDocument();
         return factory.createAnimationElements(doc, baseBinding(type).build(), null);
@@ -213,7 +239,8 @@ public class EmphasisEffectFactoryTest {
             .type(type)
             .target(3)
             .emphasis()
-            .duration("500")
+            // a transparency with a time eases there: these check PowerPoint's own form, which has none
+            .duration(type == AnimationType.TRANSPARENCY ? EmphasisEffectFactory.AT_ONCE : "500")
             .delay("0")
             .animationGroup("on-click");
     }

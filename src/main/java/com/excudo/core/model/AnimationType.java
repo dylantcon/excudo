@@ -326,7 +326,7 @@ public enum AnimationType {
      * PowerPoint filter: "transparency"
      */
     TRANSPARENCY("transparency", "transparency", "Transparency change emphasis",
-                 "Temporarily changes opacity for subtle emphasis. Professional way to create depth or layered visual effects. Use for background information or layered content presentation."),
+                 "Dims a shape by making it see-through, and leaves it so for the rest of the slide: at once, or over durationMs when that's given. Use to push finished or background content back."),
     
     // ========== MOTION PATH ANIMATIONS ==========
     

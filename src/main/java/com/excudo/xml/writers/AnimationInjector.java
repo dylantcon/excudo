@@ -520,13 +520,6 @@ public class AnimationInjector implements TimingNodeIdGenerator {
    */
   private void updateTransparency(Element presetCTn, String transparencyPct)
       throws XPathExpressionException, XMLParsingException {
-    Element strVal = (Element) xpath.evaluate(
-        ".//p:set[p:cBhvr/p:attrNameLst/p:attrName='style.opacity']/p:to/p:strVal",
-        presetCTn, XPathConstants.NODE);
-    if (strVal == null) {
-      throw new XMLParsingException("Animation id=" + presetCTn.getAttribute("id")
-          + " is not a transparency emphasis");
-    }
     int pct;
     try {
       pct = Integer.parseInt(transparencyPct.trim().replace("%", ""));
@@ -537,11 +530,9 @@ public class AnimationInjector implements TimingNodeIdGenerator {
       throw new XMLParsingException("Transparency must be a percentage 0-100, got: " + transparencyPct);
     }
     String opacity = com.excudo.xml.writers.animations.EmphasisEffectFactory.formatOpacity(100 - pct);
-    strVal.setAttribute("val", opacity);
-    NodeList effects = (NodeList) xpath.evaluate(
-        ".//p:animEffect[@filter='image']", presetCTn, XPathConstants.NODESET);
-    for (int i = 0; i < effects.getLength(); i++) {
-      ((Element) effects.item(i)).setAttribute("prLst", "opacity: " + opacity);
+    if (!com.excudo.xml.writers.animations.EmphasisEffectFactory.setOpacity(presetCTn, opacity)) {
+      throw new XMLParsingException("Animation id=" + presetCTn.getAttribute("id")
+          + " is not a transparency emphasis");
     }
   }
 
@@ -550,6 +541,12 @@ public class AnimationInjector implements TimingNodeIdGenerator {
    * (behavior cTn nodes inside animEffect, set, anim, etc.).
    */
   private void updateDuration(Element presetCTn, String newDuration) throws XPathExpressionException {
+    // A transparency's time is how long it takes to get there, and it stays: setting
+    // the time on PowerPoint's own form makes the shape solid again when the time is up
+    if (newDuration.matches("[1-9]\\d*")
+        && com.excudo.xml.writers.animations.EmphasisEffectFactory.setEase(presetCTn, newDuration)) {
+      return;
+    }
     NodeList innerCTns = (NodeList) xpath.evaluate(
         ".//p:cTn[@dur]", presetCTn, XPathConstants.NODESET);
     for (int i = 0; i < innerCTns.getLength(); i++) {

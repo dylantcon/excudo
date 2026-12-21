@@ -1413,10 +1413,10 @@ public class ToolDispatcher {
         return sb.toString();
     }
 
-    /** "500" -> "500ms"; "indefinite" (held until the next click) reads as such. */
+    /** "500" -> "500ms"; "indefinite" is a transparency that changes at once and stays for the rest of the slide. */
     private static String formatAnimationMs(String value) {
         if (value == null || value.isEmpty()) return "0ms";
-        if ("indefinite".equals(value)) return "until next click";
+        if (com.excudo.xml.writers.animations.EmphasisEffectFactory.AT_ONCE.equals(value)) return "at once, and stays";
         return value.chars().allMatch(Character::isDigit) ? value + "ms" : value;
     }
 

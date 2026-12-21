@@ -255,7 +255,10 @@ class AnimationCRUDIntegrationTest {
   @Test
   @DisplayName("Update transparency rewrites opacity as 100 - transparency")
   void testUpdateTransparency() throws Exception {
-    injector.injectAnimation(buildBinding(3, "transparency", "emphasis", 1, "on-click"), DEFAULT_GEO);
+    // PowerPoint's own form: no time, the shape changes at once
+    injector.injectAnimation(AnimationBinding.builder().target(3).type("transparency").emphasis()
+        .duration(com.excudo.xml.writers.animations.EmphasisEffectFactory.AT_ONCE).delay("0")
+        .clickTrigger(1).animationGroup("on-click").build(), DEFAULT_GEO);
     int nodeId = findPresetCTnId(3);
 
     injector.updateAnimationProperties(nodeId, Map.of("transparency", "75"));
@@ -264,6 +267,18 @@ class AnimationCRUDIntegrationTest {
         "//p:cTn[@id='" + nodeId + "']", slideDocument, XPathConstants.NODE);
     assertEquals("0.25", xpath.evaluate(".//p:set/p:to/p:strVal/@val", presetCTn));
     assertEquals("opacity: 0.25", xpath.evaluate(".//p:animEffect/@prLst", presetCTn));
+
+    // Given a time it becomes the ease, held: PowerPoint's own with a time goes solid again
+    injector.updateAnimationProperties(nodeId, Map.of("duration", "600"));
+    assertEquals("", xpath.evaluate(".//p:set/p:to/p:strVal/@val", presetCTn));
+    assertEquals("0.25", xpath.evaluate(".//p:anim/@to", presetCTn));
+    assertEquals("600", xpath.evaluate(".//p:anim/p:cBhvr/p:cTn/@dur", presetCTn));
+    assertEquals("hold", presetCTn.getAttribute("fill"));
+
+    injector.updateAnimationProperties(nodeId, Map.of("transparency", "50"));
+    assertEquals("0.50", xpath.evaluate(".//p:anim/@to", presetCTn));
+    injector.updateAnimationProperties(nodeId, Map.of("duration", "900"));
+    assertEquals("900", xpath.evaluate(".//p:anim/p:cBhvr/p:cTn/@dur", presetCTn));
   }
 
   @Test
