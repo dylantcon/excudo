@@ -83,6 +83,8 @@ public final class Components {
     public static final String TAG_COMPONENT = "EXCUDO.COMPONENT";
     public static final String TAG_VALUES = "EXCUDO.VALUES";
     public static final String TAG_FINGERPRINT = "EXCUDO.FINGERPRINT";
+    /** The version of the definition the instance was placed from (see {@link #version}). */
+    public static final String TAG_DEFINITION = "EXCUDO.DEFINITION";
 
     /**
      * What the shapes inside a group look like, as a hash: each shape's type,
@@ -128,9 +130,23 @@ public final class Components {
             o.addProperty("isTextBox", s.isTextBox());
             all.add(o);
         }
+        return hash(all.toString());
+    }
+
+    /**
+     * Which version of its definition a component is at, as a hash of what
+     * placing it does. An instance records it when placed, so update-instances
+     * can tell one already at the current definition from one placed before
+     * the component was defined again.
+     */
+    public static String version(ComponentDefinition def) {
+        return hash(def.script() + "|" + new java.util.TreeMap<>(def.params()) + "|" + def.width() + "x" + def.height());
+    }
+
+    private static String hash(String text) {
         try {
             byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
-                .digest(all.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                .digest(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             return java.util.HexFormat.of().formatHex(hash, 0, 12);
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);

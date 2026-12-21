@@ -133,6 +133,7 @@ public class PlaceComponentCommand extends AbstractCommand implements CreatesSha
         tags.put(Components.TAG_COMPONENT, def.name());
         tags.put(Components.TAG_VALUES, vals.toString());
         tags.put(Components.TAG_FINGERPRINT, Components.fingerprint(shapes, groupSpid));
+        tags.put(Components.TAG_DEFINITION, Components.version(def));
         try {
             var written = com.excudo.core.components.ShapeTags.write(ctx.getDocument(), ctx.getRelationshipManager(),
                 slideNumber, groupXml(), tags);

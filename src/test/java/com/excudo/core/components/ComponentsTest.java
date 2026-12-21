@@ -328,6 +328,63 @@ public class ComponentsTest {
             again.contains("copied shape by shape: it was edited after it was placed"));
     }
 
+    /** Changing a component left the ones already placed as they were, with no way to bring them along. */
+    @Test
+    public void placedInstancesCanBeBroughtUpToAChangedDefinition() {
+        String params = "{\\\"title\\\":\\\"" + body + ".text\\\",\\\"hue\\\":\\\"" + bar + ".fill\\\"}";
+        run(define(params));
+        int api = spid(run(place(2, "1in", "3in", "{\\\"title\\\":\\\"Api\\\",\\\"hue\\\":\\\"3FB950\\\"}")));
+        int web = spid(run(place(2, "4in", "3in", "{\\\"title\\\":\\\"Web\\\"}")));
+        int above = spid(run("{\"type\":\"add-shape\",\"slideNumber\":2,\"shapeType\":\"RECTANGLE\",\"x\":\"8in\",\"y\":\"1in\","
+            + "\"width\":\"1in\",\"height\":\"1in\"}"));
+        assertTrue(run("{\"type\":\"add-animation\",\"slideNumber\":2,\"targetSpid\":" + api + ",\"animationType\":\"fade\"}").startsWith("OK"));
+        // Web is edited by hand after it's placed
+        int webChild = Integer.parseInt(((Element) shape(2, web).getElementsByTagNameNS("*", "cNvPr").item(2)).getAttribute("id"));
+        run("{\"type\":\"set-style\",\"slideNumber\":2,\"targetSpid\":" + webChild + ",\"fillColor\":\"FF0000\"}");
+
+        // The design changes: the body goes blue, and the component is defined again
+        run("{\"type\":\"set-style\",\"slideNumber\":1,\"targetSpid\":" + body + ",\"fillColor\":\"0000FF\"}");
+        String again = run(define(params));
+        assertTrue(again, again.contains("project-tile replaced") && again.contains("update-instances"));
+        assertFalse("placed ones don't change by themselves", xml(shape(2, api)).contains("0000FF"));
+
+        String out = run("{\"type\":\"update-instances\",\"name\":\"Project Tile\"}");
+        assertTrue(out, out.startsWith("OK") && out.contains("1 of project-tile updated: slide 2 SPID " + api + " -> "));
+        assertTrue(out, out.contains("1 left as they were: slide 2 SPID " + web + " (changed since it was placed)"));
+        int fresh = Integer.parseInt(out.replaceAll("(?s).*SPID " + api + " -> (\\d+).*", "$1"));
+        Element tile = shape(2, fresh);
+        assertTrue("it has the new design", xml(tile).contains("0000FF"));
+        assertEquals("its own values", "Api", tile.getTextContent().trim());
+        assertTrue(xml(tile).contains("3FB950"));
+        assertEquals("where the old one was", 914400, off(tile)[0]);
+        assertEquals(3 * 914400, off(tile)[1]);
+        assertEquals("still an instance", "project-tile", tags(2, tile).get("EXCUDO.COMPONENT"));
+        assertEquals("the old one is gone", 2, instances(2).size());
+
+        String slide = xml(orchestrator.getContext().get().getDocument().getSlideDocument(2).getDocumentElement());
+        assertTrue("its effect moved to the new group", slide.contains("spTgt spid=\"" + fresh + "\""));
+        assertFalse(slide.contains("spTgt spid=\"" + api + "\""));
+        java.util.List<String> order = new java.util.ArrayList<>();
+        for (Element e : com.excudo.core.utils.Dom.children((Element) tile.getParentNode())) {
+            if (e.getLocalName().equals("grpSp") || e.getLocalName().equals("sp")) order.add(((Element) e.getElementsByTagNameNS("*", "cNvPr").item(0)).getAttribute("id"));
+        }
+        assertTrue("under what was above it, as before: " + order,
+            order.indexOf(String.valueOf(fresh)) < order.indexOf(String.valueOf(web))
+                && order.indexOf(String.valueOf(web)) < order.indexOf(String.valueOf(above)));
+        assertTrue("the edited one is untouched", xml(shape(2, web)).contains("FF0000"));
+
+        String forced = run("{\"type\":\"update-instances\",\"name\":\"project-tile\",\"slideNumber\":2,\"force\":true}");
+        assertTrue(forced, forced.contains("1 of project-tile updated: slide 2 SPID " + web + " -> ")
+            && forced.contains("1 left as they were") == false);
+        assertEquals("both are the new design now", 2, instances(2).stream().filter(g -> xml(g).contains("0000FF")).count());
+        assertFalse(xml(orchestrator.getContext().get().getDocument().getSlideDocument(2).getDocumentElement()).contains("FF0000"));
+
+        String nothing = run("{\"type\":\"update-instances\",\"name\":\"project-tile\",\"force\":true}");
+        assertTrue("already as defined, so not replaced again: " + nothing,
+            nothing.contains("all 2 of project-tile already as defined") && !nothing.contains("->"));
+        assertTrue(fail("{\"type\":\"update-instances\",\"name\":\"no-such\"}").contains("No component named"));
+    }
+
     // ========== Helpers ==========
 
     private String define(String paramsEscaped) {

@@ -59,6 +59,7 @@ public final class CommandClassRegistry {
         registerCommandClass(com.excudo.core.commands.mutating.slide.FlowAlongCommand.class);
         registerCommandClass(com.excudo.core.commands.mutating.deck.DefineComponentCommand.class);
         registerCommandClass(com.excudo.core.commands.mutating.slide.PlaceComponentCommand.class);
+        registerCommandClass(com.excudo.core.commands.mutating.slide.UpdateInstancesCommand.class);
         registerCommandClass(com.excudo.core.commands.mutating.slide.DimCommand.class);
         registerCommandClass(com.excudo.core.commands.mutating.slide.SetGlowCommand.class);
         registerCommandClass(com.excudo.core.commands.mutating.slide.PulseGlowCommand.class);

@@ -67,7 +67,8 @@ public class MCPProtocolHandler {
             + "number count to the value its shape shows. set-transition morph glides shapes with the "
             + "same name from the slide before into place.",
         "8. For a design you'll repeat (a tile, a badge, a card), build one, group it, define-component it "
-            + "naming what varies, then place-component it wherever it's needed. For a slide you'll repeat, "
+            + "naming what varies, then place-component it wherever it's needed (define it again to change it, "
+            + "then update-instances brings the ones already placed up to date). For a slide you'll repeat, "
             + "save-slide-script it naming what varies, then run_slide_script it by name with new values. "
             + "export-library writes components and slide scripts to a library file; import-library brings "
             + "them in from one, or from another deck; remove-from-library takes them out.",

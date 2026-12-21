@@ -107,7 +107,7 @@ public class DefineComponentCommand extends AbstractCommand implements ReportsNo
             LibraryStore.put(doc, ctx.getRelationshipManager(), def);
             notes.add("NOTE: define-component: " + def.name() + (replacing ? " replaced" : " defined")
                 + (def.params().isEmpty() ? " with no parameters" : ", parameters " + String.join(", ", def.params().keySet()))
-                + "; place it with place-component.");
+                + (replacing ? "; update-instances brings the ones already placed up to it." : "; place it with place-component."));
         } catch (RuntimeException e) {
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         } catch (Exception e) {
