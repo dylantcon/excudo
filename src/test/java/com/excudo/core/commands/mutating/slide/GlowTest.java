@@ -115,6 +115,34 @@ public class GlowTest {
         assertEquals("stays lit: in only", 1, anims.split("Target SPID " + lit + " ").length - 1);
     }
 
+    /**
+     * A see-through shape doesn't hide its glowing copy: the copy's fill showed through and the
+     * two together made another colour (a green button turned olive). Such a copy is only an outline.
+     */
+    @Test
+    public void theGlowOfASeeThroughShapeIsOnlyAnOutline() {
+        int tinted = spid(run("{\"type\":\"add-shape\",\"slideNumber\":1,\"shapeType\":\"ROUNDED_RECTANGLE\",\"x\":\"1in\","
+            + "\"y\":\"4in\",\"width\":\"3in\",\"height\":\"1in\",\"fillColor\":\"3FB950\",\"fillAlpha\":35,"
+            + "\"lineColor\":\"none\",\"text\":\"Save + Commit\"}"));
+        String out = run("{\"type\":\"pulse-glow\",\"slideNumber\":1,\"targetSpid\":" + tinted + ",\"color\":\"3FB950\",\"stay\":true}");
+        Element copy = shape(Integer.parseInt(out.replaceAll("(?s).*the glow is SPID (\\d+).*", "$1")));
+        Element spPr = child(copy, "spPr");
+        assertNotNull("no fill to show through", child(spPr, "noFill"));
+        assertNull(child(spPr, "solidFill"));
+        assertNull("nor text", child(copy, "txBody"));
+        Element ln = child(spPr, "ln");
+        assertNotNull("an outline for the glow to follow", ln);
+        assertTrue(com.excudo.core.utils.Dom.toXml(ln).contains("3FB950"));
+        assertNotNull("and the glow", copy.getElementsByTagNameNS("*", "glow").item(0));
+        assertTrue("the shape itself is as it was", com.excudo.core.utils.Dom.toXml(shape(tinted)).contains("Save + Commit"));
+
+        int solid = spid(run("{\"type\":\"add-shape\",\"slideNumber\":1,\"shapeType\":\"ROUNDED_RECTANGLE\",\"x\":\"6in\","
+            + "\"y\":\"4in\",\"width\":\"3in\",\"height\":\"1in\",\"fillColor\":\"3FB950\",\"text\":\"Solid\"}"));
+        String lit = run("{\"type\":\"pulse-glow\",\"slideNumber\":1,\"targetSpid\":" + solid + ",\"color\":\"3FB950\"}");
+        Element whole = shape(Integer.parseInt(lit.replaceAll("(?s).*the glow is SPID (\\d+).*", "$1")));
+        assertNotNull("an opaque shape's copy keeps its fill: it's hidden", child(child(whole, "spPr"), "solidFill"));
+    }
+
     @Test
     public void aClonedSlideKeepsItsGlows() {
         run(glow(wire, "58A6FF", "8pt", 40));

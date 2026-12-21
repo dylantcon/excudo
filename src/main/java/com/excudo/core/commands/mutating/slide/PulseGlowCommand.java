@@ -31,6 +31,9 @@ import java.util.Map;
  */
 public class PulseGlowCommand extends AbstractCommand implements CreatesShapes, ReportsNotes {
 
+    private static final String A = com.excudo.core.utils.XMLConstants.DRAWING_NS;
+    private static final String P = com.excudo.core.utils.XMLConstants.PRESENTATION_NS;
+
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide the shape is on").llmName("slideNumber").required().build();
     static final Parameter<Integer> TARGET = Parameter.ofInt("spid")
@@ -129,6 +132,8 @@ public class PulseGlowCommand extends AbstractCommand implements CreatesShapes, 
             var moved = StackPosition.moveTo(orchestrator, slideNumber, copy, behind);
             if (!moved.isSuccess()) throw new IllegalStateException("couldn't put the glow behind: " + moved.getMessage());
 
+            outlineOnlyWhereSeeThrough(element(copy));
+
             SetGlowCommand glow = new SetGlowCommand(slideNumber, copy, color, radius, opacity, orchestrator);
             glow.execute();
             done.add(glow);
@@ -161,6 +166,48 @@ public class PulseGlowCommand extends AbstractCommand implements CreatesShapes, 
         done.add(effect);
         if (effect.getTimingNodeId() == null) throw new IllegalStateException("an effect wasn't added");
         return effect.getTimingNodeId();
+    }
+
+    /**
+     * The shape hides its copy so only the glow round it shows. One with a
+     * see-through fill doesn't: the copy's fill showed through it, and the
+     * two together made another colour. Such a copy keeps only an outline
+     * for the glow to follow: no fill, no text, and a thin line in the glow's
+     * colour if it had none. In a group, each shape in it is looked at.
+     */
+    private void outlineOnlyWhereSeeThrough(Element copy) {
+        java.util.List<Element> shapes = new java.util.ArrayList<>();
+        if ("sp".equals(copy.getLocalName())) shapes.add(copy);
+        org.w3c.dom.NodeList inside = copy.getElementsByTagNameNS(P, "sp");
+        for (int i = 0; i < inside.getLength(); i++) shapes.add((Element) inside.item(i));
+        boolean changed = false;
+        for (Element shape : shapes) {
+            Element spPr = com.excudo.core.utils.Dom.child(shape, "spPr");
+            Element fill = com.excudo.core.utils.Dom.child(spPr, "solidFill");
+            Element alpha = fill == null ? null : com.excudo.core.utils.Dom.descendant(fill, "alpha");
+            if (alpha == null || alpha.getAttribute("val").isEmpty() || Long.parseLong(alpha.getAttribute("val")) >= 100000) continue;
+            org.w3c.dom.Document doc = shape.getOwnerDocument();
+            spPr.replaceChild(doc.createElementNS(A, "a:noFill"), fill);
+            Element text = com.excudo.core.utils.Dom.child(shape, "txBody");
+            if (text != null) shape.removeChild(text);
+            Element ln = com.excudo.core.utils.Dom.child(spPr, "ln");
+            boolean drawn = ln != null ? com.excudo.core.utils.Dom.child(ln, "noFill") == null
+                : com.excudo.core.utils.Dom.descendant(com.excudo.core.utils.Dom.child(shape, "style"), "lnRef") != null;
+            if (!drawn) {
+                Element line = doc.createElementNS(A, "a:ln");
+                line.setAttribute("w", String.valueOf(com.excudo.core.model.units.Emu.PER_POINT));
+                Element solid = doc.createElementNS(A, "a:solidFill");
+                Element clr = doc.createElementNS(A, com.excudo.core.model.TextColor.isSchemeName(color) ? "a:schemeClr" : "a:srgbClr");
+                clr.setAttribute("val", com.excudo.core.model.TextColor.isSchemeName(color)
+                    ? com.excudo.core.model.TextColor.schemeName(color) : color.replace("#", ""));
+                solid.appendChild(clr);
+                line.appendChild(solid);
+                if (ln != null) spPr.replaceChild(line, ln);
+                else spPr.insertBefore(line, com.excudo.core.utils.Dom.child(spPr, "noFill").getNextSibling());
+            }
+            changed = true;
+        }
+        if (changed) orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slideNumber));
     }
 
     private Element element(int id) {
