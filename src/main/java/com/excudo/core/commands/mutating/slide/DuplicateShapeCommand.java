@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -23,7 +24,7 @@ import com.excudo.core.results.ExecutionResult;
  * <p>Self-registers via {@link com.excudo.core.commands.CommandClassRegistry}:
  * the canonical name {@code duplicate-shape} derives from the class name.
  */
-public class DuplicateShapeCommand implements Command, com.excudo.core.commands.CreatesShapes {
+public class DuplicateShapeCommand extends AbstractCommand implements com.excudo.core.commands.CreatesShapes {
 
     @Override
     public java.util.List<Integer> getCreatedSpids() {
@@ -69,7 +70,6 @@ public class DuplicateShapeCommand implements Command, com.excudo.core.commands.
     private final long offsetX;
     private final long offsetY;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
     private Integer newSpid = null;
 
     /**
@@ -111,12 +111,7 @@ public class DuplicateShapeCommand implements Command, com.excudo.core.commands.
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Command has already been executed");
-        }
-
+    protected Undo apply() throws Exception {
         ExecutionResult<Integer> result =
             orchestrator.duplicateShape(slideNumber, spid, offsetX, offsetY);
         if (!result.isSuccess()) {
@@ -153,20 +148,10 @@ public class DuplicateShapeCommand implements Command, com.excudo.core.commands.
                 }
             }
         }
-
-        executed = true;
+        return newSpid != null ? this::revert : null;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), "undo",
-                "Command has not been executed");
-        }
-        if (!canUndo()) {
-            throw new CommandExecutionException(getDescription(), "undo",
-                "No duplicated SPID available for undo");
-        }
+    private void revert() {
 
         ExecutionResult<Void> removeResult = orchestrator.removeShape(slideNumber, newSpid);
         if (!removeResult.isSuccess()) {
@@ -178,7 +163,6 @@ public class DuplicateShapeCommand implements Command, com.excudo.core.commands.
             partsBefore.restore();
             partsBefore = null;
         }
-        executed = false;
         newSpid = null;
     }
 
@@ -192,19 +176,9 @@ public class DuplicateShapeCommand implements Command, com.excudo.core.commands.
     }
 
     @Override
-    public boolean canUndo() {
-        return executed && newSpid != null;
-    }
-
-    @Override
     public String getDescription() {
         return String.format("Duplicate shape SPID %d on slide %d (offset %d, %d EMU)",
             spid, slideNumber, offsetX, offsetY);
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
     public int getSlideNumber() { return slideNumber; }

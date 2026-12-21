@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.AnimationParameterRequirement;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
@@ -37,7 +38,7 @@ import java.util.Map;
  * even share of the trip apart, repeating. With bothWays every other dot
  * runs from the end to the start.
  */
-public class FlowAlongCommand implements Command, CreatesShapes, ReportsNotes {
+public class FlowAlongCommand extends AbstractCommand implements CreatesShapes, ReportsNotes {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
@@ -97,7 +98,6 @@ public class FlowAlongCommand implements Command, CreatesShapes, ReportsNotes {
     private final List<Command> done = new ArrayList<>();
     private final List<Integer> dotSpids = new ArrayList<>();
     private final List<String> notes = new ArrayList<>();
-    private boolean executed;
 
     public FlowAlongCommand(int slideNumber, int lineSpid, int dots, long size, String color, int durationMs,
                             String repeat, boolean bothWays, String trigger, PPTXOrchestrator orchestrator) {
@@ -117,8 +117,7 @@ public class FlowAlongCommand implements Command, CreatesShapes, ReportsNotes {
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
+    protected Undo apply() throws Exception {
         try {
             String with = AnimationParameterRequirement.TRIGGER_WITH_PREVIOUS;
             Integer first = null, last = null;
@@ -141,7 +140,6 @@ public class FlowAlongCommand implements Command, CreatesShapes, ReportsNotes {
             notes.add("NOTE: flow-along: " + dots + " dots (SPIDs " + dotSpids.get(0) + "-"
                 + dotSpids.get(dotSpids.size() - 1) + "); its first effect is animation id " + first
                 + ": start other effects with it via withAnimationId " + first + ".");
-            executed = true;
         } catch (CommandExecutionException e) {
             rollback();
             throw e;
@@ -149,6 +147,7 @@ public class FlowAlongCommand implements Command, CreatesShapes, ReportsNotes {
             rollback();
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         }
+        return this::revert;
     }
 
     private String repeatCount() {
@@ -201,19 +200,10 @@ public class FlowAlongCommand implements Command, CreatesShapes, ReportsNotes {
         dotSpids.clear();
     }
 
-    @Override
-    public void undo() {
-        if (!executed) throw new CommandExecutionException(getDescription(), "undo", "Not executed");
+    private void revert() {
         rollback();
         notes.clear();
-        executed = false;
     }
-
-    @Override
-    public boolean canUndo() { return executed; }
-
-    @Override
-    public boolean isExecuted() { return executed; }
 
     @Override
     public String getDescription() {

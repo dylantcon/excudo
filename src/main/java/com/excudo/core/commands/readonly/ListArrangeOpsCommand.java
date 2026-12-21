@@ -1,19 +1,18 @@
 package com.excudo.core.commands.readonly;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
 import com.excudo.core.parsing.CommandParameters;
 import com.excudo.core.parsing.CommandSchema;
 import com.excudo.core.commands.CommandDisplay;
-import com.excudo.core.commands.CommandExecutionException;
 
 /**
  * Lists all available arrange operations.
  * Sessionless -- works without a loaded presentation.
  */
-public class ListArrangeOpsCommand implements Command {
+public class ListArrangeOpsCommand extends AbstractCommand {
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("List all available arrange operations")
@@ -26,9 +25,7 @@ public class ListArrangeOpsCommand implements Command {
         return new ListArrangeOpsCommand(ctx.requireDisplay());
     }
 
-
     private final CommandDisplay display;
-    private boolean executed = false;
 
     public ListArrangeOpsCommand(CommandDisplay display) {
         if (display == null) {
@@ -38,11 +35,7 @@ public class ListArrangeOpsCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Already executed");
-        }
-
+    protected Undo apply() throws Exception {
         display.displayMessage("");
         display.displayMessage("Available Arrange Operations:");
 
@@ -82,20 +75,8 @@ public class ListArrangeOpsCommand implements Command {
         display.displayMessage("");
         display.displayMessage("Usage: arrange <slide> <operation> <targets> [--anchor <spid>]");
         display.displayMessage("       reorder <slide> <spid> <front|back|forward|backward>");
-
-        executed = true;
+        return null;
     }
-
-    @Override
-    public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "Read-only command");
-    }
-
-    @Override
-    public boolean canUndo() { return false; }
-
-    @Override
-    public boolean isExecuted() { return executed; }
 
     @Override
     public String getDescription() { return "List Arrange Operations"; }

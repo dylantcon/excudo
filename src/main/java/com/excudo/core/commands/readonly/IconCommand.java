@@ -1,5 +1,6 @@
 package com.excudo.core.commands.readonly;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -29,7 +30,7 @@ import java.util.*;
  * string-arg operations, so an internal dispatch keeps things compact without
  * distorting the one-class-per-name principle.
  */
-public class IconCommand implements Command {
+public class IconCommand extends AbstractCommand {
 
     private static final ComponentLogger logger = Logger.getLogger(IconCommand.class);
 
@@ -69,7 +70,6 @@ public class IconCommand implements Command {
     private final String subcommand;
     private final String[] args;
     private final DisplayAdapter displayAdapter;
-    private boolean executed = false;
 
     public interface DisplayAdapter {
         void displayMessage(String message);
@@ -86,8 +86,7 @@ public class IconCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        executed = true;
+    protected Undo apply() throws Exception {
         try {
             switch (subcommand) {
                 case "search" -> handleSearch();
@@ -103,12 +102,10 @@ public class IconCommand implements Command {
         } catch (Exception e) {
             displayAdapter.displayError("icon " + subcommand + " failed: " + e.getMessage());
         }
+        return null;
     }
 
-    @Override public void undo() { /* Icon commands are not undoable */ }
-    @Override public boolean canUndo() { return false; }
     @Override public String getDescription() { return "icon " + subcommand; }
-    @Override public boolean isExecuted() { return executed; }
 
     private void handleSearch() {
         if (args.length == 0) {

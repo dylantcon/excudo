@@ -1,5 +1,6 @@
 package com.excudo.core.commands.readonly;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -24,7 +25,7 @@ import java.util.Optional;
  * <p>Self-registers via {@link CommandClassRegistry}: canonical name
  * {@code list-slides} derives from the class.
  */
-public class ListSlidesCommand implements Command {
+public class ListSlidesCommand extends AbstractCommand {
 
     static final Parameter<Boolean> VERBOSE = Parameter.ofBool("verbose")
         .description("Show detailed information").defaultValue("false").build();
@@ -45,9 +46,7 @@ public class ListSlidesCommand implements Command {
     private final PPTXOrchestrator orchestrator;
     private final CommandDisplay display;
     private final boolean verbose;
-    private boolean executed = false;
-    
-    
+
     /**
      * Create a ListSlidesCommand.
      * 
@@ -68,18 +67,13 @@ public class ListSlidesCommand implements Command {
     }
     
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         try {
             // Check if presentation is loaded
             Optional<com.excudo.core.orchestration.OrchestrationContext> context = orchestrator.getContext();
             if (context.isEmpty()) {
                 display.displayError("No presentation loaded. Use 'load <filename>' to open a presentation.");
-                executed = true;
-                return;
+                return null;
             }
             
             // Get presentation metadata
@@ -87,8 +81,7 @@ public class ListSlidesCommand implements Command {
             
             if (metadata.getSlideCount() == 0) {
                 display.displayMessage("Presentation contains no slides.");
-                executed = true;
-                return;
+                return null;
             }
             
             // Display presentation summary
@@ -129,31 +122,14 @@ public class ListSlidesCommand implements Command {
                     display.displayMessage(String.format("  Slide %d: (Error reading slide: %s)", slideNum, e.getMessage()));
                 }
             }
-            
-            executed = true;
-            
+
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute", 
                 "Failed to list slides: " + e.getMessage(), e);
         }
+        return null;
     }
-    
-    @Override
-    public void undo() {
-        throw new CommandExecutionException(getDescription(), "undo", 
-            "ListSlidesCommand is read-only and does not support undo");
-    }
-    
-    @Override
-    public boolean canUndo() {
-        return false; // Read-only operation
-    }
-    
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     @Override
     public String getDescription() {
         return verbose ? "List slides (verbose)" : "List slides";

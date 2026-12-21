@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.deck;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -30,7 +31,7 @@ import java.nio.file.StandardCopyOption;
  * <p>Self-registers via {@link com.excudo.core.commands.CommandClassRegistry}:
  * the canonical name {@code delete-slide} derives from the class name.
  */
-public class DeleteSlideCommand implements Command {
+public class DeleteSlideCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number to delete").llmName("slideNumber").required().build();
@@ -53,7 +54,6 @@ public class DeleteSlideCommand implements Command {
     private final boolean safetyCheck;
     private final String reason;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
     
     // Undo support - store slide data before deletion
     private Map<String, String> deletedSlideData;
@@ -82,19 +82,14 @@ public class DeleteSlideCommand implements Command {
         this.reason = reason != null ? reason : "No reason provided";
         this.orchestrator = orchestrator;
     }
-    
-    
+
     /**
      * Execute the slide deletion command.
      * 
      * @throws CommandExecutionException if the operation fails
      */
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         try {
             // Capture slide data before deletion for undo support
             captureSlideDataForUndo();
@@ -111,8 +106,6 @@ public class DeleteSlideCommand implements Command {
                 );
             }
 
-            executed = true;
-
             // Notify state listeners that the slide list changed.
             SessionManager.getInstance().firePresentationStructureChanged();
 
@@ -124,18 +117,10 @@ public class DeleteSlideCommand implements Command {
                 e
             );
         }
+        return deletedSlideData != null ? this::revert : null;
     }
     
-    /**
-     * Undo the slide deletion command by restoring the captured slide data.
-     * 
-     * @throws CommandExecutionException if the undo operation fails
-     */
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), "undo", "Command has not been executed");
-        }
+    private void revert() {
         
         if (deletedSlideData == null) {
             throw new CommandExecutionException(getDescription(), "undo", "No slide data captured for undo");
@@ -162,7 +147,6 @@ public class DeleteSlideCommand implements Command {
                 com.excudo.core.components.ShapeTags.putBack(c.getDocument(), deletedTags));
 
             // Reset execution state
-            executed = false;
             
         } catch (Exception e) {
             throw new CommandExecutionException(
@@ -173,18 +157,7 @@ public class DeleteSlideCommand implements Command {
             );
         }
     }
-    
-    /**
-     * Check if this command can be undone.
-     * 
-     * @return true (slide deletion now supports undo with data capture)
-     */
-    @Override
-    public boolean canUndo() {
-        // Now supports undo by capturing slide data before deletion
-        return executed && deletedSlideData != null;
-    }
-    
+
     /**
      * Get the description of this command.
      * 
@@ -205,17 +178,7 @@ public class DeleteSlideCommand implements Command {
         
         return desc.toString();
     }
-    
-    /**
-     * Check if this command has been executed.
-     * 
-     * @return true if execute() has been called successfully
-     */
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     /**
      * Get the operation ID.
      * 

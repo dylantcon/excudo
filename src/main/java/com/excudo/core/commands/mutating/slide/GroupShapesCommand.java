@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -21,7 +22,7 @@ import java.util.List;
  * <p>Self-registers via {@link com.excudo.core.commands.CommandClassRegistry}:
  * the canonical name {@code group-shapes} derives from the class name.
  */
-public class GroupShapesCommand implements Command, com.excudo.core.commands.CreatesShapes {
+public class GroupShapesCommand extends AbstractCommand implements com.excudo.core.commands.CreatesShapes {
 
     @Override
     public java.util.List<Integer> getCreatedSpids() {
@@ -55,7 +56,6 @@ public class GroupShapesCommand implements Command, com.excudo.core.commands.Cre
     private final int slideNumber;
     private final List<Integer> spids;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
     private Integer groupSpid = null;
     private String name;
 
@@ -81,11 +81,7 @@ public class GroupShapesCommand implements Command, com.excudo.core.commands.Cre
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-
+    protected Undo apply() throws Exception {
         // Where each shape sat, so undo can put them back in the stack, not on top
         originalIndex = new java.util.TreeMap<>();
         for (int spid : spids) originalIndex.put(StackPosition.indexOf(orchestrator, slideNumber, spid), spid);
@@ -103,18 +99,10 @@ public class GroupShapesCommand implements Command, com.excudo.core.commands.Cre
             throw new CommandExecutionException(getDescription(), "execute",
                 "Group operation succeeded but no group SPID was returned");
         }
-
-        executed = true;
+        return groupSpid != null ? this::revert : null;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), "undo", "Command has not been executed");
-        }
-        if (!canUndo()) {
-            throw new CommandExecutionException(getDescription(), "undo", "No group SPID available for undo");
-        }
+    private void revert() {
 
         ExecutionResult<List<Integer>> result = orchestrator.ungroupShape(slideNumber, groupSpid);
         if (!result.isSuccess()) {
@@ -132,7 +120,6 @@ public class GroupShapesCommand implements Command, com.excudo.core.commands.Cre
             }
         }
 
-        executed = false;
         groupSpid = null;
     }
 
@@ -140,18 +127,8 @@ public class GroupShapesCommand implements Command, com.excudo.core.commands.Cre
     private java.util.TreeMap<Integer, Integer> originalIndex;
 
     @Override
-    public boolean canUndo() {
-        return executed && groupSpid != null;
-    }
-
-    @Override
     public String getDescription() {
         return "Group shapes " + spids + " on slide " + slideNumber;
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
     public int getSlideNumber() { return slideNumber; }

@@ -1,6 +1,6 @@
 package com.excudo.core.commands.readonly;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.parsing.Parameter;
 import com.excudo.core.parsing.CommandSchema;
@@ -21,7 +21,7 @@ import com.excudo.core.inspection.NotesManager;
  * This command displays notes content for either a specific slide or all slides
  * in the presentation. Provides read-only access to slide notes without modification.
  */
-public class ListNotesCommand implements Command {
+public class ListNotesCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Filter by slide number (optional)").required(false).build();
@@ -40,11 +40,9 @@ public class ListNotesCommand implements Command {
             p.opt(SLIDE).orElse(null));
     }
 
-    
     private final CommandSessionContext sessionContext;
     private final CommandDisplay display;
     private final Integer slideNumber; // null for all slides
-    private boolean executed = false;
     
     /**
      * Create a ListNotesCommand.
@@ -66,17 +64,12 @@ public class ListNotesCommand implements Command {
     }
     
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         try {
             PPTXOrchestrator orchestrator = sessionContext.getCurrentOrchestrator();
             if (orchestrator == null) {
                 display.displayError("No active session. Use 'load' or 'session create' first.");
-                executed = true;
-                return;
+                return null;
             }
             
             // Use NotesManager to handle the notes listing (same logic as original AbstractConsoleEngine)
@@ -89,31 +82,14 @@ public class ListNotesCommand implements Command {
             String slideArg = slideNumber != null ? slideNumber.toString() : null;
             
             notesManager.handleListNotes(orchestrator, slideArg);
-            
-            executed = true;
-            
+
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute", 
                 "Failed to list notes: " + e.getMessage(), e);
         }
+        return null;
     }
-    
-    @Override
-    public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME, 
-            "ListNotesCommand is a read-only operation and cannot be undone");
-    }
-    
-    @Override
-    public boolean canUndo() {
-        return false; // Read-only operation
-    }
-    
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     @Override
     public String getDescription() {
         return slideNumber != null ? 

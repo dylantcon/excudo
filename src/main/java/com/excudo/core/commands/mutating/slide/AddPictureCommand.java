@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -27,7 +28,7 @@ import com.excudo.core.results.ExecutionResult;
  * paths (SmartContentEnhancer, icon injection) when media bytes need to
  * be copied in from disk.
  */
-public class AddPictureCommand implements Command, com.excudo.core.commands.CreatesShapes {
+public class AddPictureCommand extends AbstractCommand implements com.excudo.core.commands.CreatesShapes {
 
     @Override
     public java.util.List<Integer> getCreatedSpids() {
@@ -84,7 +85,6 @@ public class AddPictureCommand implements Command, com.excudo.core.commands.Crea
     private final ShapeGeometry geometry;
     private final String name;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
     private Integer createdSpid = null;
 
     public AddPictureCommand(int slideNumber, BlipRef blipRef,
@@ -101,11 +101,7 @@ public class AddPictureCommand implements Command, com.excudo.core.commands.Crea
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Command has already been executed");
-        }
+    protected Undo apply() throws Exception {
         ExecutionResult<Integer> result = orchestrator.addPictureShape(
             slideNumber, blipRef, geometry, name);
         if (!result.isSuccess()) {
@@ -117,29 +113,17 @@ public class AddPictureCommand implements Command, com.excudo.core.commands.Crea
             throw new CommandExecutionException(getDescription(), "execute",
                 "Add picture succeeded but no SPID was returned");
         }
-        executed = true;
+        return createdSpid != null ? this::revert : null;
     }
 
-    @Override
-    public void undo() {
-        if (!executed || !canUndo()) {
-            throw new CommandExecutionException(getDescription(), "undo",
-                "Cannot undo: not executed or no SPID recorded");
-        }
+    private void revert() {
         ExecutionResult<Void> r = orchestrator.removeShape(slideNumber, createdSpid);
         if (!r.isSuccess()) {
             throw new CommandExecutionException(getDescription(), "undo",
                 "Failed to remove picture SPID " + createdSpid + ": " + r.getMessage());
         }
-        executed = false;
         createdSpid = null;
     }
-
-    @Override
-    public boolean canUndo() { return executed && createdSpid != null; }
-
-    @Override
-    public boolean isExecuted() { return executed; }
 
     @Override
     public String getDescription() {

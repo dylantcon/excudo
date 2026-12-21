@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.meta.UndoCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.parsing.Parameter;
@@ -22,7 +23,7 @@ import java.util.Map;
  * Before applying the style, each target's current DOM element is captured as a deep clone.
  * Undo removes each restyled shape and restores the original captured element.
  */
-public class CopyStyleCommand implements Command {
+public class CopyStyleCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
@@ -52,12 +53,10 @@ public class CopyStyleCommand implements Command {
         return new CopyStyleCommand(p.get(SLIDE), p.get(SOURCE), tgts, ctx.orchestrator());
     }
 
-
     private final int slideNumber;
     private final int sourceSpid;
     private final List<Integer> targetSpids;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
     private final Map<Integer, org.w3c.dom.Element> capturedElements = new LinkedHashMap<>();
 
     public CopyStyleCommand(int slideNumber, int sourceSpid, List<Integer> targetSpids,
@@ -81,11 +80,7 @@ public class CopyStyleCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-
+    protected Undo apply() throws Exception {
         // Capture each target's current element before applying style changes
         capturedElements.clear();
         for (int targetSpid : targetSpids) {
@@ -109,18 +104,10 @@ public class CopyStyleCommand implements Command {
             throw new CommandExecutionException(getDescription(), "execute",
                 "Failed to copy style: " + result.getMessage());
         }
-
-        executed = true;
+        return !capturedElements.isEmpty() ? this::revert : null;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "Command has not been executed");
-        }
-        if (!canUndo()) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "No captured state available for undo");
-        }
+    private void revert() {
 
         // Restore in reverse order: remove the restyled shape then restore the original snapshot
         List<Integer> reverseOrder = new ArrayList<>(capturedElements.keySet());
@@ -135,23 +122,12 @@ public class CopyStyleCommand implements Command {
             }
         }
 
-        executed = false;
         capturedElements.clear();
-    }
-
-    @Override
-    public boolean canUndo() {
-        return executed && !capturedElements.isEmpty();
     }
 
     @Override
     public String getDescription() {
         return "Copy style from shape SPID " + sourceSpid + " to " + targetSpids + " on slide " + slideNumber;
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
     public int getSlideNumber() { return slideNumber; }

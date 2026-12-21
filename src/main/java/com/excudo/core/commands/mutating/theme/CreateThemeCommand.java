@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.theme;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -25,7 +26,7 @@ import java.util.Map;
  * fonts given here. In the deck, in memory, undoable like any edit; edit-theme
  * shapes it further and save-theme puts it in the library.
  */
-public class CreateThemeCommand implements Command, ReportsNotes {
+public class CreateThemeCommand extends AbstractCommand implements ReportsNotes {
 
     static final Parameter<String> ID = Parameter.ofString("id")
         .description("What to call the theme (save-theme saves it under this name)").required().build();
@@ -108,7 +109,6 @@ public class CreateThemeCommand implements Command, ReportsNotes {
     private final CommandDisplay display;
     private final List<String> notes = new ArrayList<>();
     private ApplyThemeCommand applied;
-    private boolean executed;
 
     public CreateThemeCommand(String id, String baseTheme, String displayName, Map<String, String> colors,
                               String majorFont, String minorFont, PPTXOrchestrator orchestrator, CommandDisplay display) {
@@ -124,8 +124,7 @@ public class CreateThemeCommand implements Command, ReportsNotes {
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
+    protected Undo apply() throws Exception {
         try {
             String name = displayName != null && !displayName.isBlank() ? displayName : id;
             ThemeDefinition start;
@@ -154,24 +153,19 @@ public class CreateThemeCommand implements Command, ReportsNotes {
                 + (baseTheme == null ? "from scratch" : "copied from " + baseTheme) + ", fonts " + theme.getMajorFont()
                 + " / " + theme.getMinorFont() + "). Adjust it with edit-theme; save-theme " + id
                 + " puts it in the library.");
-            executed = true;
         } catch (CommandExecutionException e) {
             throw e;
         } catch (RuntimeException e) {
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         }
+        return applied != null && applied.canUndo() ? this::revert : null;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) throw new CommandExecutionException(getDescription(), "undo", "Not executed");
+    private void revert() {
         applied.undo();
         notes.clear();
-        executed = false;
     }
 
-    @Override public boolean canUndo() { return executed && applied != null && applied.canUndo(); }
-    @Override public boolean isExecuted() { return executed; }
     @Override public String getDescription() { return "Create theme " + id; }
     @Override public List<String> getNotes() { return List.copyOf(notes); }
 }

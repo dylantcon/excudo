@@ -1,6 +1,6 @@
 package com.excudo.core.commands.readonly;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandExecutionException;
 
@@ -10,11 +10,10 @@ import com.excudo.core.commands.CommandExecutionException;
  * This command provides graceful failure messaging for operations
  * that have been identified but not yet implemented in the system.
  */
-public class StubCommand implements Command {
+public class StubCommand extends AbstractCommand {
     
     private final String actionType;
     private final String description;
-    private boolean executed = false;
     
     /**
      * Create a StubCommand for an unimplemented operation.
@@ -33,38 +32,14 @@ public class StubCommand implements Command {
      * @throws CommandExecutionException always, with informative message
      */
     @Override
-    public void execute() {
+    protected Undo apply() throws Exception {
         throw new CommandExecutionException(
             getDescription(),
             "execute",
             String.format("Operation '%s' is not yet implemented. This is a known limitation that will be addressed in future updates.", actionType)
         );
     }
-    
-    /**
-     * Undo is not supported for stub commands.
-     * 
-     * @throws CommandExecutionException always
-     */
-    @Override
-    public void undo() {
-        throw new CommandExecutionException(
-            getDescription(),
-            UndoCommand.NAME, 
-            "Stub commands cannot be undone"
-        );
-    }
-    
-    /**
-     * Stub commands cannot be undone.
-     * 
-     * @return false always
-     */
-    @Override
-    public boolean canUndo() {
-        return false;
-    }
-    
+
     /**
      * Get the description of this stub command.
      * 
@@ -74,18 +49,7 @@ public class StubCommand implements Command {
     public String getDescription() {
         return description;
     }
-    
-    /**
-     * Check if this stub command has been executed.
-     * Note: Stub commands always fail, so this will remain false.
-     * 
-     * @return false always (stub commands cannot execute successfully)
-     */
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     /**
      * Get the operation type.
      * 

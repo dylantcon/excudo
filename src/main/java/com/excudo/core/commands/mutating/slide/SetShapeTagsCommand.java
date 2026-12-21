@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -23,7 +24,7 @@ import java.util.Map;
  * slide script's SetShapeTagsSpec runs, so a copied shape keeps what was
  * recorded on it.
  */
-public class SetShapeTagsCommand implements Command {
+public class SetShapeTagsCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide the shape is on").llmName("slideNumber").required().build();
@@ -54,7 +55,6 @@ public class SetShapeTagsCommand implements Command {
     private PartSnapshot parts;
     private Element nv;
     private Element nvBefore;
-    private boolean executed;
 
     public SetShapeTagsCommand(int slideNumber, int spid, Map<String, String> tags, PPTXOrchestrator orchestrator) {
         this.slideNumber = slideNumber;
@@ -64,8 +64,7 @@ public class SetShapeTagsCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
+    protected Undo apply() throws Exception {
         try {
             var ctx = orchestrator.getContext().orElseThrow(() -> new IllegalStateException("No presentation open"));
             PPTXDocument doc = ctx.getDocument();
@@ -90,11 +89,11 @@ public class SetShapeTagsCommand implements Command {
                 }
             }
             doc.markSlideDirty(slideNumber);
-            executed = true;
         } catch (Exception e) {
             restore();
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         }
+        return this::revert;
     }
 
     /** The tags parts as they were, and the shape's reference to them, in the same elements. */
@@ -117,14 +116,9 @@ public class SetShapeTagsCommand implements Command {
         nvBefore = null;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) throw new CommandExecutionException(getDescription(), "undo", "Not executed");
+    private void revert() {
         restore();
-        executed = false;
     }
 
-    @Override public boolean canUndo() { return executed; }
-    @Override public boolean isExecuted() { return executed; }
     @Override public String getDescription() { return "Set tags " + tags.keySet() + " on SPID " + spid; }
 }

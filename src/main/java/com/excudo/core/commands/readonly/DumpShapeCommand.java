@@ -1,6 +1,6 @@
 package com.excudo.core.commands.readonly;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.parsing.Parameter;
 import com.excudo.core.parsing.CommandSchema;
@@ -20,7 +20,7 @@ import com.excudo.core.results.ExecutionResult;
  * supporting slide ranges ("1", "1-5", "all") with comprehensive file logging
  * and analysis. Does not support undo since it performs no mutations.
  */
-public class DumpShapeCommand implements Command {
+public class DumpShapeCommand extends AbstractCommand {
 
     static final Parameter<String> RANGE = Parameter.ofString("range")
         .description("Slide range: single number (1), range (1-5), or 'all'")
@@ -40,14 +40,11 @@ public class DumpShapeCommand implements Command {
         return new DumpShapeCommand(ctx.requireDisplay(), ctx.orchestrator(), p.get(RANGE), true);
     }
 
-    
     private final CommandDisplay display;
     private final PPTXOrchestrator orchestrator;
     private final String slideRange;
     private final boolean writeToFile;
-    private boolean executed = false;
-    
-    
+
     /**
      * Create a DumpShapeCommand with slide range support (original functionality).
      * 
@@ -88,11 +85,7 @@ public class DumpShapeCommand implements Command {
     }
     
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         try {
             // Use the bulk functionality (preserves original behavior with file logging by default)
             ExecutionResult<String> result = orchestrator.dumpShapesBulk(slideRange, writeToFile);
@@ -108,31 +101,14 @@ public class DumpShapeCommand implements Command {
             } else {
                 display.displayError("Failed to dump shapes: " + result.getMessage());
             }
-            
-            executed = true;
-            
+
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute", 
                 "Failed to dump shapes: " + e.getMessage(), e);
         }
+        return null;
     }
-    
-    @Override
-    public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME, 
-            "Cannot undo a read-only dump operation");
-    }
-    
-    @Override
-    public boolean canUndo() {
-        return false; // Read-only operation cannot be undone
-    }
-    
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     @Override
     public String getDescription() {
         return "Dump Shapes (" + slideRange + (writeToFile ? ", with file logging)" : ", console only)");

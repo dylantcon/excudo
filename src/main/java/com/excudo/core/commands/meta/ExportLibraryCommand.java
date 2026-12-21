@@ -1,5 +1,6 @@
 package com.excudo.core.commands.meta;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -27,7 +28,7 @@ import java.util.Map;
  * the same XML the deck keeps them in, on its own, for import-library to
  * bring into another deck. What's exported brings the components it uses.
  */
-public class ExportLibraryCommand implements Command, ReportsNotes {
+public class ExportLibraryCommand extends AbstractCommand implements ReportsNotes {
 
     static final Parameter<String> FILENAME = Parameter.ofString("filename")
         .description("Library file to write (.xml); replaced if it exists").required().build();
@@ -89,7 +90,6 @@ public class ExportLibraryCommand implements Command, ReportsNotes {
     private final List<String> names;
     private final PPTXOrchestrator orchestrator;
     private final List<String> notes = new ArrayList<>();
-    private boolean executed;
     private boolean overwrite;
 
     public ExportLibraryCommand withOverwrite(boolean overwrite) {
@@ -104,8 +104,7 @@ public class ExportLibraryCommand implements Command, ReportsNotes {
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
+    protected Undo apply() throws Exception {
         try {
             if (!filename.toLowerCase(java.util.Locale.ROOT).endsWith(".xml")) {
                 throw new IllegalArgumentException("A component library is an .xml file, not " + filename);
@@ -132,18 +131,14 @@ public class ExportLibraryCommand implements Command, ReportsNotes {
             com.excudo.core.utils.FileStamps.remember(file);
             notes.add("NOTE: export-library: wrote " + String.join(", ", chosen.stream().map(LibraryEntry::name).toList())
                 + " to " + file.getAbsolutePath() + "; import-library brings them into another deck.");
-            executed = true;
         } catch (RuntimeException e) {
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         }
+        return null;
     }
 
-    /** Writing a file isn't undone, as with save. */
-    @Override public void undo() { throw new CommandExecutionException(getDescription(), "undo", "Exporting can't be undone"); }
-    @Override public boolean canUndo() { return false; }
-    @Override public boolean isExecuted() { return executed; }
     @Override public String getDescription() { return "Export library to " + filename; }
     @Override public List<String> getNotes() { return List.copyOf(notes); }
 }

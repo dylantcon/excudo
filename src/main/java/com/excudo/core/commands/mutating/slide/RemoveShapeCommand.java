@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -22,7 +23,7 @@ import com.excudo.core.results.ExecutionResult;
  * <p>Self-registers via {@link com.excudo.core.commands.CommandClassRegistry}:
  * the canonical name {@code remove-shape} derives from the class name.
  */
-public class RemoveShapeCommand implements Command {
+public class RemoveShapeCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
@@ -46,7 +47,6 @@ public class RemoveShapeCommand implements Command {
     private final int slideNumber;
     private final int spid;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
     private org.w3c.dom.Element capturedElement = null;
     /** Where it stood: its parent (the shape tree or a group) and the node after it, to go back there. */
     private org.w3c.dom.Node capturedParent;
@@ -70,11 +70,7 @@ public class RemoveShapeCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-
+    protected Undo apply() throws Exception {
         // Snapshot the shape element before destroying it
         ExecutionResult<org.w3c.dom.Element> captureResult = orchestrator.captureShapeElement(slideNumber, spid);
         if (!captureResult.isSuccess()) {
@@ -97,18 +93,10 @@ public class RemoveShapeCommand implements Command {
             throw new CommandExecutionException(getDescription(), "execute",
                 "Failed to remove shape: " + removeResult.getMessage());
         }
-
-        executed = true;
+        return capturedElement != null ? this::revert : null;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), "undo", "Command has not been executed");
-        }
-        if (!canUndo()) {
-            throw new CommandExecutionException(getDescription(), "undo", "No captured state available for undo");
-        }
+    private void revert() {
 
         ExecutionResult<Void> restoreResult = orchestrator.restoreShape(slideNumber, capturedElement);
         if (!restoreResult.isSuccess()) {
@@ -120,8 +108,6 @@ public class RemoveShapeCommand implements Command {
         // so the node that followed it is still there)
         putBackInPlace();
         restoreTiming();
-
-        executed = false;
     }
 
     private org.w3c.dom.Document slideDom() {
@@ -180,18 +166,8 @@ public class RemoveShapeCommand implements Command {
     }
 
     @Override
-    public boolean canUndo() {
-        return executed && capturedElement != null;
-    }
-
-    @Override
     public String getDescription() {
         return "Remove shape SPID " + spid + " from slide " + slideNumber;
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
     public int getSlideNumber() { return slideNumber; }

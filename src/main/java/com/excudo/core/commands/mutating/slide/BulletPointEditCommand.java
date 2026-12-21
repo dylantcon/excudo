@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -20,7 +21,7 @@ import com.excudo.core.results.ExecutionResult;
  * <p>Self-registers via {@link com.excudo.core.commands.CommandClassRegistry}:
  * the canonical name {@code bullet-point-edit} derives from the class name.
  */
-public class BulletPointEditCommand implements Command {
+public class BulletPointEditCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
@@ -64,7 +65,6 @@ public class BulletPointEditCommand implements Command {
     private final String bulletStyle; // optional bullet style
     private final PPTXOrchestrator orchestrator;
     
-    private boolean executed = false;
     private String originalText = null;
     /** The shape's text body as it was, for undo. */
     private com.excudo.core.commands.ElementUndo bodyBefore;
@@ -112,11 +112,7 @@ public class BulletPointEditCommand implements Command {
      * @throws CommandExecutionException if the operation fails
      */
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         try {
             // Capture original text for undo before modifying
             originalText = orchestrator.getShapeText(slideNumber, spid);
@@ -137,8 +133,6 @@ public class BulletPointEditCommand implements Command {
                 );
             }
 
-            executed = true;
-            
         } catch (CommandExecutionException e) {
             throw e;
         } catch (Exception e) {
@@ -149,22 +143,10 @@ public class BulletPointEditCommand implements Command {
                 e
             );
         }
+        return originalText != null ? this::revert : null;
     }
     
-    /**
-     * Undo the bullet point edit operation.
-     * 
-     * @throws CommandExecutionException if the undo operation fails
-     */
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), "undo", "Command has not been executed");
-        }
-        
-        if (!canUndo()) {
-            throw new CommandExecutionException(getDescription(), "undo", "Command cannot be undone");
-        }
+    private void revert() {
         
         try {
             // The text body as it was, exactly: retyping the original text lost its
@@ -182,8 +164,6 @@ public class BulletPointEditCommand implements Command {
                 }
             }
 
-            executed = false;
-            
         } catch (Exception e) {
             throw new CommandExecutionException(
                 getDescription(), 
@@ -193,17 +173,7 @@ public class BulletPointEditCommand implements Command {
             );
         }
     }
-    
-    /**
-     * Check if this command can be undone.
-     * 
-     * @return true if the command can be undone
-     */
-    @Override
-    public boolean canUndo() {
-        return executed && originalText != null;
-    }
-    
+
     /**
      * Get the description of this command.
      * 
@@ -229,17 +199,7 @@ public class BulletPointEditCommand implements Command {
         
         return desc.toString();
     }
-    
-    /**
-     * Check if this command has been executed.
-     * 
-     * @return true if execute() has been called successfully
-     */
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     /**
      * Validate if the operation type is supported.
      * 

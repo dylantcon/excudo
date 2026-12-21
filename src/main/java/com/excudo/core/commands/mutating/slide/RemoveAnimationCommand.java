@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -24,7 +25,7 @@ import com.excudo.core.utils.Logger;
  * <p>Self-registers via {@link com.excudo.core.commands.CommandClassRegistry}:
  * the canonical name {@code remove-animation} derives from the class name.
  */
-public class RemoveAnimationCommand implements Command {
+public class RemoveAnimationCommand extends AbstractCommand {
 
     private static final ComponentLogger logger = Logger.animation();
 
@@ -55,7 +56,6 @@ public class RemoveAnimationCommand implements Command {
     private final int slideNumber;
     private final int timingNodeId;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
     private org.w3c.dom.Element timing;
     private org.w3c.dom.Node slide, afterTiming;
     private com.excudo.core.commands.ElementUndo timingBefore;
@@ -78,11 +78,7 @@ public class RemoveAnimationCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-
+    protected Undo apply() throws Exception {
         try {
             logger.debug("Removing animation: slide " + slideNumber + ", timingNodeId " + timingNodeId);
             AnimationBinding before = findBinding();
@@ -98,7 +94,6 @@ public class RemoveAnimationCommand implements Command {
 
             if (result.isSuccess()) {
                 removedBinding = before;
-                executed = true;
                 logger.info("Removed animation (timingNodeId=" + timingNodeId + ") from slide " + slideNumber);
             } else {
                 throw new CommandExecutionException(
@@ -115,6 +110,7 @@ public class RemoveAnimationCommand implements Command {
                 "Failed to remove animation: " + e.getMessage(), e
             );
         }
+        return removedBinding != null ? this::revert : null;
     }
 
     /** The binding with this command's timing node id, or null if it can't be read. */
@@ -129,23 +125,12 @@ public class RemoveAnimationCommand implements Command {
         return null;
     }
 
-    /**
-     * The slide's timing exactly as it was. (Adding the effect again put it at
-     * the end of the sequence, under a new id; that's only for a slide whose
-     * timing can't be reached.)
-     */
-    @Override
-    public void undo() {
-        if (!canUndo()) {
-            throw new CommandExecutionException(getDescription(), "undo",
-                "Undo not available: the removed animation could not be captured");
-        }
+    private void revert() {
         if (timingBefore != null) {
             // Removing a slide's last effect takes its whole timing off
             if (timing.getParentNode() == null) slide.insertBefore(timing, afterTiming);
             timingBefore.restore();
             orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slideNumber));
-            executed = false;
             removedBinding = null;
             return;
         }
@@ -156,23 +141,12 @@ public class RemoveAnimationCommand implements Command {
             restore.effectParam(AnimationBinding.PARAM_DURATION_MS, dur);
         }
         AddAnimationCommand.fromBinding(slideNumber, restore.build(), orchestrator, null).execute();
-        executed = false;
         removedBinding = null;
-    }
-
-    @Override
-    public boolean canUndo() {
-        return executed && removedBinding != null;
     }
 
     @Override
     public String getDescription() {
         return String.format("Remove animation (timingNodeId=%d) from slide %d", timingNodeId, slideNumber);
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
     public int getSlideNumber() {

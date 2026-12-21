@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.meta.UndoCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.parsing.Parameter;
@@ -19,7 +20,7 @@ import java.util.Map;
  * Captures the full shape DOM element before modification so undo can
  * restore it exactly. Delegates to orchestrator.updateShapeTextProperties().
  */
-public class SetFontCommand implements Command {
+public class SetFontCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
@@ -64,12 +65,10 @@ public class SetFontCommand implements Command {
         return new SetFontCommand(p.get(SLIDE), p.get(SPID), props, ctx.orchestrator());
     }
 
-
     private final int slideNumber;
     private final int spid;
     private final Map<String, Object> fontProperties;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
     private org.w3c.dom.Element capturedElement = null;
 
     /**
@@ -101,12 +100,7 @@ public class SetFontCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Command has already been executed");
-        }
-
+    protected Undo apply() throws Exception {
         ExecutionResult<org.w3c.dom.Element> captureResult =
             orchestrator.captureShapeElement(slideNumber, spid);
         if (!captureResult.isSuccess()) {
@@ -122,20 +116,10 @@ public class SetFontCommand implements Command {
             throw new CommandExecutionException(getDescription(), "execute",
                 "Failed to update font properties: " + result.getMessage());
         }
-
-        executed = true;
+        return capturedElement != null ? this::revert : null;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "Command has not been executed");
-        }
-        if (!canUndo()) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "No captured state available for undo");
-        }
+    private void revert() {
 
         ExecutionResult<Void> restoreResult =
             orchestrator.restoreShape(slideNumber, capturedElement);
@@ -144,23 +128,12 @@ public class SetFontCommand implements Command {
                 "Failed to restore shape: " + restoreResult.getMessage());
         }
 
-        executed = false;
         capturedElement = null;
-    }
-
-    @Override
-    public boolean canUndo() {
-        return executed && capturedElement != null;
     }
 
     @Override
     public String getDescription() {
         return String.format("Set font properties on shape SPID %d on slide %d", spid, slideNumber);
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
     public int getSlideNumber() { return slideNumber; }

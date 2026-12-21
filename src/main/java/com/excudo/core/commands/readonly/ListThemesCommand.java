@@ -1,6 +1,6 @@
 package com.excudo.core.commands.readonly;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.parsing.Parameter;
 import com.excudo.core.parsing.CommandSchema;
@@ -20,7 +20,7 @@ import java.util.Map;
  * GoF Command for listing available bundled themes.
  * Displays theme names, color palette, and font families.
  */
-public class ListThemesCommand implements Command {
+public class ListThemesCommand extends AbstractCommand {
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("List available bundled themes")
@@ -33,9 +33,7 @@ public class ListThemesCommand implements Command {
         return new ListThemesCommand(ctx.requireDisplay());
     }
 
-
     private final CommandDisplay display;
-    private boolean executed = false;
 
     public ListThemesCommand(CommandDisplay display) {
         if (display == null) {
@@ -45,11 +43,7 @@ public class ListThemesCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-
+    protected Undo apply() throws Exception {
         try {
             List<ThemeDefinition> themes = ThemeLoader.getAll();
 
@@ -84,28 +78,11 @@ public class ListThemesCommand implements Command {
             display.displayMessage("Usage: apply-theme <themeId>");
             display.displayMessage("Example: apply-theme minimal");
 
-            executed = true;
-
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute",
                     "Failed to list themes: " + e.getMessage(), e);
         }
-    }
-
-    @Override
-    public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "Cannot undo a read-only list operation");
-    }
-
-    @Override
-    public boolean canUndo() {
-        return false;
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
+        return null;
     }
 
     @Override

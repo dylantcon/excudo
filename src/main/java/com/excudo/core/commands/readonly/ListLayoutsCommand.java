@@ -1,6 +1,6 @@
 package com.excudo.core.commands.readonly;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.parsing.Parameter;
 import com.excudo.core.parsing.CommandSchema;
@@ -25,7 +25,7 @@ import java.util.Optional;
  * - With themeId: show layouts from a theme definition (no session needed)
  * - Without themeId: show layouts from the loaded presentation (requires session)
  */
-public class ListLayoutsCommand implements Command {
+public class ListLayoutsCommand extends AbstractCommand {
 
     static final Parameter<String> THEME_ID = Parameter.ofString("themeId")
         .description("Optional theme ID to list layouts from (no session needed)")
@@ -47,11 +47,9 @@ public class ListLayoutsCommand implements Command {
             : new ListLayoutsCommand(ctx.orchestrator(), ctx.requireDisplay());
     }
 
-
     private final PPTXOrchestrator orchestrator;
     private final CommandDisplay display;
     private final String themeId;
-    private boolean executed = false;
 
     /**
      * Create a ListLayoutsCommand for presentation layouts (requires session).
@@ -74,24 +72,20 @@ public class ListLayoutsCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-
+    protected Undo apply() throws Exception {
         try {
             if (themeId != null && !themeId.isBlank()) {
                 executeThemeMode();
             } else {
                 executePresentationMode();
             }
-            executed = true;
         } catch (CommandExecutionException e) {
             throw e;
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute",
                 "Failed to list layouts: " + e.getMessage(), e);
         }
+        return null;
     }
 
     private void executeThemeMode() {
@@ -163,22 +157,6 @@ public class ListLayoutsCommand implements Command {
             display.displayMessage(String.format("Total layouts: %d", layouts.size()));
             display.displayMessage("Use layout ID when creating slides: create <position> \"<title>\" <layoutId>");
         }
-    }
-
-    @Override
-    public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-            "ListLayoutsCommand is read-only and does not support undo");
-    }
-
-    @Override
-    public boolean canUndo() {
-        return false;
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
     @Override

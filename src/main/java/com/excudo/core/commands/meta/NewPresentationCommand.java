@@ -1,6 +1,6 @@
 package com.excudo.core.commands.meta;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -29,7 +29,7 @@ import java.io.File;
  * <p>Self-registers via {@link CommandClassRegistry}: canonical name
  * {@code new-presentation} derives from the class.
  */
-public class NewPresentationCommand implements Command {
+public class NewPresentationCommand extends AbstractCommand {
 
     static final Parameter<String> THEME_ID = Parameter.ofString("themeId")
         .description("Theme ID")
@@ -58,7 +58,6 @@ public class NewPresentationCommand implements Command {
     private final CommandSessionContext sessionContext;
     private final CommandDisplay display;
     private final String themeId;
-    private boolean executed = false;
 
     public NewPresentationCommand(CommandSessionManager sessionManager,
                                   CommandSessionContext sessionContext,
@@ -82,11 +81,7 @@ public class NewPresentationCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-
+    protected Undo apply() throws Exception {
         try {
             // Use in-memory scaffolding (no temp directory)
             com.excudo.core.model.PPTXDocument doc =
@@ -97,8 +92,7 @@ public class NewPresentationCommand implements Command {
                 SessionResult result = sessionManager.createEmptySession();
                 if (!result.isSuccess()) {
                     display.displayError("Failed to create session: " + result.getErrorMessage());
-                    executed = true;
-                    return;
+                    return null;
                 }
                 sessionContext.setCurrentSession(
                         result.getSessionId(),
@@ -115,8 +109,7 @@ public class NewPresentationCommand implements Command {
             ExecutionResult<?> initResult = orchestrator.initialize(doc);
             if (!initResult.isSuccess()) {
                 display.displayError("Failed to initialize: " + initResult.getMessage());
-                executed = true;
-                return;
+                return null;
             }
 
             display.displaySuccess("Created new presentation (theme: " + themeId + ")");
@@ -143,33 +136,16 @@ public class NewPresentationCommand implements Command {
                 // Theme contrast check is advisory -- don't block on failure
             }
 
-            executed = true;
-
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute",
                     "Failed to create new presentation: " + e.getMessage(), e);
         }
-    }
-
-    @Override
-    public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "Cannot undo new presentation creation");
-    }
-
-    @Override
-    public boolean canUndo() {
-        return false;
+        return null;
     }
 
     @Override
     public String getDescription() {
         return "Create new presentation with theme '" + themeId + "'";
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
 }

@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.deck;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -27,7 +28,7 @@ import java.util.Map;
  * Make a group on a slide reusable: a component, kept in the deck, that
  * place-component stamps out with its own values.
  */
-public class DefineComponentCommand implements Command, ReportsNotes {
+public class DefineComponentCommand extends AbstractCommand implements ReportsNotes {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide the example group is on").llmName("slideNumber").required().build();
@@ -85,7 +86,6 @@ public class DefineComponentCommand implements Command, ReportsNotes {
     private final PPTXOrchestrator orchestrator;
     private final List<String> notes = new ArrayList<>();
     private PartSnapshot before;
-    private boolean executed;
 
     public DefineComponentCommand(int slideNumber, int groupSpid, String name, Map<String, List<String>> params,
                                   PPTXOrchestrator orchestrator) {
@@ -97,8 +97,7 @@ public class DefineComponentCommand implements Command, ReportsNotes {
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
+    protected Undo apply() throws Exception {
         try {
             var ctx = orchestrator.getContext().orElseThrow(() -> new IllegalStateException("No presentation open"));
             PPTXDocument doc = ctx.getDocument();
@@ -109,17 +108,15 @@ public class DefineComponentCommand implements Command, ReportsNotes {
             notes.add("NOTE: define-component: " + def.name() + (replacing ? " replaced" : " defined")
                 + (def.params().isEmpty() ? " with no parameters" : ", parameters " + String.join(", ", def.params().keySet()))
                 + "; place it with place-component.");
-            executed = true;
         } catch (RuntimeException e) {
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         }
+        return this::revert;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) throw new CommandExecutionException(getDescription(), "undo", "Not executed");
+    private void revert() {
         before.restore();
         try {
             orchestrator.getContext().ifPresent(c -> {
@@ -131,12 +128,9 @@ public class DefineComponentCommand implements Command, ReportsNotes {
             });
         } finally {
             notes.clear();
-            executed = false;
         }
     }
 
-    @Override public boolean canUndo() { return executed; }
-    @Override public boolean isExecuted() { return executed; }
     @Override public String getDescription() { return "Define component " + name + " from SPID " + groupSpid; }
     @Override public List<String> getNotes() { return List.copyOf(notes); }
 }

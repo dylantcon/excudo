@@ -1,6 +1,6 @@
 package com.excudo.core.commands.readonly;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.parsing.Parameter;
 import com.excudo.core.parsing.CommandSchema;
@@ -8,7 +8,6 @@ import com.excudo.core.parsing.CommandParameters;
 import com.excudo.core.commands.CommandContext;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandDisplay;
-import com.excudo.core.commands.CommandExecutionException;
 
 import com.excudo.core.orchestration.PPTXOrchestrator;
 import com.excudo.core.themes.TextLevelStyle;
@@ -19,7 +18,7 @@ import java.util.Optional;
  * GoF Command for displaying the current slide master state.
  * Read-only -- does not support undo.
  */
-public class ShowMasterCommand implements Command {
+public class ShowMasterCommand extends AbstractCommand {
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Show the slide master details")
@@ -32,10 +31,8 @@ public class ShowMasterCommand implements Command {
         return new ShowMasterCommand(ctx.orchestrator(), ctx.requireDisplay());
     }
 
-
     private final PPTXOrchestrator orchestrator;
     private final CommandDisplay display;
-    private boolean executed = false;
 
     public ShowMasterCommand(PPTXOrchestrator orchestrator, CommandDisplay display) {
         if (orchestrator == null) {
@@ -49,16 +46,11 @@ public class ShowMasterCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-
+    protected Undo apply() throws Exception {
         Optional<com.excudo.core.orchestration.OrchestrationContext> ctx = orchestrator.getContext();
         if (ctx.isEmpty()) {
             display.displayError("No presentation loaded. Use 'new <theme>' or 'load <file>' first.");
-            executed = true;
-            return;
+            return null;
         }
 
         Map<String, Object> info = orchestrator.getMasterInfo();
@@ -134,24 +126,7 @@ public class ShowMasterCommand implements Command {
             display.displayMessage("Object Defaults: " +
                 (Boolean.TRUE.equals(objDefaults) ? "populated" : "empty (shapes use built-in defaults)"));
         }
-
-        executed = true;
-    }
-
-    @Override
-    public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-            "ShowMasterCommand is read-only and does not support undo");
-    }
-
-    @Override
-    public boolean canUndo() {
-        return false;
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
+        return null;
     }
 
     @Override

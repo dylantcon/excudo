@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.meta.UndoCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.parsing.Parameter;
@@ -19,7 +20,7 @@ import com.excudo.core.results.ExecutionResult;
  * Captures the full shape DOM element before modification so undo can
  * restore it exactly. Delegates to orchestrator.updateShapeStyle().
  */
-public class SetStyleCommand implements Command {
+public class SetStyleCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
@@ -70,14 +71,12 @@ public class SetStyleCommand implements Command {
         return new SetStyleCommand(p.get(SLIDE), p.get(SPID), null, edit, outline, ctx.orchestrator());
     }
 
-
     private final int slideNumber;
     private final int spid;
     private final ShapeStyle style; // the whole look, replacing what's there; null when editing
     private final com.excudo.core.model.StyleEdit edit; // only what's to change
     private final com.excudo.core.commands.OutlineOptions outline;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
     private org.w3c.dom.Element capturedElement = null;
 
     /**
@@ -115,12 +114,7 @@ public class SetStyleCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Command has already been executed");
-        }
-
+    protected Undo apply() throws Exception {
         ExecutionResult<org.w3c.dom.Element> captureResult =
             orchestrator.captureShapeElement(slideNumber, spid);
         if (!captureResult.isSuccess()) {
@@ -151,23 +145,12 @@ public class SetStyleCommand implements Command {
                 throw new CommandExecutionException(getDescription(), "execute", e.getMessage());
             }
         }
-
-        executed = true;
+        return capturedElement != null ? this::revert : null;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "Command has not been executed");
-        }
-        if (!canUndo()) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "No captured state available for undo");
-        }
+    private void revert() {
 
         restoreCaptured();
-        executed = false;
         capturedElement = null;
     }
 
@@ -182,18 +165,8 @@ public class SetStyleCommand implements Command {
     }
 
     @Override
-    public boolean canUndo() {
-        return executed && capturedElement != null;
-    }
-
-    @Override
     public String getDescription() {
         return String.format("Set style on shape SPID %d on slide %d", spid, slideNumber);
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
     public int getSlideNumber() { return slideNumber; }

@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.meta.UndoCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
@@ -24,7 +25,7 @@ import com.excudo.core.results.ExecutionResult;
  * <p>Self-registers via {@link CommandClassRegistry}: the canonical name
  * {@code detach-from-group} derives from the class name.
  */
-public class DetachFromGroupCommand implements Command {
+public class DetachFromGroupCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
@@ -52,7 +53,6 @@ public class DetachFromGroupCommand implements Command {
     private final int slideNumber;
     private final int childSpid;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
     private Integer originalGroupSpid = null;
 
     public DetachFromGroupCommand(int slideNumber, int childSpid, PPTXOrchestrator orchestrator) {
@@ -68,11 +68,7 @@ public class DetachFromGroupCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Command has already been executed");
-        }
+    protected Undo apply() throws Exception {
         ExecutionResult<ShapeRegistry> reg = orchestrator.getShapeRegistry(slideNumber);
         if (!reg.isSuccess()) {
             throw new CommandExecutionException(getDescription(), "execute",
@@ -90,15 +86,10 @@ public class DetachFromGroupCommand implements Command {
             originalGroupSpid = null;
             throw new CommandExecutionException(getDescription(), "execute", r.getMessage());
         }
-        executed = true;
+        return originalGroupSpid != null ? this::revert : null;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "Command has not been executed");
-        }
+    private void revert() {
         if (originalGroupSpid == null) {
             throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
                 "No captured original group for undo");
@@ -107,11 +98,7 @@ public class DetachFromGroupCommand implements Command {
         if (!r.isSuccess()) {
             throw new CommandExecutionException(getDescription(), UndoCommand.NAME, r.getMessage());
         }
-        executed = false;
     }
-
-    @Override public boolean canUndo() { return executed && originalGroupSpid != null; }
-    @Override public boolean isExecuted() { return executed; }
 
     @Override
     public String getDescription() {

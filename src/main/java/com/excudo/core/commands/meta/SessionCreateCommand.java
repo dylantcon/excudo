@@ -1,6 +1,6 @@
 package com.excudo.core.commands.meta;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -27,7 +27,7 @@ import java.io.File;
  * NOTE: All external dependencies (SessionManager, LLMHandler) are provided via interfaces
  * to avoid circular dependencies with the console package.
  */
-public class SessionCreateCommand implements Command {
+public class SessionCreateCommand extends AbstractCommand {
 
     static final Parameter<String> FILENAME = Parameter.ofString("filename")
         .description("PPTX file path (optional -- empty session if absent)")
@@ -51,9 +51,7 @@ public class SessionCreateCommand implements Command {
     private final CommandSessionContext sessionContext;
     private final CommandDisplay display;
     private final String filename; // null for empty session
-    private boolean executed = false;
-    
-    
+
     /**
      * Create a SessionCreateCommand for file-based session.
      * 
@@ -80,11 +78,7 @@ public class SessionCreateCommand implements Command {
     }
     
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         try {
             SessionResult result;
             
@@ -115,31 +109,14 @@ public class SessionCreateCommand implements Command {
             } else {
                 display.displayError("Failed to create session: " + result.getErrorMessage());
             }
-            
-            executed = true;
-            
+
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute", 
                 "Failed to create session: " + e.getMessage(), e);
         }
+        return null;
     }
-    
-    @Override
-    public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME, 
-            "SessionCreateCommand cannot be undone - it changes system state completely");
-    }
-    
-    @Override
-    public boolean canUndo() {
-        return false; // System operation - cannot be undone
-    }
-    
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     @Override
     public String getDescription() {
         return filename != null ? "Create session with file: " + filename : "Create empty session";

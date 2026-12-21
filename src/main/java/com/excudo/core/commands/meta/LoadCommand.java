@@ -1,6 +1,6 @@
 package com.excudo.core.commands.meta;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -30,7 +30,7 @@ import java.io.File;
  * <p>Self-registers via {@link CommandClassRegistry}: canonical name
  * {@code load} derives from the class.
  */
-public class LoadCommand implements Command {
+public class LoadCommand extends AbstractCommand {
 
     static final Parameter<String> FILENAME = Parameter.ofString("filename")
         .description("PPTX file to load").required().build();
@@ -57,10 +57,7 @@ public class LoadCommand implements Command {
     private final CommandSessionContext sessionContext;
     private final CommandDisplay display;
     private final String filename;
-    private boolean executed = false;
-    
-    
-    
+
     /**
      * Create a LoadCommand.
      * 
@@ -90,30 +87,23 @@ public class LoadCommand implements Command {
     }
     
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         try {
             // Validate file exists and is readable
             File file = new File(filename);
             if (!file.exists()) {
                 display.displayError("File not found: " + filename);
-                executed = true;
-                return;
+                return null;
             }
             
             if (!file.canRead()) {
                 display.displayError("Cannot read file: " + filename);
-                executed = true;
-                return;
+                return null;
             }
             
             if (!filename.toLowerCase().endsWith(".pptx")) {
                 display.displayError("File must be a PowerPoint (.pptx) file: " + filename);
-                executed = true;
-                return;
+                return null;
             }
             
             // Check if we need to create a session first
@@ -164,31 +154,14 @@ public class LoadCommand implements Command {
                     display.displayError("Failed to load: " + result.getMessage());
                 }
             }
-            
-            executed = true;
-            
+
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute", 
                 "Failed to load presentation " + filename + ": " + e.getMessage(), e);
         }
+        return null;
     }
-    
-    @Override
-    public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME, 
-            "LoadCommand cannot be undone - it changes system state completely");
-    }
-    
-    @Override
-    public boolean canUndo() {
-        return false; // System operation - cannot be undone
-    }
-    
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     @Override
     public String getDescription() {
         return "Load presentation: " + filename;

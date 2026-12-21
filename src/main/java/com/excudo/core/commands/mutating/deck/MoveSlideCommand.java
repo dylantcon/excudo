@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.deck;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -17,7 +18,7 @@ import com.excudo.core.results.SlideExecutionResult;
  * <p>Self-registers via {@link com.excudo.core.commands.CommandClassRegistry}:
  * the canonical name {@code move-slide} derives from the class name.
  */
-public class MoveSlideCommand implements Command {
+public class MoveSlideCommand extends AbstractCommand {
 
     static final Parameter<Integer> FROM = Parameter.ofInt("from")
         .slideNumber().description("Current slide position").required().build();
@@ -43,7 +44,6 @@ public class MoveSlideCommand implements Command {
     private final int fromPosition;
     private final int toPosition;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
 
     public MoveSlideCommand(int fromPosition, int toPosition, PPTXOrchestrator orchestrator) {
         if (orchestrator == null) {
@@ -55,35 +55,21 @@ public class MoveSlideCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Already executed");
-        }
+    protected Undo apply() throws Exception {
         SlideExecutionResult result = orchestrator.moveSlide(fromPosition, toPosition);
         if (!result.isSuccess()) {
             throw new CommandExecutionException(getDescription(), "execute", result.getMessage());
         }
-        executed = true;
+        return this::revert;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), "undo", "Not yet executed");
-        }
+    private void revert() {
         // Reverse the move
         SlideExecutionResult result = orchestrator.moveSlide(toPosition, fromPosition);
         if (!result.isSuccess()) {
             throw new CommandExecutionException(getDescription(), "undo", result.getMessage());
         }
-        executed = false;
     }
-
-    @Override
-    public boolean canUndo() { return executed; }
-
-    @Override
-    public boolean isExecuted() { return executed; }
 
     @Override
     public String getDescription() {

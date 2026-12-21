@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.layout;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.meta.UndoCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.parsing.Parameter;
@@ -16,7 +17,7 @@ import com.excudo.core.results.ExecutionResult;
 /**
  * GoF Command for adding a placeholder to an existing layout.
  */
-public class AddPlaceholderCommand implements Command {
+public class AddPlaceholderCommand extends AbstractCommand {
 
     static final Parameter<String> LAYOUT_ID = Parameter.ofString("layoutId")
         .description("Layout ID (e.g., slideLayout11)").required().build();
@@ -56,7 +57,6 @@ public class AddPlaceholderCommand implements Command {
             ctx.orchestrator()).withDisplay(ctx.display());
     }
 
-
     private final String layoutId;
     private final String type;
     private final int idx;
@@ -69,7 +69,6 @@ public class AddPlaceholderCommand implements Command {
         this.display = display;
         return this;
     }
-    private boolean executed = false;
 
     public AddPlaceholderCommand(String layoutId, String type, int idx,
                                  long x, long y, long cx, long cy,
@@ -91,11 +90,7 @@ public class AddPlaceholderCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-
+    protected Undo apply() throws Exception {
         ExecutionResult<Void> result = orchestrator.addPlaceholder(layoutId, type, idx, x, y, cx, cy);
         if (!result.isSuccess()) {
             throw new CommandExecutionException(getDescription(), "execute",
@@ -103,27 +98,16 @@ public class AddPlaceholderCommand implements Command {
         }
 
         if (display != null) display.displaySuccess("Added placeholder idx=" + idx + " to " + layoutId);
-        executed = true;
+        return this::revert;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "Command has not been executed");
-        }
+    private void revert() {
 
         ExecutionResult<Void> result = orchestrator.removePlaceholder(layoutId, idx);
         if (!result.isSuccess()) {
             throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
                 "Failed to undo add placeholder: " + result.getMessage());
         }
-
-        executed = false;
-    }
-
-    @Override
-    public boolean canUndo() {
-        return executed;
     }
 
     @Override
@@ -131,8 +115,4 @@ public class AddPlaceholderCommand implements Command {
         return "Add placeholder type=" + type + " idx=" + idx + " to " + layoutId;
     }
 
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
 }

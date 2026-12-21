@@ -1,6 +1,6 @@
 package com.excudo.core.commands.meta;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.CommandInvoker;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
@@ -26,7 +26,7 @@ import java.io.File;
  * <p>Self-registers via {@link CommandClassRegistry}: canonical name
  * {@code save} derives from the class.
  */
-public class SaveCommand implements Command {
+public class SaveCommand extends AbstractCommand {
 
     static final Parameter<String> FILENAME = Parameter.ofString("filename")
         .description("Output PPTX path. Always pass this explicitly.")
@@ -61,7 +61,6 @@ public class SaveCommand implements Command {
     private final CommandSessionContext sessionContext;
     private final CommandDisplay display;
     private final String filename; // null to use current filename
-    private boolean executed = false;
     private boolean overwrite = false;
 
     /** Replace the file even if someone else changed it since we read or wrote it. */
@@ -90,11 +89,7 @@ public class SaveCommand implements Command {
     }
     
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         try {
             PPTXOrchestrator orchestrator = sessionContext.getCurrentOrchestrator();
             if (orchestrator == null) {
@@ -154,33 +149,16 @@ public class SaveCommand implements Command {
                 throw new CommandExecutionException(getDescription(), "execute",
                     "Failed to save to " + targetFile.getAbsolutePath() + ": " + result.getMessage());
             }
-            
-            executed = true;
-            
+
         } catch (CommandExecutionException e) {
             throw e;
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute", 
                 "Failed to save presentation: " + e.getMessage(), e);
         }
+        return null;
     }
-    
-    @Override
-    public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME, 
-            "SaveCommand cannot be undone - it changes filesystem state");
-    }
-    
-    @Override
-    public boolean canUndo() {
-        return false; // Filesystem operation - cannot be undone
-    }
-    
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     @Override
     public String getDescription() {
         return filename != null ? "Save presentation to: " + filename : "Save presentation";

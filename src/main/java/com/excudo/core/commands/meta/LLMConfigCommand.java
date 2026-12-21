@@ -1,10 +1,9 @@
 package com.excudo.core.commands.meta;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
-import com.excudo.core.commands.CommandExecutionException;
 import com.excudo.core.commands.LLMContext;
 import com.excudo.core.commands.LLMHandler;
 import com.excudo.core.parsing.CommandParameters;
@@ -19,7 +18,7 @@ import com.excudo.core.parsing.Parameter;
  * {@code llm-config} derives from the class. Replaces the legacy
  * {@code llm config <action>} subcommand routing -- now a top-level command.
  */
-public class LLMConfigCommand implements Command {
+public class LLMConfigCommand extends AbstractCommand {
 
     static final Parameter<String> ACTION = Parameter.ofString("action")
         .description("show | set <api-key> | clear | provider <anthropic|ollama|openrouter> | model <name> | env <file>")
@@ -48,7 +47,6 @@ public class LLMConfigCommand implements Command {
 
     private final LLMHandler llmHandler;
     private final String configAction;
-    private boolean executed = false;
 
     public LLMConfigCommand(LLMHandler llmHandler, String configAction) {
         this.llmHandler = llmHandler;
@@ -56,24 +54,9 @@ public class LLMConfigCommand implements Command {
     }
 
     @Override
-    public void execute() {
+    protected Undo apply() throws Exception {
         llmHandler.handleConfigAction(configAction);
-        executed = true;
-    }
-
-    @Override
-    public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "Config commands cannot be undone");
-    }
-
-    @Override
-    public boolean canUndo() {
-        return false;
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
+        return null;
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.utils.Dom;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
@@ -28,7 +29,7 @@ import java.util.Set;
  * effects of its own). It follows what the shape paints: around a filled
  * shape, along a line.
  */
-public class SetGlowCommand implements Command, ReportsNotes {
+public class SetGlowCommand extends AbstractCommand implements ReportsNotes {
 
     private static final String A = "http://schemas.openxmlformats.org/drawingml/2006/main";
     private static final String P = "http://schemas.openxmlformats.org/presentationml/2006/main";
@@ -74,7 +75,6 @@ public class SetGlowCommand implements Command, ReportsNotes {
     private final PPTXOrchestrator orchestrator;
     private final List<String> notes = new ArrayList<>();
     private final com.excudo.core.commands.ElementUndo.Many before = new com.excudo.core.commands.ElementUndo.Many();
-    private boolean executed;
     private int shapes;
 
     public SetGlowCommand(int slideNumber, int spid, String color, Long radius, Integer opacity,
@@ -92,8 +92,7 @@ public class SetGlowCommand implements Command, ReportsNotes {
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
+    protected Undo apply() throws Exception {
         try {
             String c = removing() ? null : ShapeCommandFactory.normalizeColor(color);
             if (!removing() && c == null) {
@@ -111,11 +110,11 @@ public class SetGlowCommand implements Command, ReportsNotes {
             orchestrator.getContext().orElseThrow().getDocument().markSlideDirty(slideNumber);
             notes.add("NOTE: set-glow: " + (removing() ? "no glow on " : "glow on ") + "SPID " + spid
                 + (shapes > 1 ? " (" + shapes + " shapes)" : "") + ".");
-            executed = true;
         } catch (RuntimeException e) {
             restore();
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         }
+        return this::revert;
     }
 
     private void apply(Element shape, String c) {
@@ -180,16 +179,11 @@ public class SetGlowCommand implements Command, ReportsNotes {
         orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slideNumber));
     }
 
-    @Override
-    public void undo() {
-        if (!executed) throw new CommandExecutionException(getDescription(), "undo", "Not executed");
+    private void revert() {
         restore();
         notes.clear();
-        executed = false;
     }
 
-    @Override public boolean canUndo() { return executed; }
-    @Override public boolean isExecuted() { return executed; }
     @Override public String getDescription() { return (removing() ? "Remove glow from" : "Glow on") + " SPID " + spid; }
     @Override public List<String> getNotes() { return List.copyOf(notes); }
 }

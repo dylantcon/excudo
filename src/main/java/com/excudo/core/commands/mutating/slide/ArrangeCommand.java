@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.meta.UndoCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.parsing.Parameter;
@@ -19,7 +20,7 @@ import com.excudo.core.results.ExecutionResult;
 import java.util.List;
 import java.util.ArrayList;
 
-public class ArrangeCommand implements Command {
+public class ArrangeCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
@@ -52,13 +53,11 @@ public class ArrangeCommand implements Command {
             p.opt(ANCHOR).orElse(null), ctx.orchestrator());
     }
 
-
     private final int slideNumber;
     private final String operation;    // e.g. "align-left", "distribute-h"
     private final String targets;      // selector string e.g. "2,3,4,5" or "all" or "type:rectangle"
     private final Integer anchorSpid;  // optional anchor shape SPID
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
     private List<ArrangeEngine.ArrangeResult> results = null;
 
     public ArrangeCommand(int slideNumber, String operation, String targets,
@@ -74,9 +73,7 @@ public class ArrangeCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
-
+    protected Undo apply() throws Exception {
         // 1. Get shape registry
         ExecutionResult<ShapeRegistry> registryResult = orchestrator.getShapeRegistry(slideNumber);
         if (!registryResult.isSuccess()) {
@@ -103,14 +100,10 @@ public class ArrangeCommand implements Command {
                     "Failed to update shape " + result.spid() + ": " + updateResult.getMessage());
             }
         }
-
-        executed = true;
+        return results != null && !results.isEmpty() ? this::revert : null;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "Not executed");
-        if (!canUndo()) throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "Cannot undo");
+    private void revert() {
 
         // Restore all original geometries (reverse order for safety)
         for (int i = results.size() - 1; i >= 0; i--) {
@@ -122,13 +115,6 @@ public class ArrangeCommand implements Command {
                     "Failed to restore shape " + result.spid() + ": " + restoreResult.getMessage());
             }
         }
-
-        executed = false;
-    }
-
-    @Override
-    public boolean canUndo() {
-        return executed && results != null && !results.isEmpty();
     }
 
     @Override
@@ -136,11 +122,6 @@ public class ArrangeCommand implements Command {
         String desc = "Arrange " + operation + " on slide " + slideNumber + " targets=" + targets;
         if (anchorSpid != null) desc += " anchor=" + anchorSpid;
         return desc;
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
     public int getSlideNumber() { return slideNumber; }

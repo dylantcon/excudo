@@ -1,5 +1,6 @@
 package com.excudo.core.commands.meta;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -17,7 +18,7 @@ import java.util.List;
  * Remove a theme from the library (~/.excudo/themes). Built-in themes can't
  * be removed. A file operation, like save-theme: not undone.
  */
-public class DeleteThemeCommand implements Command, ReportsNotes {
+public class DeleteThemeCommand extends AbstractCommand implements ReportsNotes {
 
     static final Parameter<String> THEME_ID = Parameter.ofString("themeId")
         .description("The library theme to remove").required().build();
@@ -39,7 +40,6 @@ public class DeleteThemeCommand implements Command, ReportsNotes {
 
     private final String themeId;
     private final List<String> notes = new ArrayList<>();
-    private boolean executed;
 
     public DeleteThemeCommand(String themeId) {
         if (themeId == null || themeId.isBlank()) throw new IllegalArgumentException("Name the theme to remove");
@@ -47,8 +47,7 @@ public class DeleteThemeCommand implements Command, ReportsNotes {
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
+    protected Undo apply() throws Exception {
         if (!ThemeLoader.exists(themeId)) {
             throw new CommandExecutionException(getDescription(), "execute",
                 "No theme '" + themeId + "' in the library. It has: " + ThemeLoader.getAvailableIds());
@@ -62,13 +61,9 @@ public class DeleteThemeCommand implements Command, ReportsNotes {
                 "Couldn't remove " + new java.io.File(ThemeLoader.customDir(), themeId + ".json"));
         }
         notes.add("NOTE: delete-theme: removed " + themeId + " from the library.");
-        executed = true;
+        return null;
     }
 
-    /** Removing a file from the library isn't undone, as with save. */
-    @Override public void undo() { throw new CommandExecutionException(getDescription(), "undo", "Removing a library theme can't be undone"); }
-    @Override public boolean canUndo() { return false; }
-    @Override public boolean isExecuted() { return executed; }
     @Override public String getDescription() { return "Delete theme " + themeId; }
     @Override public List<String> getNotes() { return List.copyOf(notes); }
 }

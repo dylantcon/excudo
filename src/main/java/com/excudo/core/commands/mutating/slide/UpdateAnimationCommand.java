@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -27,7 +28,7 @@ import java.util.Map;
  * <p>Self-registers via {@link com.excudo.core.commands.CommandClassRegistry}:
  * the canonical name {@code update-animation} derives from the class name.
  */
-public class UpdateAnimationCommand implements Command {
+public class UpdateAnimationCommand extends AbstractCommand {
 
     private static final ComponentLogger logger = Logger.animation();
 
@@ -74,7 +75,6 @@ public class UpdateAnimationCommand implements Command {
     private final String property;
     private final String newValue;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
     /** The property's value before execute, when it can be read back; enables undo. */
     private com.excudo.core.commands.ElementUndo timingBefore;
     private String previousValue = null;
@@ -104,11 +104,7 @@ public class UpdateAnimationCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-
+    protected Undo apply() throws Exception {
         try {
             logger.debug("Updating animation: slide " + slideNumber + ", timingNodeId " + timingNodeId
                 + ", property=" + property + ", value=" + newValue);
@@ -124,7 +120,6 @@ public class UpdateAnimationCommand implements Command {
 
             if (result.isSuccess()) {
                 previousValue = before;
-                executed = true;
                 logger.info("Updated animation (timingNodeId=" + timingNodeId + ") on slide " + slideNumber
                     + ": " + property + "=" + newValue);
             } else {
@@ -142,6 +137,7 @@ public class UpdateAnimationCommand implements Command {
                 "Failed to update animation: " + e.getMessage(), e
             );
         }
+        return previousValue != null ? this::revert : null;
     }
 
     /**
@@ -184,12 +180,7 @@ public class UpdateAnimationCommand implements Command {
         return null;
     }
 
-    @Override
-    public void undo() {
-        if (!canUndo()) {
-            throw new CommandExecutionException(getDescription(), "undo",
-                "Undo not available: the previous " + property + " could not be read");
-        }
+    private void revert() {
         // The timing exactly as it was: writing the old value back rewrote more than it had
         if (timingBefore != null) {
             timingBefore.restore();
@@ -202,24 +193,13 @@ public class UpdateAnimationCommand implements Command {
                     "Failed to restore " + property + ": " + result.getMessage());
             }
         }
-        executed = false;
         previousValue = null;
-    }
-
-    @Override
-    public boolean canUndo() {
-        return executed && previousValue != null;
     }
 
     @Override
     public String getDescription() {
         return String.format("Update animation (timingNodeId=%d) on slide %d: %s=%s",
             timingNodeId, slideNumber, property, newValue);
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
     public int getSlideNumber() {

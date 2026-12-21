@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.deck;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -32,7 +33,7 @@ import java.util.TreeSet;
  * group from then on (synthesis copies it shape by shape), until the
  * component comes back.
  */
-public class RemoveFromLibraryCommand implements Command, ReportsNotes {
+public class RemoveFromLibraryCommand extends AbstractCommand implements ReportsNotes {
 
     static final Parameter<String> NAMES = Parameter.ofString("names")
         .description("Components and slide scripts to remove, comma-separated").required().build();
@@ -58,7 +59,6 @@ public class RemoveFromLibraryCommand implements Command, ReportsNotes {
     private final PPTXOrchestrator orchestrator;
     private final List<String> notes = new ArrayList<>();
     private PartSnapshot before;
-    private boolean executed;
 
     public RemoveFromLibraryCommand(List<String> names, PPTXOrchestrator orchestrator) {
         this.names = names == null ? List.of() : List.copyOf(names);
@@ -66,8 +66,7 @@ public class RemoveFromLibraryCommand implements Command, ReportsNotes {
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
+    protected Undo apply() throws Exception {
         try {
             if (names.isEmpty()) throw new IllegalArgumentException("Name what to remove");
             var ctx = orchestrator.getContext().orElseThrow(() -> new IllegalStateException("No presentation open"));
@@ -102,12 +101,12 @@ public class RemoveFromLibraryCommand implements Command, ReportsNotes {
                     .map(p -> p.getValue() + " " + p.getKey()).toList())
                     + "; they stay on their slides as ordinary groups (import or define the component again to "
                     + "make them instances again)."));
-            executed = true;
         } catch (RuntimeException e) {
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         }
+        return this::revert;
     }
 
     /** How many instances of each of these components the slides have. */
@@ -123,16 +122,11 @@ public class RemoveFromLibraryCommand implements Command, ReportsNotes {
         return out;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) throw new CommandExecutionException(getDescription(), "undo", "Not executed");
+    private void revert() {
         before.restore();
         notes.clear();
-        executed = false;
     }
 
-    @Override public boolean canUndo() { return executed; }
-    @Override public boolean isExecuted() { return executed; }
     @Override public String getDescription() { return "Remove " + String.join(", ", names) + " from the library"; }
     @Override public List<String> getNotes() { return List.copyOf(notes); }
 }

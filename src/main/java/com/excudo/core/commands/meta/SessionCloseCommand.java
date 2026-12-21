@@ -1,6 +1,6 @@
 package com.excudo.core.commands.meta;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -22,7 +22,7 @@ import com.excudo.core.parsing.Parameter;
  * <p>Self-registers via {@link CommandClassRegistry}: canonical name
  * {@code session-close} derives from the class.
  */
-public class SessionCloseCommand implements Command {
+public class SessionCloseCommand extends AbstractCommand {
 
     static final Parameter<String> SESSION_ID = Parameter.ofString("sessionId")
         .description("Session ID to close").required().build();
@@ -44,9 +44,7 @@ public class SessionCloseCommand implements Command {
     private final CommandSessionContext sessionContext;
     private final CommandDisplay display;
     private final String sessionId;
-    private boolean executed = false;
-    
-    
+
     /**
      * Create a SessionCloseCommand.
      * 
@@ -76,11 +74,7 @@ public class SessionCloseCommand implements Command {
     }
     
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         try {
             // Close the session 
             boolean success = sessionManager.closeSession(sessionId);
@@ -96,31 +90,14 @@ public class SessionCloseCommand implements Command {
             } else {
                 display.displayError("Failed to close session: " + sessionId);
             }
-            
-            executed = true;
-            
+
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute", 
                 "Failed to close session: " + e.getMessage(), e);
         }
+        return null;
     }
-    
-    @Override
-    public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME, 
-            "SessionCloseCommand cannot be undone - it changes system state");
-    }
-    
-    @Override
-    public boolean canUndo() {
-        return false; // System operation - cannot be undone
-    }
-    
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     @Override
     public String getDescription() {
         return "Close session: " + sessionId;

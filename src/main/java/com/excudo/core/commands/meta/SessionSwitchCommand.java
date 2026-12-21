@@ -1,6 +1,6 @@
 package com.excudo.core.commands.meta;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -25,7 +25,7 @@ import java.io.File;
  * <p>Self-registers via {@link CommandClassRegistry}: canonical name
  * {@code session-switch} derives from the class.
  */
-public class SessionSwitchCommand implements Command {
+public class SessionSwitchCommand extends AbstractCommand {
 
     static final Parameter<String> SESSION_ID = Parameter.ofString("sessionId")
         .description("Target session ID to switch to").required().build();
@@ -47,9 +47,7 @@ public class SessionSwitchCommand implements Command {
     private final CommandSessionContext sessionContext;
     private final CommandDisplay display;
     private final String targetSessionId;
-    private boolean executed = false;
-    
-    
+
     /**
      * Create a SessionSwitchCommand.
      * 
@@ -79,17 +77,12 @@ public class SessionSwitchCommand implements Command {
     }
     
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         try {
             // Check if already in target session
             if (targetSessionId.equals(sessionContext.getCurrentSessionId())) {
                 display.displayMessage("Already in session: " + targetSessionId);
-                executed = true;
-                return;
+                return null;
             }
             
             // Delegate to the session manager which handles orchestrator/llmHandler wiring
@@ -106,31 +99,14 @@ public class SessionSwitchCommand implements Command {
                     result.getCurrentFile()
                 );
             }
-            
-            executed = true;
-            
+
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute", 
                 "Failed to switch session: " + e.getMessage(), e);
         }
+        return null;
     }
-    
-    @Override
-    public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME, 
-            "SessionSwitchCommand cannot be undone - it changes system state completely");
-    }
-    
-    @Override
-    public boolean canUndo() {
-        return false; // System operation - cannot be undone
-    }
-    
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     @Override
     public String getDescription() {
         return "Switch to session: " + targetSessionId;

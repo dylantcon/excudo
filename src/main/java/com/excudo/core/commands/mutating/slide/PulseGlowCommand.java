@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.AnimationParameterRequirement;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
@@ -28,7 +29,7 @@ import java.util.Map;
  * {@link LayoutValidator#GLOW_TAG} so layout checks know it overlaps by
  * design.
  */
-public class PulseGlowCommand implements Command, CreatesShapes, ReportsNotes {
+public class PulseGlowCommand extends AbstractCommand implements CreatesShapes, ReportsNotes {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide the shape is on").llmName("slideNumber").required().build();
@@ -88,7 +89,6 @@ public class PulseGlowCommand implements Command, CreatesShapes, ReportsNotes {
     private final List<Command> done = new ArrayList<>();
     private final List<String> notes = new ArrayList<>();
     private Integer copy;
-    private boolean executed;
 
     public PulseGlowCommand(int slideNumber, int spid, String color, Long radius, int opacity, boolean stay,
                             int durationMs, int holdMs, int delayMs, String trigger, PPTXOrchestrator orchestrator) {
@@ -106,8 +106,7 @@ public class PulseGlowCommand implements Command, CreatesShapes, ReportsNotes {
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
+    protected Undo apply() throws Exception {
         try {
             if (durationMs < 1 || holdMs < 0 || delayMs < 0) {
                 throw new IllegalArgumentException("duration must be above 0, and hold and delay 0 or more");
@@ -141,7 +140,6 @@ public class PulseGlowCommand implements Command, CreatesShapes, ReportsNotes {
             }
             notes.add("NOTE: pulse-glow: SPID " + spid + (stay ? " lights up" : " pulses") + " (the glow is SPID "
                 + copy + ", behind it); its first effect is animation id " + first + ".");
-            executed = true;
         } catch (CommandExecutionException e) {
             rollback();
             throw e;
@@ -149,6 +147,7 @@ public class PulseGlowCommand implements Command, CreatesShapes, ReportsNotes {
             rollback();
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         }
+        return this::revert;
     }
 
     private Integer animate(String type, String direction, String when, int delay, int duration, Integer with) {
@@ -186,16 +185,11 @@ public class PulseGlowCommand implements Command, CreatesShapes, ReportsNotes {
         copy = null;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) throw new CommandExecutionException(getDescription(), "undo", "Not executed");
+    private void revert() {
         rollback();
         notes.clear();
-        executed = false;
     }
 
-    @Override public boolean canUndo() { return executed; }
-    @Override public boolean isExecuted() { return executed; }
     @Override public String getDescription() { return "Pulse a glow on SPID " + spid; }
     @Override public List<String> getNotes() { return List.copyOf(notes); }
     @Override public List<Integer> getCreatedSpids() { return copy == null ? List.of() : List.of(copy); }

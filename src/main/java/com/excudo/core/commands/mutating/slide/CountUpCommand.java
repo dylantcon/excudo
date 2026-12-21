@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.AnimationParameterRequirement;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
@@ -39,7 +40,7 @@ import java.util.regex.Pattern;
  * The values follow the easing (ease-out: big jumps first, settling on the
  * value). Every frame keeps the shape's formatting; only the digits change.
  */
-public class CountUpCommand implements Command, CreatesShapes, ReportsNotes {
+public class CountUpCommand extends AbstractCommand implements CreatesShapes, ReportsNotes {
 
     /** A frame's name, so layout checks know it lies on its numeral by design. */
     public static final String TAG_PREFIX = com.excudo.core.metrics.LayoutValidator.COUNT_UP_TAG;
@@ -106,7 +107,6 @@ public class CountUpCommand implements Command, CreatesShapes, ReportsNotes {
     private final List<Command> done = new ArrayList<>();
     private final List<Integer> frameSpids = new ArrayList<>();
     private final List<String> notes = new ArrayList<>();
-    private boolean executed;
 
     public CountUpCommand(int slideNumber, int spid, double from, int durationMs, int delayMs, int frames,
                           String easing, String trigger, PPTXOrchestrator orchestrator) {
@@ -163,8 +163,7 @@ public class CountUpCommand implements Command, CreatesShapes, ReportsNotes {
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
+    protected Undo apply() throws Exception {
         try {
             ShapeRegistry registry = orchestrator.getShapeRegistry(slideNumber).getData()
                 .orElseThrow(() -> new IllegalArgumentException("Slide " + slideNumber + " not found"));
@@ -213,7 +212,6 @@ public class CountUpCommand implements Command, CreatesShapes, ReportsNotes {
                 + numeral.format(numeral.value()) + " (SPIDs " + frameSpids.get(0) + "-"
                 + frameSpids.get(frameSpids.size() - 1) + "); its first effect is animation id " + first
                 + ": start other effects with it via withAnimationId " + first + ".");
-            executed = true;
         } catch (CommandExecutionException e) {
             rollback();
             throw e;
@@ -221,6 +219,7 @@ public class CountUpCommand implements Command, CreatesShapes, ReportsNotes {
             rollback();
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         }
+        return this::revert;
     }
 
     /** A copy of the shape on top of it showing {@code value}; its SPID. */
@@ -301,19 +300,10 @@ public class CountUpCommand implements Command, CreatesShapes, ReportsNotes {
         frameSpids.clear();
     }
 
-    @Override
-    public void undo() {
-        if (!executed) throw new CommandExecutionException(getDescription(), "undo", "Not executed");
+    private void revert() {
         rollback();
         notes.clear();
-        executed = false;
     }
-
-    @Override
-    public boolean canUndo() { return executed; }
-
-    @Override
-    public boolean isExecuted() { return executed; }
 
     @Override
     public String getDescription() {

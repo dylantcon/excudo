@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -21,7 +22,7 @@ import com.excudo.core.results.ExecutionResult;
  * <p>Self-registers via {@link com.excudo.core.commands.CommandClassRegistry}:
  * the canonical name {@code add-connector} derives from the class name.
  */
-public class AddConnectorCommand implements Command, com.excudo.core.commands.CreatesShapes {
+public class AddConnectorCommand extends AbstractCommand implements com.excudo.core.commands.CreatesShapes {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
@@ -289,7 +290,6 @@ public class AddConnectorCommand implements Command, com.excudo.core.commands.Cr
     private final Integer endIdx;
     private final String customPath; // for freeform connectors
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
     private Integer createdSpid = null;
 
     public AddConnectorCommand(int slideNumber, String connectorType, ShapeGeometry geometry,
@@ -314,14 +314,12 @@ public class AddConnectorCommand implements Command, com.excudo.core.commands.Cr
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
+    protected Undo apply() throws Exception {
         try {
             ExecutionResult<Integer> result = orchestrator.addConnector(slideNumber, connectorType, geometry,
                 headEnd, tailEnd, lineColor, lineStyle, startSpid, startIdx, endSpid, endIdx, customPath);
             if (result.isSuccess()) {
                 createdSpid = result.getData().orElse(null);
-                executed = true;
                 if (createdSpid != null && (line != null || glow != null || (outline != null && !outline.isEmpty()))) {
                     try {
                         if (line != null) {
@@ -343,7 +341,6 @@ public class AddConnectorCommand implements Command, com.excudo.core.commands.Cr
                     } catch (RuntimeException e) {
                         orchestrator.removeShape(slideNumber, createdSpid);
                         createdSpid = null;
-                        executed = false;
                         throw new CommandExecutionException(getDescription(), "execute",
                             "Failed to set the line: " + e.getMessage());
                     }
@@ -356,14 +353,12 @@ public class AddConnectorCommand implements Command, com.excudo.core.commands.Cr
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         }
+        return createdSpid != null ? this::revert : null;
     }
 
-    @Override
-    public void undo() {
-        if (!executed || !canUndo()) throw new CommandExecutionException(getDescription(), "undo", "Cannot undo");
+    private void revert() {
         try {
             orchestrator.removeShape(slideNumber, createdSpid);
-            executed = false;
             createdSpid = null;
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "undo", e.getMessage(), e);
@@ -371,15 +366,9 @@ public class AddConnectorCommand implements Command, com.excudo.core.commands.Cr
     }
 
     @Override
-    public boolean canUndo() { return executed && createdSpid != null; }
-
-    @Override
     public String getDescription() {
         return String.format("Add %s connector on slide %d at (%d,%d)", connectorType, slideNumber, geometry.getX(), geometry.getY());
     }
-
-    @Override
-    public boolean isExecuted() { return executed; }
 
     public Integer getCreatedSpid() { return createdSpid; }
 

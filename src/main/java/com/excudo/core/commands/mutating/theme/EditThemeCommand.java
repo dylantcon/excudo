@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.theme;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.utils.Dom;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
@@ -28,7 +29,7 @@ import java.util.TreeSet;
  * puts the theme back; save writes it with the deck; save-theme puts it in the
  * library.
  */
-public class EditThemeCommand implements Command, ReportsNotes {
+public class EditThemeCommand extends AbstractCommand implements ReportsNotes {
 
     private static final String A = "http://schemas.openxmlformats.org/drawingml/2006/main";
 
@@ -69,7 +70,6 @@ public class EditThemeCommand implements Command, ReportsNotes {
     private final PPTXOrchestrator orchestrator;
     private final List<String> notes = new ArrayList<>();
     private PartSnapshot before;
-    private boolean executed;
 
     public EditThemeCommand(String property, String value, PPTXOrchestrator orchestrator) {
         if (property == null || property.isBlank()) throw new IllegalArgumentException("Name a property to change");
@@ -80,8 +80,7 @@ public class EditThemeCommand implements Command, ReportsNotes {
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
+    protected Undo apply() throws Exception {
         try {
             PPTXDocument doc = orchestrator.getContext().orElseThrow(() -> new IllegalStateException("No presentation open"))
                 .getDocument();
@@ -120,11 +119,11 @@ public class EditThemeCommand implements Command, ReportsNotes {
                 doc.markDirty(part);
             }
             notes.add("NOTE: edit-theme: " + property + " = " + (hex != null ? hex : value) + " in the deck's theme.");
-            executed = true;
         } catch (RuntimeException e) {
             if (before != null) before.restore();
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         }
+        return this::revert;
     }
 
     /** The theme parts the deck's slide masters use. */
@@ -146,16 +145,11 @@ public class EditThemeCommand implements Command, ReportsNotes {
         return out;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) throw new CommandExecutionException(getDescription(), "undo", "Not executed");
+    private void revert() {
         before.restore();
         notes.clear();
-        executed = false;
     }
 
-    @Override public boolean canUndo() { return executed; }
-    @Override public boolean isExecuted() { return executed; }
     @Override public String getDescription() { return "Edit theme " + property + " = " + value; }
     @Override public List<String> getNotes() { return List.copyOf(notes); }
 }

@@ -1,5 +1,6 @@
 package com.excudo.core.commands.meta;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -21,7 +22,7 @@ import java.util.List;
  * (apply-theme). A file operation, like export-library: not undone, and it
  * won't replace a theme already there unless told to.
  */
-public class SaveThemeCommand implements Command, ReportsNotes {
+public class SaveThemeCommand extends AbstractCommand implements ReportsNotes {
 
     static final Parameter<String> THEME_ID = Parameter.ofString("themeId")
         .description("The name to save it under").required().build();
@@ -50,7 +51,6 @@ public class SaveThemeCommand implements Command, ReportsNotes {
     private final boolean overwrite;
     private final PPTXOrchestrator orchestrator;
     private final List<String> notes = new ArrayList<>();
-    private boolean executed;
 
     public SaveThemeCommand(String themeId, boolean overwrite, PPTXOrchestrator orchestrator) {
         if (themeId == null || themeId.isBlank()) throw new IllegalArgumentException("Name the theme");
@@ -65,8 +65,7 @@ public class SaveThemeCommand implements Command, ReportsNotes {
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
+    protected Undo apply() throws Exception {
         try {
             var ctx = orchestrator.getContext().orElseThrow(() -> new IllegalStateException("No presentation open"));
             if (ThemeLoader.exists(themeId) && !ThemeLoader.isCustomTheme(themeId)) {
@@ -82,18 +81,14 @@ public class SaveThemeCommand implements Command, ReportsNotes {
                 + read.theme().getLayouts().size() + " layouts) to " + new java.io.File(ThemeLoader.customDir(),
                 themeId + ".json") + ".");
             for (String n : read.notes()) notes.add("WARNING: save-theme: " + n + ".");
-            executed = true;
         } catch (RuntimeException e) {
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         } catch (java.io.IOException e) {
             throw new CommandExecutionException(getDescription(), "execute", "Couldn't write the theme: " + e.getMessage(), e);
         }
+        return null;
     }
 
-    /** Writing the library isn't undone, as with save and export-library. */
-    @Override public void undo() { throw new CommandExecutionException(getDescription(), "undo", "Saving a theme can't be undone"); }
-    @Override public boolean canUndo() { return false; }
-    @Override public boolean isExecuted() { return executed; }
     @Override public String getDescription() { return "Save theme " + themeId; }
     @Override public List<String> getNotes() { return List.copyOf(notes); }
 }

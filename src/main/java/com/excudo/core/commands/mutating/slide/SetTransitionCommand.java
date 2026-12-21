@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -18,7 +19,7 @@ import com.excudo.core.results.ExecutionResult;
  * <p>Self-registers via {@link com.excudo.core.commands.CommandClassRegistry}:
  * the canonical name {@code set-transition} derives from the class name.
  */
-public class SetTransitionCommand implements Command {
+public class SetTransitionCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
@@ -78,7 +79,6 @@ public class SetTransitionCommand implements Command {
     private final String speed;
     private final Integer advanceTimeMs;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
     private Integer durationMs;
     /** The slide's own transition before this one (a copy), or null if it had none. */
     private org.w3c.dom.Element previous;
@@ -121,23 +121,16 @@ public class SetTransitionCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Already executed");
-        }
+    protected Undo apply() throws Exception {
         previous = currentTransition();
         ExecutionResult<Void> result = orchestrator.setTransition(slideNumber, transitionType, speed, advanceTimeMs, durationMs);
         if (!result.isSuccess()) {
             throw new CommandExecutionException(getDescription(), "execute", result.getMessage());
         }
-        executed = true;
+        return this::revert;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), "undo", "Not yet executed");
-        }
+    private void revert() {
         ExecutionResult<Void> result = orchestrator.removeTransition(slideNumber);
         if (!result.isSuccess()) {
             throw new CommandExecutionException(getDescription(), "undo", result.getMessage());
@@ -154,14 +147,7 @@ public class SetTransitionCommand implements Command {
             sld.insertBefore(restored, timing);
             orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slideNumber));
         }
-        executed = false;
     }
-
-    @Override
-    public boolean canUndo() { return executed; }
-
-    @Override
-    public boolean isExecuted() { return executed; }
 
     @Override
     public String getDescription() {

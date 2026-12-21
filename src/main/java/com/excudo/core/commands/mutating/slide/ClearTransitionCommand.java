@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.meta.UndoCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandExecutionException;
@@ -25,11 +26,10 @@ import com.excudo.core.results.ExecutionResult;
  * semantically correct -- the post-clear state was already the
  * pre-execute state).
  */
-public class ClearTransitionCommand implements Command {
+public class ClearTransitionCommand extends AbstractCommand {
 
     private final int slideNumber;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
     private TransitionDescriptor snapshot = null;
     private boolean hadSlideLevelOverride = false;
 
@@ -45,11 +45,7 @@ public class ClearTransitionCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Already executed");
-        }
+    protected Undo apply() throws Exception {
         TransitionDescriptor current = new TransitionReader(orchestrator).read(slideNumber);
         if (current != null && current.source() == TransitionDescriptor.Source.SLIDE) {
             snapshot = current;
@@ -64,15 +60,10 @@ public class ClearTransitionCommand implements Command {
             hadSlideLevelOverride = false;
             throw new CommandExecutionException(getDescription(), "execute", result.getMessage());
         }
-        executed = true;
+        return this::revert;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "Command has not been executed");
-        }
+    private void revert() {
         if (hadSlideLevelOverride && snapshot != null) {
             ExecutionResult<Void> result = orchestrator.setTransition(slideNumber,
                 snapshot.type(), snapshot.speed(), snapshot.autoAdvanceMs());
@@ -80,16 +71,9 @@ public class ClearTransitionCommand implements Command {
                 throw new CommandExecutionException(getDescription(), UndoCommand.NAME, result.getMessage());
             }
         }
-        executed = false;
         snapshot = null;
         hadSlideLevelOverride = false;
     }
-
-    @Override
-    public boolean canUndo() { return executed; }
-
-    @Override
-    public boolean isExecuted() { return executed; }
 
     @Override
     public String getDescription() {

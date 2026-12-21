@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.utils.Dom;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
@@ -35,7 +36,7 @@ import java.util.Set;
  * kept in a shape tag (EXCUDO.DIM), so dimming to 50 after 25 lands at
  * half, and 100 brings it back.
  */
-public class DimCommand implements Command, ReportsNotes {
+public class DimCommand extends AbstractCommand implements ReportsNotes {
 
     private static final String A = "http://schemas.openxmlformats.org/drawingml/2006/main";
     private static final String P = "http://schemas.openxmlformats.org/presentationml/2006/main";
@@ -79,7 +80,6 @@ public class DimCommand implements Command, ReportsNotes {
     private final com.excudo.core.commands.ElementUndo.Many before = new com.excudo.core.commands.ElementUndo.Many();
     /** The tags parts, rels and content types, which the dim level's tag can change. */
     private com.excudo.core.model.PartSnapshot parts;
-    private boolean executed;
     /** This dim's level over the shape's current one. */
     private double factor;
 
@@ -97,8 +97,7 @@ public class DimCommand implements Command, ReportsNotes {
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
+    protected Undo apply() throws Exception {
         try {
             if (opacity < 1 || opacity > 100) {
                 throw new IllegalArgumentException("opacity is a percent from 1 to 100 (25 leaves a quarter, 100 undims), not "
@@ -114,8 +113,7 @@ public class DimCommand implements Command, ReportsNotes {
             double current = recorded == null ? 100 : Double.parseDouble(recorded);
             if (Math.abs(current - opacity) < 1e-9) {
                 notes.add("NOTE: dim: SPID " + spid + " is already at " + opacity + "%; nothing changed.");
-                executed = true;
-                return;
+                return this::revert;
             }
             factor = opacity / current;
             shapes = 0;
@@ -132,11 +130,11 @@ public class DimCommand implements Command, ReportsNotes {
                 + (shapes > 1 ? " (" + shapes + " shapes)" : "")
                 + (skipped > 0 ? "; " + skipped + " table or chart" + (skipped == 1 ? "" : "s") + " inside left as "
                     + (skipped == 1 ? "it was" : "they were") : "") + ".");
-            executed = true;
         } catch (Exception e) {
             restore();
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         }
+        return this::revert;
     }
 
     /** The shape's p:nvSpPr / p:nvGrpSpPr / ..., where its tags reference lives. */
@@ -360,16 +358,11 @@ public class DimCommand implements Command, ReportsNotes {
         if (doc != null) doc.markSlideDirty(slideNumber);
     }
 
-    @Override
-    public void undo() {
-        if (!executed) throw new CommandExecutionException(getDescription(), "undo", "Not executed");
+    private void revert() {
         restore();
         notes.clear();
-        executed = false;
     }
 
-    @Override public boolean canUndo() { return executed; }
-    @Override public boolean isExecuted() { return executed; }
     @Override public String getDescription() { return "Dim SPID " + spid + " to " + opacity + "%"; }
     @Override public List<String> getNotes() { return List.copyOf(notes); }
 

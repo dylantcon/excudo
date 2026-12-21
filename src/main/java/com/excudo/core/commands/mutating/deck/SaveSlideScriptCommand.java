@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.deck;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -24,7 +25,7 @@ import java.util.Map;
  * changes between uses, so run_slide_script can build more slides like it
  * by name.
  */
-public class SaveSlideScriptCommand implements Command, ReportsNotes {
+public class SaveSlideScriptCommand extends AbstractCommand implements ReportsNotes {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("The slide to store").llmName("slideNumber").required().build();
@@ -60,7 +61,6 @@ public class SaveSlideScriptCommand implements Command, ReportsNotes {
     private final PPTXOrchestrator orchestrator;
     private final List<String> notes = new ArrayList<>();
     private PartSnapshot before;
-    private boolean executed;
 
     public SaveSlideScriptCommand(int slideNumber, String name, Map<String, List<String>> params,
                                   PPTXOrchestrator orchestrator) {
@@ -71,8 +71,7 @@ public class SaveSlideScriptCommand implements Command, ReportsNotes {
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
+    protected Undo apply() throws Exception {
         try {
             var ctx = orchestrator.getContext().orElseThrow(() -> new IllegalStateException("No presentation open"));
             PPTXDocument doc = ctx.getDocument();
@@ -87,17 +86,15 @@ public class SaveSlideScriptCommand implements Command, ReportsNotes {
                 + (script.uses().isEmpty() ? "" : ", uses " + String.join(", ", script.uses()))
                 + "; run it with run_slide_script name " + script.name() + ".");
             for (String w : warnings) notes.add("WARNING: " + w);
-            executed = true;
         } catch (RuntimeException e) {
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         }
+        return this::revert;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) throw new CommandExecutionException(getDescription(), "undo", "Not executed");
+    private void revert() {
         before.restore();
         orchestrator.getContext().ifPresent(c -> {
             try {
@@ -107,11 +104,8 @@ public class SaveSlideScriptCommand implements Command, ReportsNotes {
             }
         });
         notes.clear();
-        executed = false;
     }
 
-    @Override public boolean canUndo() { return executed; }
-    @Override public boolean isExecuted() { return executed; }
     @Override public String getDescription() { return "Save slide " + slideNumber + " as script " + name; }
     @Override public List<String> getNotes() { return List.copyOf(notes); }
 }

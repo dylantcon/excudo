@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -15,7 +16,7 @@ import com.excudo.core.results.ExecutionResult;
  * Self-registers via {@link com.excudo.core.commands.CommandClassRegistry}:
  * the canonical name {@code reorder-shape} derives from the class name.
  */
-public class ReorderShapeCommand implements Command {
+public class ReorderShapeCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
@@ -77,7 +78,6 @@ public class ReorderShapeCommand implements Command {
     private final int spid;
     private final ZOrderOperation operation;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
 
     public ReorderShapeCommand(int slideNumber, int spid, ZOrderOperation operation,
                                 PPTXOrchestrator orchestrator) {
@@ -89,21 +89,17 @@ public class ReorderShapeCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
-
+    protected Undo apply() throws Exception {
         originalIndex = StackPosition.indexOf(orchestrator, slideNumber, spid);
         ExecutionResult<Void> result = orchestrator.reorderShape(slideNumber, spid, operation.name());
         if (!result.isSuccess()) {
             throw new CommandExecutionException(getDescription(), "execute",
                 "Failed to reorder shape: " + result.getMessage());
         }
-        executed = true;
+        return this::revert;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) throw new CommandExecutionException(getDescription(), "undo", "Not executed");
+    private void revert() {
 
         // Back to where it was in the stack. The inverse move (front for back)
         // only did that for a shape that started at one end.
@@ -117,25 +113,14 @@ public class ReorderShapeCommand implements Command {
             throw new CommandExecutionException(getDescription(), "undo",
                 "Failed to undo reorder: " + result.getMessage());
         }
-        executed = false;
     }
 
     /** Where the shape sat among its sibling shapes, back to front, before the move. */
     private int originalIndex = -1;
 
     @Override
-    public boolean canUndo() {
-        return executed;
-    }
-
-    @Override
     public String getDescription() {
         return "Reorder shape SPID " + spid + " " + operation.name() + " on slide " + slideNumber;
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
     public int getSlideNumber() { return slideNumber; }

@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.meta.UndoCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.parsing.Parameter;
@@ -19,7 +20,7 @@ import java.util.List;
  * Undo is implemented by re-grouping the returned child SPIDs. The new group will
  * receive a fresh SPID but is functionally equivalent to the original.
  */
-public class UngroupCommand implements Command {
+public class UngroupCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
@@ -39,7 +40,6 @@ public class UngroupCommand implements Command {
         return new UngroupCommand(p.get(SLIDE), p.get(SPID), ctx.orchestrator());
     }
 
-
     private final int slideNumber;
     private final int spid;
     private final PPTXOrchestrator orchestrator;
@@ -47,7 +47,6 @@ public class UngroupCommand implements Command {
     private org.w3c.dom.Node groupParent;
     private org.w3c.dom.Node groupNext;
     private java.util.List<org.w3c.dom.Element> members;
-    private boolean executed = false;
     private List<Integer> childSpids = null;
 
     public UngroupCommand(int slideNumber, int spid, PPTXOrchestrator orchestrator) {
@@ -66,11 +65,7 @@ public class UngroupCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-
+    protected Undo apply() throws Exception {
         // The group element itself, where it stood, and its members in order: ungrouping
         // only moves them out, so undo can move the same elements back
         groupEl = orchestrator.getShapeRegistry(slideNumber) == null ? null : orchestrator.getShapeRegistry(slideNumber).getData()
@@ -91,17 +86,10 @@ public class UngroupCommand implements Command {
         }
 
         childSpids = result.getData().orElse(null);
-        executed = true;
+        return childSpids != null && childSpids.size() >= 2 ? this::revert : null;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "Command has not been executed");
-        }
-        if (!canUndo()) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "No child SPIDs available for undo");
-        }
+    private void revert() {
 
         // The same group back where it stood, with the same members in it: regrouping
         // made a new group with a new id in a new place
@@ -118,23 +106,12 @@ public class UngroupCommand implements Command {
             }
         }
 
-        executed = false;
         childSpids = null;
-    }
-
-    @Override
-    public boolean canUndo() {
-        return executed && childSpids != null && childSpids.size() >= 2;
     }
 
     @Override
     public String getDescription() {
         return "Ungroup shape SPID " + spid + " on slide " + slideNumber;
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
     public int getSlideNumber() { return slideNumber; }

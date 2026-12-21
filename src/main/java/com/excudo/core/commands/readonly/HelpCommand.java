@@ -1,6 +1,6 @@
 package com.excudo.core.commands.readonly;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.AnimationParameterRequirement;
 import com.excudo.core.commands.Command;
 import com.excudo.core.parsing.Parameter;
@@ -21,7 +21,7 @@ import com.excudo.core.parsing.CommandRegistry;
  * specific help for commands/animation types. Does not support undo
  * since it performs no mutations.
  */
-public class HelpCommand implements Command {
+public class HelpCommand extends AbstractCommand {
 
     static final Parameter<String> TOPIC = Parameter.ofString("topic")
         .description("Command name or alias, category, or animation type")
@@ -43,10 +43,8 @@ public class HelpCommand implements Command {
         return new HelpCommand(ctx.requireDisplay(), p.getString(TOPIC.getName()));
     }
 
-    
     private final CommandDisplay display;
     private final String topic;
-    private boolean executed = false;
     
     /**
      * Create a HelpCommand for general help.
@@ -72,24 +70,19 @@ public class HelpCommand implements Command {
     }
     
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         try {
             if (topic == null || topic.trim().isEmpty()) {
                 showGeneralHelp();
             } else {
                 showSpecificHelp(topic.trim().toLowerCase());
             }
-            
-            executed = true;
-            
+
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute", 
                 "Failed to display help: " + e.getMessage(), e);
         }
+        return null;
     }
     
     private void showGeneralHelp() {
@@ -184,23 +177,7 @@ public class HelpCommand implements Command {
         display.displayMessage("");
         display.displayMessage("Use 'help animations' to see all animation types");
     }
-    
-    @Override
-    public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME, 
-            "HelpCommand is read-only and does not support undo");
-    }
-    
-    @Override
-    public boolean canUndo() {
-        return false; // Read-only operation
-    }
-    
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     @Override
     public String getDescription() {
         return topic != null ? "Help for " + topic : "General help";

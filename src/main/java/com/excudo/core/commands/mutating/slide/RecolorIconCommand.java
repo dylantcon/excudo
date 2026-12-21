@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -18,7 +19,7 @@ import com.excudo.core.smartcontent.IconRecolorer;
  * so a black icon on a dark theme had to be deleted and redrawn from shapes.
  * Works on icons placed by enhanced-content, which keep their SVG.
  */
-public class RecolorIconCommand implements Command {
+public class RecolorIconCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
@@ -46,7 +47,6 @@ public class RecolorIconCommand implements Command {
     private final int spid;
     private final String color;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
     /** The colour before this command ("#RRGGBB"); null if the icon was never coloured. */
     private com.excudo.core.commands.ElementUndo picBefore;
     private com.excudo.core.model.PartSnapshot partsBefore;
@@ -61,8 +61,7 @@ public class RecolorIconCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
+    protected Undo apply() throws Exception {
         // The picture and the parts recolouring adds (new images, their relationships and
         // content type), as they were: undo puts them back instead of recolouring again,
         // which made yet another pair of images
@@ -77,12 +76,10 @@ public class RecolorIconCommand implements Command {
                     || n.startsWith("ppt/media/"));
         }
         previousColor = apply(color);
-        executed = true;
+        return previousColor != null ? this::revert : null;
     }
 
-    @Override
-    public void undo() {
-        if (!canUndo()) throw new CommandExecutionException(getDescription(), "undo", "Nothing to undo");
+    private void revert() {
         if (picBefore != null && partsBefore != null) {
             picBefore.restore();
             partsBefore.restore();
@@ -97,7 +94,6 @@ public class RecolorIconCommand implements Command {
         } else {
             apply(previousColor);
         }
-        executed = false;
     }
 
     /** Recolour to a hex or theme colour; returns the colour the icon had. */
@@ -120,13 +116,8 @@ public class RecolorIconCommand implements Command {
     }
 
     @Override
-    public boolean canUndo() { return executed && previousColor != null; }
-
-    @Override
     public String getDescription() {
         return "Recolour icon SPID " + spid + " on slide " + slideNumber + " to " + color;
     }
 
-    @Override
-    public boolean isExecuted() { return executed; }
 }

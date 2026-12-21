@@ -1,13 +1,12 @@
 package com.excudo.core.commands.readonly;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
 import com.excudo.core.parsing.CommandParameters;
 import com.excudo.core.parsing.CommandSchema;
 import com.excudo.core.commands.CommandDisplay;
-import com.excudo.core.commands.CommandExecutionException;
 
 import com.excudo.core.model.SlideShape;
 
@@ -15,7 +14,7 @@ import com.excudo.core.model.SlideShape;
  * Lists all available shape types, grouped by category.
  * Sessionless -- works without a loaded presentation.
  */
-public class ListShapeTypesCommand implements Command {
+public class ListShapeTypesCommand extends AbstractCommand {
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("List all available shape types by category")
@@ -28,9 +27,7 @@ public class ListShapeTypesCommand implements Command {
         return new ListShapeTypesCommand(ctx.requireDisplay());
     }
 
-
     private final CommandDisplay display;
-    private boolean executed = false;
 
     public ListShapeTypesCommand(CommandDisplay display) {
         if (display == null) {
@@ -40,11 +37,7 @@ public class ListShapeTypesCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Already executed");
-        }
-
+    protected Undo apply() throws Exception {
         display.displayMessage("");
         display.displayMessage("Available Shape Types (" + countPresetTypes() + " with OOXML presets):");
 
@@ -128,8 +121,7 @@ public class ListShapeTypesCommand implements Command {
 
         display.displayMessage("");
         display.displayMessage("Usage: add-shape <slide> <TYPE> \"text\" <x> <y> <w> <h> [--fill-color HEX] [--line-color HEX]");
-
-        executed = true;
+        return null;
     }
 
     private void printCategory(String name, SlideShape.ShapeType... types) {
@@ -155,17 +147,6 @@ public class ListShapeTypesCommand implements Command {
         }
         return count;
     }
-
-    @Override
-    public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "Read-only command");
-    }
-
-    @Override
-    public boolean canUndo() { return false; }
-
-    @Override
-    public boolean isExecuted() { return executed; }
 
     @Override
     public String getDescription() { return "List Shape Types"; }

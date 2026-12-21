@@ -1,6 +1,6 @@
 package com.excudo.core.commands.readonly;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.parsing.Parameter;
 import com.excudo.core.parsing.CommandSchema;
@@ -20,7 +20,7 @@ import java.util.Map;
  * GoF Command for displaying complete theme details.
  * Gives LLM agents full inspection before editing.
  */
-public class ShowThemeCommand implements Command {
+public class ShowThemeCommand extends AbstractCommand {
 
     static final Parameter<String> THEME_ID = Parameter.ofString("themeId")
         .description("Theme ID to inspect").required().build();
@@ -37,10 +37,8 @@ public class ShowThemeCommand implements Command {
         return new ShowThemeCommand(p.get(THEME_ID), ctx.requireDisplay());
     }
 
-
     private final String themeId;
     private final CommandDisplay display;
-    private boolean executed = false;
 
     public ShowThemeCommand(String themeId, CommandDisplay display) {
         if (themeId == null || themeId.isBlank()) {
@@ -54,16 +52,11 @@ public class ShowThemeCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-
+    protected Undo apply() throws Exception {
         try {
             if (!ThemeLoader.exists(themeId)) {
                 display.displayError("Unknown theme: '" + themeId + "'. Available: " + ThemeLoader.getAvailableIds());
-                executed = true;
-                return;
+                return null;
             }
 
             ThemeDefinition theme = ThemeLoader.get(themeId);
@@ -100,28 +93,11 @@ public class ShowThemeCommand implements Command {
             display.displayMessage("");
             display.displayMessage("  Background fill index: " + theme.getBackgroundFillIndex());
 
-            executed = true;
-
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute",
                     "Failed to show theme: " + e.getMessage(), e);
         }
-    }
-
-    @Override
-    public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "Cannot undo a read-only show operation");
-    }
-
-    @Override
-    public boolean canUndo() {
-        return false;
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
+        return null;
     }
 
     @Override

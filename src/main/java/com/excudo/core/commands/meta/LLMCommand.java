@@ -1,6 +1,6 @@
 package com.excudo.core.commands.meta;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.CommandInvoker;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
@@ -37,7 +37,7 @@ import com.excudo.core.utils.ComponentLogger;
  * orchestrator and {@link CommandInvoker} from the {@link LLMContext}
  * exposed by the REPL adapter.
  */
-public class LLMCommand implements Command {
+public class LLMCommand extends AbstractCommand {
 
     private static final ComponentLogger logger = Logger.llm();
 
@@ -76,7 +76,6 @@ public class LLMCommand implements Command {
     private final CommandInvoker commandInvoker;
     private final String subcommand;
     private final String request;
-    private boolean executed = false;
     
     /**
      * Create an LLMCommand.
@@ -110,11 +109,7 @@ public class LLMCommand implements Command {
     }
     
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         try {
             switch (subcommand) {
                 case "edit":
@@ -132,15 +127,14 @@ public class LLMCommand implements Command {
                 default:
                     throw new IllegalArgumentException("Unknown LLM subcommand: " + subcommand);
             }
-            
-            executed = true;
-            
+
         } catch (CommandExecutionException e) {
             throw e; // Don't rewrap
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute",
                 e.getMessage(), e);
         }
+        return null;
     }
     
     /**
@@ -234,23 +228,7 @@ public class LLMCommand implements Command {
         System.out.println("• Consider adding icons to enhance visual appeal");
         System.out.println("• Use 'llm edit' with specific requests for AI-powered changes");
     }
-    
-    @Override
-    public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME, 
-            "LLMCommand cannot be undone directly. The generated CompositeCommands handle their own undo.");
-    }
-    
-    @Override
-    public boolean canUndo() {
-        return false; // The generated CompositeCommand handles undo, not this meta-command
-    }
-    
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     @Override
     public String getDescription() {
         return String.format("LLM %s%s", subcommand, 

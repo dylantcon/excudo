@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.meta.UndoCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
@@ -40,7 +41,7 @@ import java.util.Set;
  * <p>Self-registers via {@link CommandClassRegistry}: the canonical name
  * {@code clear-slide-content} derives from the class name.
  */
-public class ClearSlideContentCommand implements Command {
+public class ClearSlideContentCommand extends AbstractCommand {
 
     /** What a clear can wipe. {@code all} in the scope parameter means every part. */
     public enum Part { SHAPES, TEXT, ANIMATIONS, TRANSITION }
@@ -101,7 +102,6 @@ public class ClearSlideContentCommand implements Command {
     private final int slideNumber;
     private final Set<Part> scope;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
 
     /** Snapshot of the current state taken at execute time. Used to
      *  rebuild an add-script for undo. */
@@ -173,11 +173,7 @@ public class ClearSlideContentCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Command has already been executed");
-        }
+    protected Undo apply() throws Exception {
         SlideStateBuilder builder = new SlideStateBuilder(orchestrator);
         SlideState current  = builder.current(slideNumber);
         SlideState baseline = builder.baseline(slideNumber);
@@ -189,8 +185,7 @@ public class ClearSlideContentCommand implements Command {
 
         CommandScript clearScript = buildClearScript(current, baseline);
         if (clearScript.isEmpty()) {
-            executed = true;
-            return; // Nothing to clear; treat as a successful no-op.
+            return preClearSnapshot != null ? this::revert : null; // Nothing to clear; treat as a successful no-op.
         }
 
         var mapper = new com.excudo.core.synthesis.spec.SpecToCommandMapper(orchestrator);
@@ -213,15 +208,10 @@ public class ClearSlideContentCommand implements Command {
             preClearSnapshot = null;
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         }
-        executed = true;
+        return preClearSnapshot != null ? this::revert : null;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "Command has not been executed");
-        }
+    private void revert() {
         if (preClearSnapshot == null) {
             throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
                 "No pre-clear snapshot available for undo");
@@ -232,12 +222,8 @@ public class ClearSlideContentCommand implements Command {
         } catch (RuntimeException e) {
             throw new CommandExecutionException(getDescription(), UndoCommand.NAME, e.getMessage(), e);
         }
-        executed = false;
         preClearSnapshot = null;
     }
-
-    @Override public boolean canUndo() { return executed && preClearSnapshot != null; }
-    @Override public boolean isExecuted() { return executed; }
 
     @Override
     public String getDescription() {

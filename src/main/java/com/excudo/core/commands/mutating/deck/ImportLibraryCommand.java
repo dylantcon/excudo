@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.deck;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -26,7 +27,7 @@ import java.util.TreeSet;
  * (export-library) or straight from another deck or template, with the
  * components they use.
  */
-public class ImportLibraryCommand implements Command, ReportsNotes {
+public class ImportLibraryCommand extends AbstractCommand implements ReportsNotes {
 
     static final Parameter<String> FILENAME = Parameter.ofString("filename")
         .description("Where they are: a library (.xml) or a deck or template (.pptx, .potx)").required().build();
@@ -61,7 +62,6 @@ public class ImportLibraryCommand implements Command, ReportsNotes {
     private final PPTXOrchestrator orchestrator;
     private final List<String> notes = new ArrayList<>();
     private PartSnapshot before;
-    private boolean executed;
 
     public ImportLibraryCommand(String filename, List<String> names, boolean replace, PPTXOrchestrator orchestrator) {
         this.filename = filename;
@@ -71,8 +71,7 @@ public class ImportLibraryCommand implements Command, ReportsNotes {
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
+    protected Undo apply() throws Exception {
         try {
             var ctx = orchestrator.getContext().orElseThrow(() -> new IllegalStateException("No presentation open"));
             PPTXDocument doc = ctx.getDocument();
@@ -129,7 +128,6 @@ public class ImportLibraryCommand implements Command, ReportsNotes {
                 + (clashes.isEmpty() ? "" : "; replaced " + String.join(", ", clashes))
                 + (same.isEmpty() ? "" : "; the deck already had " + String.join(", ", same))
                 + ". Place components with place-component, run slide scripts with run_slide_script.");
-            executed = true;
         } catch (RuntimeException e) {
             undoIfStarted();
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
@@ -137,6 +135,7 @@ public class ImportLibraryCommand implements Command, ReportsNotes {
             undoIfStarted();
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         }
+        return this::revert;
     }
 
     private static Set<String> withoutSelf(LibraryEntry e) {
@@ -168,17 +167,12 @@ public class ImportLibraryCommand implements Command, ReportsNotes {
         });
     }
 
-    @Override
-    public void undo() {
-        if (!executed) throw new CommandExecutionException(getDescription(), "undo", "Not executed");
+    private void revert() {
         before.restore();
         resync();
         notes.clear();
-        executed = false;
     }
 
-    @Override public boolean canUndo() { return executed; }
-    @Override public boolean isExecuted() { return executed; }
     @Override public String getDescription() { return "Import library from " + filename; }
     @Override public List<String> getNotes() { return List.copyOf(notes); }
 }

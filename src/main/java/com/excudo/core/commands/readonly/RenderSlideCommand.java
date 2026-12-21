@@ -1,5 +1,6 @@
 package com.excudo.core.commands.readonly;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -23,7 +24,7 @@ import java.io.File;
  * <p>Self-registers via {@link CommandClassRegistry}: canonical name
  * {@code render-slide} derives from the class.
  */
-public class RenderSlideCommand implements Command {
+public class RenderSlideCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number to render (1-based)")
@@ -78,7 +79,6 @@ public class RenderSlideCommand implements Command {
     private final int width;
     private final int height;
     private final SlideRenderFunction renderFunction;
-    private boolean executed = false;
     private java.util.List<String> lastWarnings = java.util.List.of();
 
     /** Warnings captured from the most recent render (e.g. font substitutions). */
@@ -98,11 +98,7 @@ public class RenderSlideCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Already executed");
-        }
-
+    protected Undo apply() throws Exception {
         try {
             var context = orchestrator.getContext()
                 .orElseThrow(() -> new IllegalStateException("No presentation loaded"));
@@ -121,23 +117,14 @@ public class RenderSlideCommand implements Command {
             File output = new File(outputPath);
             this.lastWarnings = renderFunction.render(
                 doc, slideNumber, output, width, height, theme, clrMap, bgHex, masterStyles);
-            executed = true;
         } catch (Exception e) {
             Throwable cause = e;
             while (cause.getCause() != null) cause = cause.getCause();
             throw new CommandExecutionException(getDescription(), "execute",
                 "Failed to render slide: " + cause.getClass().getSimpleName() + ": " + cause.getMessage(), e);
         }
+        return null;
     }
-
-    @Override
-    public void undo() {}
-
-    @Override
-    public boolean canUndo() { return false; }
-
-    @Override
-    public boolean isExecuted() { return executed; }
 
     @Override
     public String getDescription() {

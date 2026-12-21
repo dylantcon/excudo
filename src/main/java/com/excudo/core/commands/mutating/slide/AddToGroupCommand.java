@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.meta.UndoCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
@@ -24,7 +25,7 @@ import com.excudo.core.results.ExecutionResult;
  * <p>Self-registers via {@link CommandClassRegistry}: the canonical name
  * {@code add-to-group} derives from the class name.
  */
-public class AddToGroupCommand implements Command {
+public class AddToGroupCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
@@ -60,7 +61,6 @@ public class AddToGroupCommand implements Command {
     private org.w3c.dom.Node parentBefore;
     private org.w3c.dom.Node nextBefore;
     private com.excudo.core.commands.ElementUndo xfrmBefore;
-    private boolean executed = false;
 
     public AddToGroupCommand(int slideNumber, int groupSpid, int childSpid,
                              PPTXOrchestrator orchestrator) {
@@ -80,11 +80,7 @@ public class AddToGroupCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Command has already been executed");
-        }
+    protected Undo apply() throws Exception {
         // Where the child stood and how big it was there, to put it back exactly
         childEl = orchestrator.getShapeRegistry(slideNumber) == null ? null : orchestrator.getShapeRegistry(slideNumber).getData()
             .map(reg -> reg.getShape(childSpid)).map(com.excudo.core.model.SlideShape::getXmlElement).orElse(null);
@@ -97,15 +93,10 @@ public class AddToGroupCommand implements Command {
         if (!r.isSuccess()) {
             throw new CommandExecutionException(getDescription(), "execute", r.getMessage());
         }
-        executed = true;
+        return this::revert;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "Command has not been executed");
-        }
+    private void revert() {
         // Back where it stood, at its size there: detaching moved it to the top
         // of the slide instead of where it had been
         if (childEl != null && parentBefore != null) {
@@ -119,11 +110,7 @@ public class AddToGroupCommand implements Command {
                 throw new CommandExecutionException(getDescription(), UndoCommand.NAME, r.getMessage());
             }
         }
-        executed = false;
     }
-
-    @Override public boolean canUndo() { return executed; }
-    @Override public boolean isExecuted() { return executed; }
 
     @Override
     public String getDescription() {

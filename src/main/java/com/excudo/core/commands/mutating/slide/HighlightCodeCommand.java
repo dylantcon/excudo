@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.model.units.FontSize;
 import com.excudo.core.commands.AnimationParameterRequirement;
 import com.excudo.core.commands.Command;
@@ -43,7 +44,7 @@ import java.util.TreeSet;
  * plus n-1 line pitches, which is fixed because create_code_box writes every
  * line single-spaced.
  */
-public class HighlightCodeCommand implements Command, CreatesShapes, ReportsNotes {
+public class HighlightCodeCommand extends AbstractCommand implements CreatesShapes, ReportsNotes {
 
     /**
      * A step's name. Which box it belongs to is where it lies, not an id in
@@ -102,7 +103,6 @@ public class HighlightCodeCommand implements Command, CreatesShapes, ReportsNote
     private final List<Command> done = new ArrayList<>();
     private final List<String> notes = new ArrayList<>();
     private Integer stepSpid;
-    private boolean executed;
 
     public HighlightCodeCommand(int slideNumber, int boxSpid, String lines, int dimPercent, String barColor,
                                 String trigger, int durationMs, PPTXOrchestrator orchestrator) {
@@ -118,8 +118,7 @@ public class HighlightCodeCommand implements Command, CreatesShapes, ReportsNote
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
+    protected Undo apply() throws Exception {
         try {
             ShapeRegistry registry = orchestrator.getShapeRegistry(slideNumber).getData()
                 .orElseThrow(() -> new IllegalArgumentException("Slide " + slideNumber + " not found"));
@@ -144,7 +143,6 @@ public class HighlightCodeCommand implements Command, CreatesShapes, ReportsNote
             } else if (shown == null) {
                 throw new IllegalArgumentException("SPID " + boxSpid + " has no highlight to fade out");
             }
-            executed = true;
         } catch (CommandExecutionException e) {
             rollback();
             throw e;
@@ -152,6 +150,7 @@ public class HighlightCodeCommand implements Command, CreatesShapes, ReportsNote
             rollback();
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
         }
+        return this::revert;
     }
 
     /** The masks and bars for this step, grouped and named for the box; its SPID. */
@@ -305,19 +304,10 @@ public class HighlightCodeCommand implements Command, CreatesShapes, ReportsNote
         stepSpid = null;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) throw new CommandExecutionException(getDescription(), "undo", "Not executed");
+    private void revert() {
         rollback();
         notes.clear();
-        executed = false;
     }
-
-    @Override
-    public boolean canUndo() { return executed; }
-
-    @Override
-    public boolean isExecuted() { return executed; }
 
     @Override
     public String getDescription() {

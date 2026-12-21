@@ -1,6 +1,6 @@
 package com.excudo.core.commands.readonly;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -20,7 +20,7 @@ import java.util.List;
  * with their descriptions. Requires no orchestrator or session state.
  * Does not support undo since it performs no mutations.
  */
-public class ListAnimationTypesCommand implements Command {
+public class ListAnimationTypesCommand extends AbstractCommand {
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("List all available animation types")
@@ -33,11 +33,8 @@ public class ListAnimationTypesCommand implements Command {
         return new ListAnimationTypesCommand(ctx.requireDisplay());
     }
 
-    
     private final CommandDisplay display;
-    private boolean executed = false;
-    
-    
+
     /**
      * Create a ListAnimationTypesCommand.
      * 
@@ -51,11 +48,7 @@ public class ListAnimationTypesCommand implements Command {
     }
     
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         try {
             // Get animation types directly without orchestrator dependency for sessionless operation
             List<AnimationType> animationTypes = java.util.Arrays.asList(AnimationType.values());
@@ -96,31 +89,14 @@ public class ListAnimationTypesCommand implements Command {
             
             display.displayMessage("");
             display.displayMessage("Note: Most entrance animations can also be used as exit animations");
-            
-            executed = true;
-            
+
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute", 
                 "Failed to list animation types: " + e.getMessage(), e);
         }
+        return null;
     }
-    
-    @Override
-    public void undo() {
-        throw new CommandExecutionException(getDescription(), UndoCommand.NAME, 
-            "Cannot undo a read-only list operation");
-    }
-    
-    @Override
-    public boolean canUndo() {
-        return false; // Read-only operation cannot be undone
-    }
-    
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     @Override
     public String getDescription() {
         return "List Animation Types";

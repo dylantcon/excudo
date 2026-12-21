@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.layout;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.meta.UndoCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.parsing.Parameter;
@@ -21,7 +22,7 @@ import java.util.List;
 /**
  * GoF Command for creating a new slide layout from scratch.
  */
-public class AddLayoutCommand implements Command {
+public class AddLayoutCommand extends AbstractCommand {
 
     static final Parameter<String> LAYOUT_NAME = Parameter.ofString("name")
         .description("Display name for the layout").required().build();
@@ -51,7 +52,6 @@ public class AddLayoutCommand implements Command {
             ctx.orchestrator()).withDisplay(ctx.display());
     }
 
-
     private final String name;
     private final String typeStr;
     private final String placeholdersJson;
@@ -63,7 +63,6 @@ public class AddLayoutCommand implements Command {
         this.display = display;
         return this;
     }
-    private boolean executed = false;
     private String createdLayoutId = null;
 
     public AddLayoutCommand(String name, String typeStr, String placeholdersJson,
@@ -81,11 +80,7 @@ public class AddLayoutCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-
+    protected Undo apply() throws Exception {
         // Parse layout type
         LayoutDefinition.LayoutType layoutType = LayoutDefinition.LayoutType.BLANK;
         if (typeStr != null && !typeStr.isEmpty()) {
@@ -128,7 +123,7 @@ public class AddLayoutCommand implements Command {
         createdLayoutId = result.getData().orElse(null);
 
         if (display != null) display.displaySuccess("Created layout " + createdLayoutId + " (\"" + name + "\")");
-        executed = true;
+        return createdLayoutId != null ? this::revert : null;
     }
 
     /** An existing layout of the same type, or null to generate one from the definition. */
@@ -179,11 +174,7 @@ public class AddLayoutCommand implements Command {
         return result;
     }
 
-    @Override
-    public void undo() {
-        if (!executed || createdLayoutId == null) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "Command has not been executed");
-        }
+    private void revert() {
 
         ExecutionResult<Void> result = orchestrator.deleteLayout(createdLayoutId);
         if (!result.isSuccess()) {
@@ -191,13 +182,7 @@ public class AddLayoutCommand implements Command {
                 "Failed to undo layout creation: " + result.getMessage());
         }
 
-        executed = false;
         createdLayoutId = null;
-    }
-
-    @Override
-    public boolean canUndo() {
-        return executed && createdLayoutId != null;
     }
 
     @Override
@@ -206,8 +191,4 @@ public class AddLayoutCommand implements Command {
             + (createdLayoutId != null ? " -> " + createdLayoutId : "");
     }
 
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
 }
