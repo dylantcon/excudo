@@ -45,10 +45,10 @@ public class EnhancedContentCommand extends AbstractCommand implements com.excud
         return com.excudo.core.smartcontent.IconRepository.IconStyle.parse(value).name().toLowerCase();
     }
     // Placed like an injected icon
-    static final Parameter<Double> X = InjectIconCommand.X;
-    static final Parameter<Double> Y = InjectIconCommand.Y;
-    static final Parameter<Double> WIDTH = InjectIconCommand.WIDTH;
-    static final Parameter<Double> HEIGHT = InjectIconCommand.HEIGHT;
+    static final Parameter<Long> X = InjectIconCommand.X;
+    static final Parameter<Long> Y = InjectIconCommand.Y;
+    static final Parameter<Long> WIDTH = InjectIconCommand.WIDTH;
+    static final Parameter<Long> HEIGHT = InjectIconCommand.HEIGHT;
     static final Parameter<String> COLOR = Parameter.ofString("color",
             com.excudo.core.commands.ShapeCommandFactory::normalizeColor)
         .description("Icon colour: hex (FFFFFF) or theme colour (accent1). Defaults to the theme's "

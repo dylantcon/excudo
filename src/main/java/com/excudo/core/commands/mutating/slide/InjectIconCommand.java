@@ -33,14 +33,15 @@ public class InjectIconCommand extends AbstractCommand {
         .slideNumber().description("Slide number").required().build();
     static final Parameter<String> KEYWORD = Parameter.ofString("keyword")
         .description("Content keyword").required().build();
-    static final Parameter<Double> X = Parameter.ofDouble("x")
-        .description("X position in EMUs").required(false).build();
-    static final Parameter<Double> Y = Parameter.ofDouble("y")
-        .description("Y position in EMUs").required(false).build();
-    static final Parameter<Double> WIDTH = Parameter.ofDouble("width")
-        .description("Width in EMUs").required(false).build();
-    static final Parameter<Double> HEIGHT = Parameter.ofDouble("height")
-        .description("Height in EMUs").required(false).build();
+    // With units, like every other position and size: 1in, 72pt, or a bare number (points under 10000, else EMU)
+    static final Parameter<Long> X = Parameter.ofUnit("x")
+        .description("X position (1in, 72pt, or a bare number: points under 10000, else EMU)").required(false).build();
+    static final Parameter<Long> Y = Parameter.ofUnit("y")
+        .description("Y position (1in, 72pt, or a bare number: points under 10000, else EMU)").required(false).build();
+    static final Parameter<Long> WIDTH = Parameter.ofUnit("width")
+        .description("Width (1in, 72pt, or a bare number: points under 10000, else EMU)").required(false).build();
+    static final Parameter<Long> HEIGHT = Parameter.ofUnit("height")
+        .description("Height (1in, 72pt, or a bare number: points under 10000, else EMU)").required(false).build();
     static final Parameter<String> POSITION = Parameter.ofString("position")
         .description("Placement hint (e.g. 'top-right', 'bottom-left')")
         .required(false).build();
