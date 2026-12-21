@@ -69,6 +69,33 @@ public class MultiMasterDeckTest {
         assertTrue("light", brightness(render(2).getRGB(5, 5)) > 200);
     }
 
+    /** Titles and body text took their sizes and colours from the first master's text styles. */
+    @Test
+    public void eachSlidesTextStylesAreItsOwnMasters() throws Exception {
+        // The second master's titles are made twice the size
+        org.w3c.dom.Document master2 = doc.getXmlPart("ppt/slideMasters/slideMaster2.xml");
+        org.w3c.dom.Element title = com.excudo.core.utils.Dom.descendant(master2.getDocumentElement(), "titleStyle");
+        org.w3c.dom.Element first = com.excudo.core.utils.Dom.descendant(com.excudo.core.utils.Dom.descendant(title, "lvl1pPr"), "defRPr");
+        int size = Integer.parseInt(first.getAttribute("sz"));
+        first.setAttribute("sz", String.valueOf(size * 2));
+        doc.putXmlPart("ppt/slideMasters/slideMaster2.xml", master2);
+
+        int onOne = ThemeManager.forSlide(doc, 1).getTextStyles().get("titleStyle")[0].getFontSize();
+        int onTwo = ThemeManager.forSlide(doc, 2).getTextStyles().get("titleStyle")[0].getFontSize();
+        assertEquals("the second master's own size", size * 2, onTwo);
+        assertNotEquals("not the first master's", onOne, onTwo);
+        assertEquals("the orchestrator's are still the first master's", onOne,
+            orchestrator.getMasterStyles().get("titleStyle")[0].getFontSize());
+
+        // What the renderer uses, handed the first master's styles as every caller does
+        var context = new com.excudo.view.rendering.SlideRenderContext(null, null, doc, 2, orchestrator.getClrMap(),
+            orchestrator.getBackgroundColorHex(2), orchestrator.getMasterStyles());
+        assertEquals(size * 2, context.getTitleStyle(0).getFontSize());
+        var contextOne = new com.excudo.view.rendering.SlideRenderContext(null, null, doc, 1, orchestrator.getClrMap(),
+            orchestrator.getBackgroundColorHex(1), orchestrator.getMasterStyles());
+        assertEquals(onOne, contextOne.getTitleStyle(0).getFontSize());
+    }
+
     // ========== Helpers ==========
 
     /** A layout the second master owns, by its id ("slideLayout9"). */

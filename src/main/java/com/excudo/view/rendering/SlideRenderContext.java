@@ -54,8 +54,11 @@ public class SlideRenderContext {
         java.util.Map<String, String> own = ThemeManager.forSlide(document, slideNumber).getClrMap();
         this.clrMap = !own.isEmpty() ? own : clrMap != null ? clrMap : java.util.Map.of();
         this.backgroundColorHex = backgroundColorHex;
-        this.masterTitleStyles = masterStyles != null ? masterStyles.get("titleStyle") : null;
-        this.masterBodyStyles = masterStyles != null ? masterStyles.get("bodyStyle") : null;
+        // As with the colour map: the slide's own master's, when it can be found
+        java.util.Map<String, TextLevelStyle[]> ownStyles = ThemeManager.forSlide(document, slideNumber).getTextStyles();
+        java.util.Map<String, TextLevelStyle[]> styles = !ownStyles.isEmpty() ? ownStyles : masterStyles;
+        this.masterTitleStyles = styles != null ? styles.get("titleStyle") : null;
+        this.masterBodyStyles = styles != null ? styles.get("bodyStyle") : null;
     }
 
     /** Convenience constructor when master styles aren't available. */

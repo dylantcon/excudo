@@ -36,6 +36,7 @@ public final class ThemeManager {
     private ThemeParser theme;
     private String themePart;
     private Map<String, String> clrMap = Map.of();
+    private Map<String, TextLevelStyle[]> textStyles = Map.of();
     private long parsedAtDeckRevision = Long.MIN_VALUE;
 
     private ThemeManager(PPTXDocument document, String masterPart) {
@@ -73,6 +74,7 @@ public final class ThemeManager {
             themePart = related != null ? related : "ppt/theme/theme1.xml";
             theme = parseTheme(document, themePart);
             clrMap = readClrMap(document.getXmlPart(masterPart));
+            textStyles = readTextStyles(document.getXmlPart(masterPart));
             parsedAtDeckRevision = revision;
         }
         return theme;
@@ -102,6 +104,87 @@ public final class ThemeManager {
         }
         return map;
     }
+
+    /**
+     * The master's text styles: "titleStyle", "bodyStyle" and "otherStyle",
+     * nine levels each (a level the master doesn't set is null). Empty when
+     * the master has none.
+     */
+    public Map<String, TextLevelStyle[]> getTextStyles() {
+        theme();
+        return textStyles;
+    }
+
+    private static Map<String, TextLevelStyle[]> readTextStyles(Document master) {
+        Map<String, TextLevelStyle[]> styles = new java.util.LinkedHashMap<>();
+        Element txStyles = master == null ? null : com.excudo.core.utils.Dom.descendant(master.getDocumentElement(),
+            com.excudo.core.utils.XMLConstants.PRESENTATION_NS, "txStyles");
+        if (txStyles == null) return styles;
+        try {
+            for (String name : new String[] {"titleStyle", "bodyStyle", "otherStyle"}) styles.put(name, parseTextStyle(txStyles, name));
+        } catch (RuntimeException e) {
+            logger.error("Failed to read master styles: {}", e.getMessage());
+        }
+        return styles;
+    }
+
+    private static TextLevelStyle[] parseTextStyle(Element txStyles, String localName) {
+        TextLevelStyle[] levels = new TextLevelStyle[9];
+        Element styleEl = com.excudo.core.utils.Dom.descendant(txStyles, com.excudo.core.utils.XMLConstants.PRESENTATION_NS, localName);
+        if (styleEl == null) return levels;
+
+        for (int i = 0; i < 9; i++) {
+            Element lvlPPr = com.excudo.core.utils.Dom.descendant(styleEl, com.excudo.core.utils.XMLConstants.DRAWING_NS, "lvl" + (i + 1) + "pPr");
+            if (lvlPPr == null) continue;
+
+            TextLevelStyle.Builder b = TextLevelStyle.builder(i);
+
+            // Parse margin and indent from lvlPPr attributes
+            String marL = lvlPPr.getAttribute("marL");
+            if (!marL.isEmpty()) b.marginLeft(Integer.parseInt(marL));
+            String indentAttr = lvlPPr.getAttribute("indent");
+            if (!indentAttr.isEmpty()) b.indent(Integer.parseInt(indentAttr));
+            String algn = lvlPPr.getAttribute("algn");
+            if (!algn.isEmpty()) b.alignment(algn);
+
+            // Parse bullet
+            Element buChar = com.excudo.core.utils.Dom.descendant(lvlPPr, com.excudo.core.utils.XMLConstants.DRAWING_NS, "buChar");
+            if (buChar != null) {
+                String bulletChar = buChar.getAttribute("char");
+                Element buFont = com.excudo.core.utils.Dom.descendant(lvlPPr, com.excudo.core.utils.XMLConstants.DRAWING_NS, "buFont");
+                String bulletFont = buFont != null ? buFont.getAttribute("typeface") : null;
+                b.bullet(bulletChar, bulletFont);
+            } else {
+                b.noBullet();
+            }
+
+            // Parse defRPr
+            Element defRPr = com.excudo.core.utils.Dom.descendant(lvlPPr, com.excudo.core.utils.XMLConstants.DRAWING_NS, "defRPr");
+            if (defRPr != null) {
+                String sz = defRPr.getAttribute("sz");
+                if (!sz.isEmpty()) b.fontSize(com.excudo.core.model.units.FontSize.ooxml(sz));
+                String boldAttr = defRPr.getAttribute("b");
+                b.bold("1".equals(boldAttr));
+
+                // Parse color from solidFill
+                Element solidFill = com.excudo.core.utils.Dom.descendant(defRPr, com.excudo.core.utils.XMLConstants.DRAWING_NS, "solidFill");
+                if (solidFill != null) {
+                    Element schemeClr = com.excudo.core.utils.Dom.descendant(solidFill, com.excudo.core.utils.XMLConstants.DRAWING_NS, "schemeClr");
+                    if (schemeClr != null) {
+                        b.colorRef(schemeClr.getAttribute("val"));
+                    }
+                    Element srgbClr = com.excudo.core.utils.Dom.descendant(solidFill, com.excudo.core.utils.XMLConstants.DRAWING_NS, "srgbClr");
+                    if (srgbClr != null) {
+                        b.hexColor(srgbClr.getAttribute("val"));
+                    }
+                }
+            }
+
+            levels[i] = b.build();
+        }
+        return levels;
+    }
+
 
     /** The master this resolver reads. */
     public String getMasterPart() {

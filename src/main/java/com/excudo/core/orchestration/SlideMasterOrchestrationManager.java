@@ -41,7 +41,6 @@ public class SlideMasterOrchestrationManager {
     // is called from every putXmlPart site that writes the master or
     // theme back.
     private volatile Map<String, String> cachedClrMap;
-    private volatile Map<String, TextLevelStyle[]> cachedMasterStyles;
     private final java.util.concurrent.ConcurrentHashMap<Integer, String> cachedBgBySlide =
         new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -58,7 +57,6 @@ public class SlideMasterOrchestrationManager {
      */
     public void invalidateMasterCache() {
         cachedClrMap = null;
-        cachedMasterStyles = null;
         cachedBgBySlide.clear();
     }
 
@@ -128,24 +126,7 @@ public class SlideMasterOrchestrationManager {
      *         to a TextLevelStyle array (9 levels).
      */
     public Map<String, TextLevelStyle[]> getMasterStyles() {
-        Map<String, TextLevelStyle[]> cached = cachedMasterStyles;
-        if (cached != null) return cached;
-
-        Map<String, TextLevelStyle[]> result = new LinkedHashMap<>();
-        try {
-            Document doc = context.getXmlPart(MASTER_PART);
-            if (doc == null) return result;
-            Element txStyles = Dom.descendant(doc.getDocumentElement(), PNS, "txStyles");
-            if (txStyles == null) return result;
-
-            result.put("titleStyle", parseTextStyle(txStyles, "titleStyle"));
-            result.put("bodyStyle", parseTextStyle(txStyles, "bodyStyle"));
-            result.put("otherStyle", parseTextStyle(txStyles, "otherStyle"));
-        } catch (Exception e) {
-            logger.error("Failed to read master styles: {}", e.getMessage());
-        }
-        cachedMasterStyles = result;
-        return result;
+        return com.excudo.core.themes.ThemeManager.forDocument(context.getDocument()).getTextStyles();
     }
 
     // ========== COLOR MAP OPERATIONS ==========
@@ -625,63 +606,6 @@ public class SlideMasterOrchestrationManager {
             int indent = Integer.parseInt(updates.get("indent").toString());
             lvlPPr.setAttribute("indent", String.valueOf(indent));
         }
-    }
-
-    private TextLevelStyle[] parseTextStyle(Element txStyles, String localName) {
-        TextLevelStyle[] levels = new TextLevelStyle[9];
-        Element styleEl = Dom.descendant(txStyles, PNS, localName);
-        if (styleEl == null) return levels;
-
-        for (int i = 0; i < 9; i++) {
-            Element lvlPPr = Dom.descendant(styleEl, ANS, "lvl" + (i + 1) + "pPr");
-            if (lvlPPr == null) continue;
-
-            TextLevelStyle.Builder b = TextLevelStyle.builder(i);
-
-            // Parse margin and indent from lvlPPr attributes
-            String marL = lvlPPr.getAttribute("marL");
-            if (!marL.isEmpty()) b.marginLeft(Integer.parseInt(marL));
-            String indentAttr = lvlPPr.getAttribute("indent");
-            if (!indentAttr.isEmpty()) b.indent(Integer.parseInt(indentAttr));
-            String algn = lvlPPr.getAttribute("algn");
-            if (!algn.isEmpty()) b.alignment(algn);
-
-            // Parse bullet
-            Element buChar = Dom.descendant(lvlPPr, ANS, "buChar");
-            if (buChar != null) {
-                String bulletChar = buChar.getAttribute("char");
-                Element buFont = Dom.descendant(lvlPPr, ANS, "buFont");
-                String bulletFont = buFont != null ? buFont.getAttribute("typeface") : null;
-                b.bullet(bulletChar, bulletFont);
-            } else {
-                b.noBullet();
-            }
-
-            // Parse defRPr
-            Element defRPr = Dom.descendant(lvlPPr, ANS, "defRPr");
-            if (defRPr != null) {
-                String sz = defRPr.getAttribute("sz");
-                if (!sz.isEmpty()) b.fontSize(com.excudo.core.model.units.FontSize.ooxml(sz));
-                String boldAttr = defRPr.getAttribute("b");
-                b.bold("1".equals(boldAttr));
-
-                // Parse color from solidFill
-                Element solidFill = Dom.descendant(defRPr, ANS, "solidFill");
-                if (solidFill != null) {
-                    Element schemeClr = Dom.descendant(solidFill, ANS, "schemeClr");
-                    if (schemeClr != null) {
-                        b.colorRef(schemeClr.getAttribute("val"));
-                    }
-                    Element srgbClr = Dom.descendant(solidFill, ANS, "srgbClr");
-                    if (srgbClr != null) {
-                        b.hexColor(srgbClr.getAttribute("val"));
-                    }
-                }
-            }
-
-            levels[i] = b.build();
-        }
-        return levels;
     }
 
     private void invalidateDarkThemeCache() {
