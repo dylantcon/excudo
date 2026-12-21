@@ -122,8 +122,8 @@ public final class ShapeStyleExtractor {
                 if (schemeClr != null && schemeClr.hasAttribute("val")) {
                     String phColorHex = slideCtx.resolveSchemeColor(schemeClr.getAttribute("val"));
 
-                    if (idx > 0 && ThemeManager.forDocument(slideCtx.getDocument()).isThemeLoaded()) {
-                        ResolvedFill resolved = ThemeManager.forDocument(slideCtx.getDocument()).resolveFillStyle(idx, phColorHex);
+                    if (idx > 0 && ThemeManager.forSlide(slideCtx.getDocument(), slideCtx.getSlideNumber()).isThemeLoaded()) {
+                        ResolvedFill resolved = ThemeManager.forSlide(slideCtx.getDocument(), slideCtx.getSlideNumber()).resolveFillStyle(idx, phColorHex);
                         return convertToSurfacePaint(resolved, aspectW, aspectH);
                     }
 
@@ -206,9 +206,9 @@ public final class ShapeStyleExtractor {
                     phAlpha = rc.alpha();
                 }
 
-                if (idx > 0 && ThemeManager.forDocument(slideCtx.getDocument()).isThemeLoaded()) {
+                if (idx > 0 && ThemeManager.forSlide(slideCtx.getDocument(), slideCtx.getSlideNumber()).isThemeLoaded()) {
                     FmtSchemeResolver.ResolvedLineStyle resolved =
-                        ThemeManager.forDocument(slideCtx.getDocument()).resolveLineStyle(idx, phColorHex);
+                        ThemeManager.forSlide(slideCtx.getDocument(), slideCtx.getSlideNumber()).resolveLineStyle(idx, phColorHex);
                     SurfacePaint.Solid lineColor = solidFromHex(resolved.colorHex());
                     double alpha = resolved.alpha() * phAlpha;
                     if (alpha < 1.0) {
@@ -873,7 +873,7 @@ public final class ShapeStyleExtractor {
 
     /** Shadow from p:style effectRef via the theme effectStyleLst, or null. */
     private static ShadowStyle resolveStyleRefShadow(SlideShape shape, SlideRenderContext slideCtx) {
-        if (slideCtx == null || !ThemeManager.forDocument(slideCtx.getDocument()).isThemeLoaded()) return null;
+        if (slideCtx == null || !ThemeManager.forSlide(slideCtx.getDocument(), slideCtx.getSlideNumber()).isThemeLoaded()) return null;
         Element pStyle = Dom.child(shape.getXmlElement(), "p:style");
         Element effectRef = pStyle != null ? Dom.child(pStyle, "a:effectRef") : null;
         if (effectRef == null) return null;
@@ -897,7 +897,7 @@ public final class ShapeStyleExtractor {
 
         FmtSchemeResolver.ResolvedShadow resolved;
         try {
-            resolved = ThemeManager.forDocument(slideCtx.getDocument()).resolveEffectStyle(idx, phColorHex);
+            resolved = ThemeManager.forSlide(slideCtx.getDocument(), slideCtx.getSlideNumber()).resolveEffectStyle(idx, phColorHex);
         } catch (IllegalStateException | IllegalArgumentException e) {
             return null; // theme without fmtScheme effects
         }

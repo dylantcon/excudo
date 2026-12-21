@@ -1,6 +1,7 @@
 package com.excudo.core.themes;
 
 import com.excudo.core.model.PPTXDocument;
+import com.excudo.core.model.PartNames;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -23,23 +24,44 @@ import java.util.Map;
 public final class ThemeManager {
 
     private static final ComponentLogger logger = Logger.console();
-    private static final ThemeManager NO_DOCUMENT = new ThemeManager(null);
+    private static final ThemeManager NO_DOCUMENT = new ThemeManager(null, PartNames.FIRST_MASTER);
+
+    /** A deck's resolvers, one per master: each master has its own theme. */
+    private static final class PerMaster {
+        final Map<String, ThemeManager> managers = new java.util.concurrent.ConcurrentHashMap<>();
+    }
 
     private final PPTXDocument document;
+    private final String masterPart;
     private ThemeParser theme;
+    private String themePart;
+    private Map<String, String> clrMap = Map.of();
     private long parsedAtDeckRevision = Long.MIN_VALUE;
 
-    private ThemeManager(PPTXDocument document) {
+    private ThemeManager(PPTXDocument document, String masterPart) {
         this.document = document;
+        this.masterPart = masterPart;
     }
 
     /**
-     * The theme resolver for {@code document} (never null; for a null
-     * document it reports no theme loaded).
+     * The resolver for the deck's first master (never null; for a null
+     * document it reports no theme loaded). Use {@link #forSlide} when there
+     * is a slide: its master may be another, with another theme.
      */
     public static ThemeManager forDocument(PPTXDocument document) {
+        return forMaster(document, PartNames.FIRST_MASTER);
+    }
+
+    /** The resolver for the theme of the slide's own master. */
+    public static ThemeManager forSlide(PPTXDocument document, int slideNumber) {
         if (document == null) return NO_DOCUMENT;
-        return document.derived(ThemeManager.class, () -> new ThemeManager(document));
+        return forMaster(document, PartNames.masterOfSlide(document, slideNumber));
+    }
+
+    private static ThemeManager forMaster(PPTXDocument document, String masterPart) {
+        if (document == null) return NO_DOCUMENT;
+        return document.derived(PerMaster.class, PerMaster::new).managers
+            .computeIfAbsent(masterPart, part -> new ThemeManager(document, part));
     }
 
     /** The parsed theme, re-parsed when the deck has changed since last time. */
@@ -47,35 +69,17 @@ public final class ThemeManager {
         if (document == null) return null;
         long revision = document.getDeckRevision();
         if (revision != parsedAtDeckRevision) {
-            theme = parseTheme(document);
+            String related = PartNames.related(document, masterPart, com.excudo.core.utils.XMLConstants.RelTypes.THEME);
+            themePart = related != null ? related : "ppt/theme/theme1.xml";
+            theme = parseTheme(document, themePart);
+            clrMap = readClrMap(document.getXmlPart(masterPart));
             parsedAtDeckRevision = revision;
         }
         return theme;
     }
 
-    /** Parse the theme slideMaster1 points at (falls back to theme1.xml). */
-    private static ThemeParser parseTheme(PPTXDocument pptxDocument) {
+    private static ThemeParser parseTheme(PPTXDocument pptxDocument, String themePartName) {
         try {
-            Document masterRels = pptxDocument.getXmlPart("ppt/slideMasters/_rels/slideMaster1.xml.rels");
-            String themeTarget = null;
-            if (masterRels != null) {
-                NodeList rels = masterRels.getElementsByTagName("Relationship");
-                for (int i = 0; i < rels.getLength(); i++) {
-                    Element rel = (Element) rels.item(i);
-                    if (rel.getAttribute("Type").contains("/theme")) {
-                        themeTarget = rel.getAttribute("Target");
-                        break;
-                    }
-                }
-            }
-
-            String themePartName = "ppt/theme/theme1.xml";
-            if (themeTarget != null) {
-                themePartName = themeTarget.startsWith("../")
-                    ? "ppt/" + themeTarget.substring(3)
-                    : "ppt/slideMasters/" + themeTarget;
-            }
-
             Document themeDom = pptxDocument.getXmlPart(themePartName);
             if (themeDom != null) {
                 ThemeParser parser = new ThemeParser();
@@ -85,6 +89,35 @@ public final class ThemeManager {
             logger.warn("Failed to parse theme from PPTXDocument: " + e.getMessage());
         }
         return null;
+    }
+
+    /** The master's p:clrMap: which theme colour each of bg1, tx1 and the rest stands for. */
+    private static Map<String, String> readClrMap(Document master) {
+        Map<String, String> map = new java.util.LinkedHashMap<>();
+        Element el = master == null ? null : com.excudo.core.utils.Dom.descendant(master.getDocumentElement(), "clrMap");
+        if (el == null) return map;
+        org.w3c.dom.NamedNodeMap attrs = el.getAttributes();
+        for (int i = 0; i < attrs.getLength(); i++) {
+            if (!attrs.item(i).getNodeName().startsWith("xmlns")) map.put(attrs.item(i).getNodeName(), attrs.item(i).getNodeValue());
+        }
+        return map;
+    }
+
+    /** The master this resolver reads. */
+    public String getMasterPart() {
+        return masterPart;
+    }
+
+    /** The theme part the master uses. */
+    public String getThemePart() {
+        theme();
+        return themePart;
+    }
+
+    /** The master's colour map (tx1 -> dk1 and so on); empty when it has none. */
+    public Map<String, String> getClrMap() {
+        theme();
+        return clrMap;
     }
 
     private ThemeParser requireTheme() {

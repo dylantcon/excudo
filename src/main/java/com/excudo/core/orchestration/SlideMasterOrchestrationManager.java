@@ -302,8 +302,8 @@ public class SlideMasterOrchestrationManager {
     }
 
     /**
-     * Resolve the background color hex for a slide, walking the OOXML hierarchy:
-     * slide p:bg > master p:bg. Returns null if no background is defined.
+     * One colour for a slide's background (a gradient gives its first stop),
+     * from the slide, its layout, or its own master. Null for a picture or none.
      */
     public String getBackgroundColorHex(int slideNumber) {
         String cached = cachedBgBySlide.get(slideNumber);
@@ -319,87 +319,8 @@ public class SlideMasterOrchestrationManager {
     }
 
     private String resolveBackgroundColorHex(int slideNumber) {
-        // Check slide-level background
-        Document slideDom = context.getSlideDocument(slideNumber);
-        if (slideDom != null) {
-            String bg = extractBgSolidFillHex(slideDom);
-            if (bg != null) return bg;
-        }
-
-        // Check slide master background
-        Document masterDom = context.getXmlPart(MASTER_PART);
-        if (masterDom != null) {
-            String bg = extractBgSolidFillHex(masterDom);
-            if (bg != null) return bg;
-        }
-
-        return null;
+        return com.excudo.core.rendering.SlideBackgroundResolver.solidHex(getSlideBackground(slideNumber));
     }
-
-    /**
-     * Extract a solid fill hex color from a p:bg element in the given DOM.
-     * Handles both bgPr/solidFill/srgbClr and bgPr/solidFill/schemeClr patterns.
-     */
-    private String extractBgSolidFillHex(Document dom) {
-        Element bg = Dom.descendant(dom.getDocumentElement(), PNS, "bg");
-        if (bg == null) return null;
-
-        // Check bgPr > solidFill > srgbClr
-        Element bgPr = Dom.descendant(bg, PNS, "bgPr");
-        if (bgPr != null) {
-            Element solidFill = Dom.descendant(bgPr, ANS, "solidFill");
-            if (solidFill != null) {
-                Element srgb = Dom.descendant(solidFill, ANS, "srgbClr");
-                if (srgb != null && srgb.hasAttribute("val")) {
-                    return "#" + srgb.getAttribute("val");
-                }
-                Element scheme = Dom.descendant(solidFill, ANS, "schemeClr");
-                if (scheme != null && scheme.hasAttribute("val")) {
-                    String colorName = scheme.getAttribute("val");
-                    Map<String, String> clrMap = getClrMap();
-                    String resolved = clrMap.getOrDefault(colorName, colorName);
-                    return com.excudo.core.themes.ThemeManager.forDocument(context.getDocument()).getThemeColor(resolved).withHash();
-                }
-            }
-        }
-
-        // Check bgRef (theme fill reference via fmtScheme index)
-        Element bgRef = Dom.descendant(bg, PNS, "bgRef");
-        if (bgRef != null) {
-            int idx = 0;
-            try { idx = Integer.parseInt(bgRef.getAttribute("idx")); }
-            catch (NumberFormatException ignored) {}
-
-            Element scheme = Dom.descendant(bgRef, ANS, "schemeClr");
-            if (scheme != null && scheme.hasAttribute("val")) {
-                // Resolve through clrMap first (bg1->lt1, tx1->dk1, etc.)
-                String colorName = scheme.getAttribute("val");
-                Map<String, String> clrMap = getClrMap();
-                String resolved = clrMap.getOrDefault(colorName, colorName);
-                com.excudo.core.themes.HexColor phColor =
-                    com.excudo.core.themes.ThemeManager.forDocument(context.getDocument()).getThemeColor(resolved);
-
-                if (idx > 0 && com.excudo.core.themes.ThemeManager.forDocument(context.getDocument()).isThemeLoaded()) {
-                    com.excudo.core.themes.ResolvedFill fill =
-                        com.excudo.core.themes.ThemeManager.forDocument(context.getDocument()).resolveFillStyle(idx, phColor.withHash());
-
-                    if (fill instanceof com.excudo.core.themes.ResolvedFill.SolidFill solid) {
-                        return solid.hex();
-                    }
-                    if (fill instanceof com.excudo.core.themes.ResolvedFill.GradientFill grad
-                            && !grad.stops().isEmpty()) {
-                        return grad.stops().get(0).hex();
-                    }
-                }
-
-                return phColor.withHash();
-            }
-        }
-
-        return null;
-    }
-
-    // ========== TYPED BACKGROUND (covers blipFill + duotone) ==========
 
     /**
      * Resolve the slide's effective background as a typed descriptor.

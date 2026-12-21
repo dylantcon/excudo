@@ -50,7 +50,9 @@ public class SlideRenderContext {
         this.layoutInfo = layoutInfo;
         this.document = document;
         this.slideNumber = slideNumber;
-        this.clrMap = clrMap != null ? clrMap : java.util.Map.of();
+        // The slide's own master says what tx1, bg1 and the rest stand for; the one passed in is the deck's first
+        java.util.Map<String, String> own = ThemeManager.forSlide(document, slideNumber).getClrMap();
+        this.clrMap = !own.isEmpty() ? own : clrMap != null ? clrMap : java.util.Map.of();
         this.backgroundColorHex = backgroundColorHex;
         this.masterTitleStyles = masterStyles != null ? masterStyles.get("titleStyle") : null;
         this.masterBodyStyles = masterStyles != null ? masterStyles.get("bodyStyle") : null;
@@ -243,7 +245,7 @@ public class SlideRenderContext {
         // Resolve through the slide master's clrMap (e.g. tx1->lt1, bg1->dk1)
         String resolved = clrMap.getOrDefault(colorName, colorName);
 
-        ThemeManager themes = ThemeManager.forDocument(document);
+        ThemeManager themes = ThemeManager.forSlide(document, slideNumber);
         if (themes.isThemeLoaded()) {
             return themes.getThemeColor(resolved).withHash();
         }
@@ -322,14 +324,14 @@ public class SlideRenderContext {
     }
 
     /**
-     * The slide master's DOM resolved through the layout's .rels (so
-     * multi-master decks pick the right one), falling back to the
-     * canonical part name. Null when unavailable.
+     * The slide's own master, through its layout (a deck can have several
+     * masters). Null when unavailable.
      */
     public Document getMasterDom() {
         Document master = resolveMasterDom(getLayoutDom());
         if (master == null && document != null) {
-            master = document.getXmlPart("ppt/slideMasters/slideMaster1.xml");
+            // No layout record (a deck opened from disk): follow the slide's own relationships
+            master = document.getXmlPart(PartNames.masterOfSlide(document, slideNumber));
         }
         return master;
     }

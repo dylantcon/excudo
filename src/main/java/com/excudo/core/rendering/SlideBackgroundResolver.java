@@ -32,7 +32,6 @@ public final class SlideBackgroundResolver {
 
     private static final String PNS = XMLConstants.PRESENTATION_NS;
     private static final String ANS = XMLConstants.DRAWING_NS;
-    private static final String MASTER_PART = "ppt/slideMasters/slideMaster1.xml";
 
     private SlideBackgroundResolver() {}
 
@@ -48,32 +47,30 @@ public final class SlideBackgroundResolver {
     public static SlideBackground resolve(PPTXDocument doc, int slideNumber,
                                            Map<String, String> clrMap) {
         if (doc == null) return null;
-        Document slideDom = doc.getSlideDocument(slideNumber);
-        if (slideDom != null) {
-            SlideBackground bg = extract(doc, slideDom, clrMap);
-            if (bg != null) return bg;
-        }
-        Document layoutDom = layoutOf(doc, slideNumber);
-        if (layoutDom != null) {
-            SlideBackground bg = extract(doc, layoutDom, clrMap);
-            if (bg != null) return bg;
-        }
-        Document masterDom = doc.getXmlPart(MASTER_PART);
-        if (masterDom != null) {
-            SlideBackground bg = extract(doc, masterDom, clrMap);
+        // The slide's own master and its theme: a deck can have several
+        ThemeManager theme = ThemeManager.forSlide(doc, slideNumber);
+        Map<String, String> colours = theme.getClrMap().isEmpty() ? clrMap : theme.getClrMap();
+        String layout = PartNames.layoutOfSlide(doc, slideNumber);
+        for (Document dom : new Document[] {
+                doc.getSlideDocument(slideNumber),
+                layout == null ? null : doc.getXmlPart(layout),
+                doc.getXmlPart(theme.getMasterPart())}) {
+            SlideBackground bg = dom == null ? null : extract(doc, theme, dom, colours);
             if (bg != null) return bg;
         }
         return null;
     }
 
-    /** The slide's layout part, via its relationships; null if it has none. */
-    private static Document layoutOf(PPTXDocument doc, int slideNumber) {
-        String part = PartNames.related(doc, "ppt/slides/slide" + slideNumber + ".xml",
-            com.excudo.core.utils.XMLConstants.RelTypes.SLIDE_LAYOUT);
-        return part == null ? null : doc.getXmlPart(part);
+    /** One colour standing for the background: itself, or a gradient's first stop; null for a picture or none. */
+    public static String solidHex(SlideBackground background) {
+        if (background instanceof SlideBackground.Solid solid) return solid.hex();
+        if (background instanceof SlideBackground.Gradient gradient && !gradient.stops().isEmpty()) {
+            return gradient.stops().get(0).hex();
+        }
+        return null;
     }
 
-    private static SlideBackground extract(PPTXDocument doc, Document dom,
+    private static SlideBackground extract(PPTXDocument doc, ThemeManager theme, Document dom,
                                             Map<String, String> clrMap) {
         // Per PML: p:bg is a child of p:cSld (not the root). The same
         // layout applies across sld / sldLayout / sldMaster.
@@ -85,7 +82,7 @@ public final class SlideBackgroundResolver {
         // bgPr > solidFill (srgbClr / schemeClr)
         Element bgPr = Dom.child(bg, PNS, "bgPr");
         if (bgPr != null) {
-            String hex = extractBgPrSolidHex(doc, bgPr, clrMap);
+            String hex = extractBgPrSolidHex(theme, bgPr, clrMap);
             if (hex != null) return new SlideBackground.Solid(hex);
         }
 
@@ -95,18 +92,18 @@ public final class SlideBackgroundResolver {
         int idx = 0;
         try { idx = Integer.parseInt(bgRef.getAttribute("idx")); }
         catch (NumberFormatException ignored) {}
-        if (idx <= 0 || !ThemeManager.forDocument(doc).isThemeLoaded()) return null;
+        if (idx <= 0 || !theme.isThemeLoaded()) return null;
 
         Element scheme = Dom.child(bgRef, ANS, "schemeClr");
         if (scheme == null || !scheme.hasAttribute("val")) return null;
 
         String colorName = scheme.getAttribute("val");
         String resolvedName = clrMap != null ? clrMap.getOrDefault(colorName, colorName) : colorName;
-        HexColor phColor = ThemeManager.forDocument(doc).getThemeColor(resolvedName);
+        HexColor phColor = theme.getThemeColor(resolvedName);
 
-        ResolvedFill fill = ThemeManager.forDocument(doc).resolveFillStyle(idx, phColor.withHash());
+        ResolvedFill fill = theme.resolveFillStyle(idx, phColor.withHash());
         if (fill instanceof ResolvedFill.BlipFill blip && blip.relId() != null) {
-            SlideBackground.BlipImage img = loadBlipImage(doc, blip);
+            SlideBackground.BlipImage img = loadBlipImage(doc, theme, blip);
             if (img != null) return img;
         }
         if (fill instanceof ResolvedFill.SolidFill solid) {
@@ -127,7 +124,7 @@ public final class SlideBackgroundResolver {
         return new SlideBackground.Solid(phColor.withHash());
     }
 
-    private static String extractBgPrSolidHex(PPTXDocument doc, Element bgPr, Map<String, String> clrMap) {
+    private static String extractBgPrSolidHex(ThemeManager theme, Element bgPr, Map<String, String> clrMap) {
         Element solidFill = Dom.child(bgPr, ANS, "solidFill");
         if (solidFill == null) return null;
         Element srgb = Dom.child(solidFill, ANS, "srgbClr");
@@ -138,16 +135,16 @@ public final class SlideBackgroundResolver {
         if (scheme != null && scheme.hasAttribute("val")) {
             String colorName = scheme.getAttribute("val");
             String resolved = clrMap != null ? clrMap.getOrDefault(colorName, colorName) : colorName;
-            return ThemeManager.forDocument(doc).getThemeColor(resolved).withHash();
+            return theme.getThemeColor(resolved).withHash();
         }
         return null;
     }
 
     /** Resolve the blip's relId via the theme's rels part, pull bytes
      *  out of the document's media store, and assemble a BlipImage. */
-    private static SlideBackground.BlipImage loadBlipImage(PPTXDocument doc,
+    private static SlideBackground.BlipImage loadBlipImage(PPTXDocument doc, ThemeManager theme,
                                                             ResolvedFill.BlipFill blip) {
-        String partName = PartNames.relatedById(doc, "ppt/theme/theme1.xml", blip.relId());
+        String partName = PartNames.relatedById(doc, theme.getThemePart(), blip.relId());
         if (partName == null) return null;
         MediaElement media = doc.getMediaPart(partName);
         if (media == null || media.getData() == null || media.getData().length == 0) {

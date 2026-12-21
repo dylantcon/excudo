@@ -65,13 +65,12 @@ public final class TextRunInspector {
         if (txBody == null) return out;
 
         Document slide = doc.getSlideDocument(slideNumber);
-        String layoutPart = PartNames.related(doc, "ppt/slides/slide" + slideNumber + ".xml",
-            com.excudo.core.utils.XMLConstants.RelTypes.SLIDE_LAYOUT);
-        Document layout = part(doc, layoutPart);
-        Document master = layoutPart == null ? null
-            : part(doc, PartNames.related(doc, layoutPart, com.excudo.core.utils.XMLConstants.RelTypes.SLIDE_MASTER));
-        Map<String, String> clrMap = effectiveClrMap(slide, layout, masterClrMap);
-        ThemeManager theme = ThemeManager.forDocument(doc);
+        // The slide's own master, theme and colour map: a deck can have several
+        ThemeManager theme = ThemeManager.forSlide(doc, slideNumber);
+        Document layout = part(doc, PartNames.layoutOfSlide(doc, slideNumber));
+        Document master = part(doc, theme.getMasterPart());
+        Map<String, String> clrMap = effectiveClrMap(slide, layout,
+            theme.getClrMap().isEmpty() ? masterClrMap : theme.getClrMap());
 
         Element ph = Dom.descendant(Dom.child(shape, P, "nvSpPr"), P, "ph");
         String phType = ph != null ? attr(ph, "type") : null;

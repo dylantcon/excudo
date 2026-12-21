@@ -68,8 +68,9 @@ public final class ContrastChecker {
         List<LayoutIssue> issues = new ArrayList<>();
         Document slide = doc.getSlideDocument(slideNumber);
         if (slide == null) return issues;
-        ThemeManager theme = ThemeManager.forDocument(doc);
-        Map<String, String> clrMap = TextRunInspector.effectiveClrMap(slide, null, masterClrMap);
+        ThemeManager theme = ThemeManager.forSlide(doc, slideNumber);
+        Map<String, String> clrMap = TextRunInspector.effectiveClrMap(slide, null,
+            theme.getClrMap().isEmpty() ? masterClrMap : theme.getClrMap());
 
         Map<Integer, SlideShape> byId = new HashMap<>();
         for (SlideShape s : shapes) byId.put(s.getSpid(), s);

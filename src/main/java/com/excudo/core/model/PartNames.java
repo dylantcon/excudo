@@ -15,6 +15,26 @@ public final class PartNames {
 
     private PartNames() {}
 
+    /** The master a deck has when it has only one, and the one to fall back on. */
+    public static final String FIRST_MASTER = "ppt/slideMasters/slideMaster1.xml";
+
+    /** The slide's layout part, from its relationships; null if it names none. */
+    public static String layoutOfSlide(PPTXDocument doc, int slideNumber) {
+        return related(doc, "ppt/slides/slide" + slideNumber + ".xml",
+            com.excudo.core.utils.XMLConstants.RelTypes.SLIDE_LAYOUT);
+    }
+
+    /**
+     * The master the slide's layout belongs to. A deck can have several, each
+     * with its own theme; the first master when the slide doesn't lead to one.
+     */
+    public static String masterOfSlide(PPTXDocument doc, int slideNumber) {
+        String layout = layoutOfSlide(doc, slideNumber);
+        String master = layout == null ? null
+            : related(doc, layout, com.excudo.core.utils.XMLConstants.RelTypes.SLIDE_MASTER);
+        return master != null && doc.hasPart(master) ? master : FIRST_MASTER;
+    }
+
     /** The .rels part of {@code part}: ppt/slides/slide1.xml -> ppt/slides/_rels/slide1.xml.rels. */
     public static String relsOf(String part) {
         int slash = part.lastIndexOf('/');
