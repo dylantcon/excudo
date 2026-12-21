@@ -173,6 +173,28 @@ public class HeadlessSlideRendererCacheTest {
         }
     }
 
+    /** Day 2's slide 14 came back as Day 1's: both decks were at the same revisions when rendered. */
+    @Test
+    public void anotherDeckAtTheSameRevisionsIsNotServedThisDecksRender() throws Exception {
+        HeadlessSlideRenderer renderer = new HeadlessSlideRenderer(640, 360);
+        PPTXDocument dark = buildSingleSlideDoc();
+        renderSlide(renderer, dark, 1, output);
+        byte[] darkBytes = Files.readAllBytes(output.toPath());
+
+        // The same steps on another theme: a different deck whose counters match the first's
+        PPTXOrchestratorImpl other = new PPTXOrchestratorImpl();
+        other.initialize(PresentationScaffolder.scaffoldDocument("minimal"));
+        other.createSlide(1, "Test Slide", "slideLayout2");
+        PPTXDocument light = other.getContext().get().getDocument();
+        assertEquals("the case that collided", dark.getDeckRevision(), light.getDeckRevision());
+        assertEquals(dark.getSlideRevision(1), light.getSlideRevision(1));
+
+        renderer.renderToFile(light, 1, output, ThemeLoader.get("minimal"), other.getClrMap(),
+            other.getBackgroundColorHex(1), other.getMasterStyles());
+        assertFalse("the light deck isn't given the dark deck's picture",
+            java.util.Arrays.equals(darkBytes, Files.readAllBytes(output.toPath())));
+    }
+
     @Test
     public void differentDimensionsAreCachedSeparately() throws Exception {
         PPTXDocument doc = buildSingleSlideDoc();

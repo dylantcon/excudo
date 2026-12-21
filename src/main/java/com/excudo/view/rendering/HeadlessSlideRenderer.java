@@ -311,7 +311,10 @@ public class HeadlessSlideRenderer {
         // reachable. Deck revision covers theme/master/layout/media --
         // any of those invalidates every entry (correct, since they
         // affect every slide's render).
-        return doc.getDeckRevision() + "|" + doc.getSlideRevision(slideNumber)
+        // The document itself first: every newly opened deck starts from the
+        // same revisions, so without it slide 14 of one deck came back as
+        // slide 14 of the deck opened after it.
+        return doc.getInstanceId() + "|" + doc.getDeckRevision() + "|" + doc.getSlideRevision(slideNumber)
             + "|" + slideNumber + "|" + width + "|" + height + "|" + clicks;
     }
 

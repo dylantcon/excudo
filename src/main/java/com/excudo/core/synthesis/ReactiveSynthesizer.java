@@ -164,7 +164,8 @@ public final class ReactiveSynthesizer implements OrchestrationStateListener {
         // Which components the deck has decides which instances are placed again
         java.util.Set<String> components = com.excudo.core.components.LibraryStore.componentNames(orchestrator);
         CachedResult hit = cache.get(slideNumber);
-        if (hit != null && hit.revision == rev && hit.components.equals(components)) {
+        // The deck too: another one loaded into this session starts from the same revisions
+        if (hit != null && hit.deck == doc.getInstanceId() && hit.revision == rev && hit.components.equals(components)) {
             return hit.result;
         }
         SlideState current = builder.current(slideNumber);
@@ -172,13 +173,13 @@ public final class ReactiveSynthesizer implements OrchestrationStateListener {
         if (current == null || baseline == null) return null;
         SlideStateDiff diff = SlideStateDiffer.diff(baseline, current);
         ScriptSynthesizer.Result fresh = ScriptSynthesizer.synthesize(diff, slideNumber, components);
-        cache.put(slideNumber, new CachedResult(fresh, rev, components));
+        cache.put(slideNumber, new CachedResult(fresh, doc.getInstanceId(), rev, components));
         return fresh;
     }
 
     // ========== Value types ==========
 
-    private record CachedResult(ScriptSynthesizer.Result result, long revision, java.util.Set<String> components) {}
+    private record CachedResult(ScriptSynthesizer.Result result, long deck, long revision, java.util.Set<String> components) {}
 
     /** Pushed to subscribers on every recomputation. */
     public record ReactiveResult(int slideNumber, ScriptSynthesizer.Result result) {

@@ -67,6 +67,18 @@ public class PPTXDocument implements AutoCloseable {
     // media, content types. Slide-local mutations do NOT bump this, which
     // is what lets the render cache keep other slides' entries after one
     // slide is edited.
+    private static final java.util.concurrent.atomic.AtomicLong INSTANCES = new java.util.concurrent.atomic.AtomicLong();
+    private final long instanceId = INSTANCES.incrementAndGet();
+
+    /**
+     * A number no other document in this process has. The revisions below
+     * start from the same values in every document, so a cache shared
+     * between documents needs this in its keys to tell them apart.
+     */
+    public long getInstanceId() {
+        return instanceId;
+    }
+
     private final java.util.concurrent.atomic.AtomicLong deckMutations =
         new java.util.concurrent.atomic.AtomicLong(0);
 
