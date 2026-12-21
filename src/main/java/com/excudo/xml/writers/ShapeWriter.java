@@ -856,11 +856,7 @@ public class ShapeWriter {
 
       // Geometry
       if (freeform) {
-        Element custGeom = createCustomGeometry(effectivePath);
-        Element path = (Element) custGeom.getElementsByTagNameNS(XMLConstants.DRAWING_NS, "path").item(0);
-        path.setAttribute("w", String.valueOf(cx));
-        path.setAttribute("h", String.valueOf(cy));
-        spPr.appendChild(custGeom);
+        spPr.appendChild(customGeometry(document, effectivePath, cx, cy));
       } else {
         Element prstGeom = document.createElementNS(XMLConstants.DRAWING_NS, "a:prstGeom");
         String geomType = mapConnectorType(connectorType);
@@ -962,7 +958,16 @@ public class ShapeWriter {
     }
   }
 
-  private Element createCustomGeometry(String pathNotation) {
+  /** An a:custGeom drawing {@code pathNotation} (M, L, C, Z with EMU points) in a box {@code width} by {@code height}. */
+  public static Element customGeometry(Document document, String pathNotation, long width, long height) {
+    Element custGeom = createCustomGeometry(document, pathNotation);
+    Element path = (Element) custGeom.getElementsByTagNameNS(XMLConstants.DRAWING_NS, "path").item(0);
+    path.setAttribute("w", String.valueOf(width));
+    path.setAttribute("h", String.valueOf(height));
+    return custGeom;
+  }
+
+  private static Element createCustomGeometry(Document document, String pathNotation) {
     Element custGeom = document.createElementNS(XMLConstants.DRAWING_NS, "a:custGeom");
     custGeom.appendChild(document.createElementNS(XMLConstants.DRAWING_NS, "a:avLst"));
     custGeom.appendChild(document.createElementNS(XMLConstants.DRAWING_NS, "a:gdLst"));

@@ -164,6 +164,8 @@ public final class LayoutValidator {
     public static final String COUNT_UP_TAG = "excudo:count_up";
     public static final String FLOW_TAG = "excudo:flow";
     public static final String GLOW_TAG = "excudo:glow";
+    /** A routed arrow, which carries what it joins (see add-connector's routed type). */
+    public static final String ROUTE_TAG = "excudo:route";
 
     private boolean isOverlay(int topSpid) {
         SlideShape top = registry.getShape(topSpid);

@@ -75,8 +75,9 @@ public class AddConnectorCommand extends AbstractCommand implements com.excudo.c
             + "x1, y1, x2, y2 for a free line. tailEnd \"triangle\" puts an arrowhead at the end. "
             + "Shapes inside groups can be joined too. connectorType routed finds a path of right angles round "
             + "every shape in the way, with rounded corners (cornerRadius): for diagrams whose arrows mustn't "
-            + "cross a box. A routed connector is drawn as its own path, so it doesn't follow the shapes if they "
-            + "move later; route it again instead.")
+            + "cross a box. A routed connector is drawn as its own path; move-shape, resize-shape, "
+            + "rotate-shape and arrange route it again when a shape it joins changes (PowerPoint itself "
+            + "won't move it). A draw animation on it keeps the direction it had.")
         .parameter(SLIDE)
         .parameter(TYPE)
         .parameter(X)
@@ -115,13 +116,14 @@ public class AddConnectorCommand extends AbstractCommand implements com.excudo.c
             if (from == null || to == null) throw new IllegalArgumentException("a routed connector needs fromSpid and toSpid");
             long radius = p.opt(CORNER_RADIUS).orElse(12 * com.excudo.core.model.units.Emu.PER_PIXEL);
             long clearance = p.opt(CLEARANCE).orElse(Math.max(radius, 6 * com.excudo.core.model.units.Emu.PER_PIXEL));
-            Object[] routed = routed(ctx.orchestrator(), p.get(SLIDE), from, to, radius, clearance);
+            Object[] routed = routed(ctx.orchestrator(), p.get(SLIDE), from, to, radius, clearance, null);
             com.excudo.core.commands.OutlineOptions outline = com.excudo.core.commands.OutlineOptions.from(p);
             AddConnectorCommand command = new AddConnectorCommand(p.get(SLIDE), "line", (ShapeGeometry) routed[0],
                 outline.headEnd(), outline.tailEnd(), p.opt(LINE_COLOR).orElse(null), null,
                 null, null, null, null, (String) routed[1], ctx.orchestrator());
             command.outline = new com.excudo.core.commands.OutlineOptions(
                 outline.lineWidthEmu(), outline.dash(), null, null, null);
+            command.route = new RoutedArrows.Route(from, to, radius, clearance);
             return command;
         }
         com.excudo.core.geometry.ConnectorRoute route;
@@ -175,10 +177,11 @@ public class AddConnectorCommand extends AbstractCommand implements com.excudo.c
     /**
      * A route of right angles from one shape to another, round the slide's
      * other top-level shapes (connectors and lines don't block), as {box,
-     * path in the box's coordinates}.
+     * path in the box's coordinates}. {@code routing} is the arrow being
+     * routed again, if any: its old path isn't something to keep clear of.
      */
-    private static Object[] routed(PPTXOrchestrator orchestrator, int slide, int from, int to, long radius,
-                                   long clearance) {
+    static Object[] routed(PPTXOrchestrator orchestrator, int slide, int from, int to, long radius,
+                                   long clearance, Integer routing) {
         com.excudo.core.model.ShapeRegistry registry = orchestrator.getShapeRegistry(slide).getData()
             .orElseThrow(() -> new IllegalArgumentException("Slide " + slide + " not found"));
         com.excudo.core.model.SlideShape a = registry.getShape(from), b = registry.getShape(to);
@@ -191,6 +194,7 @@ public class AddConnectorCommand extends AbstractCommand implements com.excudo.c
         java.util.List<double[]> runs = new java.util.ArrayList<>();
         for (com.excudo.core.model.SlideShape s : registry.getAllShapes()) {
             if (s == null || s.getGeometry() == null || !MotionPaths.isLine(s)) continue;
+            if (routing != null && s.getSpid() == routing) continue;
             try {
                 taken.add(MotionPaths.lineStart(orchestrator, slide, s.getSpid(), false));
                 taken.add(MotionPaths.lineStart(orchestrator, slide, s.getSpid(), true));
@@ -201,6 +205,7 @@ public class AddConnectorCommand extends AbstractCommand implements com.excudo.c
         }
         for (com.excudo.core.model.SlideShape s : registry.getAllShapes()) {
             if (s == null || s.getGeometry() == null || registry.getParentSpid(s.getSpid()) > 0) continue;
+            if (routing != null && s.getSpid() == routing) continue;
             if (s.getType() == com.excudo.core.model.SlideShape.ShapeType.CONNECTION
                     || s.getType() == com.excudo.core.model.SlideShape.ShapeType.LINE
                     || com.excudo.core.model.OpenPaths.isOpenPath(s.getXmlElement())) continue;
@@ -285,6 +290,8 @@ public class AddConnectorCommand extends AbstractCommand implements com.excudo.c
     private final String lineColor; // hex or scheme
     private final String lineStyle; // null/solid/dash
     private final Integer startSpid; // connection start shape
+    /** For a routed arrow: what it joins and how. */
+    private RoutedArrows.Route route;
     private final Integer startIdx;  // connection point index
     private final Integer endSpid;   // connection end shape
     private final Integer endIdx;
@@ -320,6 +327,10 @@ public class AddConnectorCommand extends AbstractCommand implements com.excudo.c
                 headEnd, tailEnd, lineColor, lineStyle, startSpid, startIdx, endSpid, endIdx, customPath);
             if (result.isSuccess()) {
                 createdSpid = result.getData().orElse(null);
+                if (createdSpid != null && route != null) {
+                    // What it joins, kept on the arrow so it can be routed again when either shape moves
+                    orchestrator.updateShapeName(slideNumber, createdSpid, route.name());
+                }
                 if (createdSpid != null && (line != null || glow != null || (outline != null && !outline.isEmpty()))) {
                     try {
                         if (line != null) {

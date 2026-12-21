@@ -20,7 +20,14 @@ import com.excudo.core.results.ExecutionResult;
 import java.util.List;
 import java.util.ArrayList;
 
-public class ArrangeCommand extends AbstractCommand {
+public class ArrangeCommand extends AbstractCommand implements com.excudo.core.commands.ReportsNotes {
+
+    private final java.util.List<String> notes = new java.util.ArrayList<>();
+    private Undo arrowsBack;
+
+    @Override
+    public java.util.List<String> getNotes() { return java.util.List.copyOf(notes); }
+
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
@@ -91,6 +98,12 @@ public class ArrangeCommand extends AbstractCommand {
         // 3. Compute new geometries via ArrangeEngine
         results = ArrangeEngine.execute(operation, selectedShapes, anchorSpid);
 
+        // Routed arrows on the shapes about to move follow them
+        notes.clear();
+        java.util.List<Integer> moving = new java.util.ArrayList<>();
+        for (ArrangeEngine.ArrangeResult result : results) moving.add(result.spid());
+        java.util.List<Integer> arrows = RoutedArrows.joinedTo(orchestrator, slideNumber, moving);
+
         // 4. Apply all changes
         for (ArrangeEngine.ArrangeResult result : results) {
             ExecutionResult<Void> updateResult = orchestrator.updateShapeGeometry(
@@ -100,10 +113,12 @@ public class ArrangeCommand extends AbstractCommand {
                     "Failed to update shape " + result.spid() + ": " + updateResult.getMessage());
             }
         }
+        arrowsBack = RoutedArrows.reroute(orchestrator, slideNumber, arrows, notes);
         return results != null && !results.isEmpty() ? this::revert : null;
     }
 
-    private void revert() {
+    private void revert() throws Exception {
+        arrowsBack.run();
 
         // Restore all original geometries (reverse order for safety)
         for (int i = results.size() - 1; i >= 0; i--) {

@@ -81,6 +81,73 @@ public class ConnectorTest {
         assertNull(com.excudo.core.geometry.ConnectorRoute.siteIndex(null, com.excudo.core.geometry.ConnectorRoute.TOP));
     }
 
+    /** A routed arrow is a drawn path, so it stayed behind when its shape moved. */
+    @Test
+    public void aRoutedArrowFollowsAShapeThatMoves() {
+        int a = rect("1in", "1in"), b = rect("8in", "1in");
+        int arrow = connect("{\"connectorType\":\"routed\",\"fromSpid\":" + a + ",\"toSpid\":" + b
+            + ",\"tailEnd\":\"triangle\",\"lineColor\":\"58A6FF\"}");
+        assertTrue("it carries what it joins: " + name(arrow), name(arrow).startsWith("excudo:route:" + a + ":" + b + ":"));
+        assertTrue(endsOn(arrow, a, b));
+
+        String moved = ShapeUnitsTest.run(dispatcher, "[{\"type\":\"move-shape\",\"slideNumber\":1,\"targetSpid\":" + b
+            + ",\"x\":\"8in\",\"y\":\"5in\"}]");
+        assertTrue(moved, moved.startsWith("OK") && moved.contains("arrow SPID " + arrow + " was routed again"));
+        assertTrue("its end is on the shape where it is now", endsOn(arrow, a, b));
+        assertEquals("the same arrow, with its style", "triangle", attr(shape(arrow), "tailEnd", "type"));
+        assertEquals("58A6FF", attr(shape(arrow), "srgbClr", "val"));
+
+        ok("{\"type\":\"resize-shape\",\"slideNumber\":1,\"targetSpid\":" + a + ",\"width\":\"1in\",\"height\":\"3in\"}");
+        assertTrue("a resize is followed too", endsOn(arrow, a, b));
+    }
+
+    @Test
+    public void aRoutedArrowFollowsAGroupItsShapeIsIn() {
+        int a = rect("1in", "1in"), label = rect("1in", "2.2in"), b = rect("8in", "4in");
+        String grouped = ShapeUnitsTest.run(dispatcher, "[{\"type\":\"group-shapes\",\"slideNumber\":1,\"spids\":\"" + a + "," + label + "\"}]");
+        int group = Integer.parseInt(grouped.replaceAll("(?s).*spids? (\\d+).*", "$1"));
+        int arrow = connect("{\"connectorType\":\"routed\",\"fromSpid\":" + group + ",\"toSpid\":" + b + "}");
+        ok("{\"type\":\"move-shape\",\"slideNumber\":1,\"targetSpid\":" + group + ",\"x\":\"3in\",\"y\":\"0.5in\"}");
+        assertTrue(endsOn(arrow, group, b));
+
+        // Lined up by arrange, which moves shapes too
+        int c = rect("1in", "6in");
+        int second = connect("{\"connectorType\":\"routed\",\"fromSpid\":" + c + ",\"toSpid\":" + b + "}");
+        ok("{\"type\":\"arrange\",\"slideNumber\":1,\"operation\":\"align-top\",\"targets\":\"" + c + "," + b + "\"}");
+        assertTrue(endsOn(second, c, b));
+    }
+
+    /** An arrow that's been moved off its shapes isn't theirs to drag about any more. */
+    @Test
+    public void anArrowTakenOffItsShapesIsLeftAlone() {
+        int a = rect("1in", "1in"), b = rect("8in", "1in");
+        int arrow = connect("{\"connectorType\":\"routed\",\"fromSpid\":" + a + ",\"toSpid\":" + b + "}");
+        ok("{\"type\":\"move-shape\",\"slideNumber\":1,\"targetSpid\":" + arrow + ",\"x\":\"3in\",\"y\":\"6in\"}");
+        String before = com.excudo.core.utils.Dom.toXml(shape(arrow));
+        String moved = ShapeUnitsTest.run(dispatcher, "[{\"type\":\"move-shape\",\"slideNumber\":1,\"targetSpid\":" + b
+            + ",\"x\":\"8in\",\"y\":\"3in\"}]");
+        assertTrue(moved, moved.startsWith("OK") && !moved.contains("routed again"));
+        assertEquals(before, com.excudo.core.utils.Dom.toXml(shape(arrow)));
+    }
+
+    private String name(int spid) {
+        return orchestrator.getShapeRegistry(1).getData().get().getShape(spid).getName();
+    }
+
+    /** Whether the arrow starts on (or right by) one shape's box and ends on the other's. */
+    private boolean endsOn(int arrow, int from, int to) {
+        var registry = orchestrator.getShapeRegistry(1).getData().get();
+        double[] start = com.excudo.core.commands.mutating.slide.MotionPaths.lineStart(orchestrator, 1, arrow, false);
+        double[] end = com.excudo.core.commands.mutating.slide.MotionPaths.lineStart(orchestrator, 1, arrow, true);
+        return by(start, registry.getShape(from).getGeometry()) && by(end, registry.getShape(to).getGeometry());
+    }
+
+    private static boolean by(double[] p, com.excudo.core.model.ShapeGeometry g) {
+        long reach = 20 * 9525L;
+        return p[0] >= g.getX() - reach && p[0] <= g.getX() + g.getWidth() + reach
+            && p[1] >= g.getY() - reach && p[1] <= g.getY() + g.getHeight() + reach;
+    }
+
     /** Every shape a Mermaid node becomes is one the registry has. */
     @Test
     public void mermaidNodesMapToRealPresets() {
