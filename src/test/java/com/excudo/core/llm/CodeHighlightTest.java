@@ -104,6 +104,68 @@ public class CodeHighlightTest {
             last.contains("SPID " + second) && last.contains("on-click"));
     }
 
+    /**
+     * A step is its own shape, and belongs to its box only by lying on it: a moved box left
+     * its highlights where they were, over nothing.
+     */
+    @Test
+    public void stepsGoWithTheirBoxWhenItMoves() {
+        int box = box();
+        int first = highlight(box, "2"), second = highlight(box, "3-4");
+        long[] one = place(box, first), two = place(box, second);
+        long[] boxWas = {geometry(box).getX(), geometry(box).getY()};
+
+        ok("{\"type\":\"move-shape\",\"slideNumber\":1,\"targetSpid\":" + box + ",\"x\":\"2in\",\"y\":\"1.5in\"}");
+        assertNotEquals("the box moved", boxWas[0], geometry(box).getX());
+        assertArrayEquals("the first step is where it was on the lines", one, place(box, first));
+        assertArrayEquals(two, place(box, second));
+
+        // Still on its box, so the next step knows which one to fade out
+        int third = highlight(box, "6");
+        String[] rows = dispatcher.dispatch("get_slide_animations", "{\"slideNumber\":1}").strip().split("\n");
+        String last = rows[rows.length - 1];
+        assertTrue(last, last.contains("SPID " + second) && last.contains("FADE (exit)") && last.contains("with-previous"));
+
+        // Aligning it to the slide moves it another way; the steps go along again
+        ok("{\"type\":\"arrange\",\"slideNumber\":1,\"operation\":\"center-on-slide\",\"targets\":\"" + box + "\"}");
+        assertArrayEquals(one, place(box, first));
+        assertEquals("the newest too", 0, place(box, third)[0]);
+
+        // A wider box has wider lines, each still as tall: the steps stretch sideways only
+        com.excudo.core.model.ShapeGeometry g = geometry(box);
+        ok("{\"type\":\"resize-shape\",\"slideNumber\":1,\"targetSpid\":" + box + ",\"width\":" + (g.getWidth() + 914400)
+            + ",\"height\":" + g.getHeight() + "}");
+        long[] wide = place(box, second);
+        assertEquals("from the line numbers' left edge", 0, wide[0], 12700);
+        assertEquals("as far down the lines as before", two[1], wide[1], 12700);
+        assertEquals("across to the code's right edge", linesWidth(box), wide[2], 12700);
+        assertEquals("and as tall", two[3], wide[3], 12700);
+    }
+
+    /** Where a step is on its box's lines: across from the line numbers, down from the code's top; and its size. */
+    private long[] place(int box, int step) {
+        com.excudo.core.model.ShapeGeometry g = geometry(step);
+        return new long[] {g.getX() - geometry(panel(box, "LineNumbers")).getX(), g.getY() - geometry(panel(box, "Code")).getY(),
+            g.getWidth(), g.getHeight()};
+    }
+
+    private long linesWidth(int box) {
+        com.excudo.core.model.ShapeGeometry code = geometry(panel(box, "Code"));
+        return code.getX() + code.getWidth() - geometry(panel(box, "LineNumbers")).getX();
+    }
+
+    private int panel(int box, String name) {
+        com.excudo.core.model.ShapeRegistry registry = orchestrator.getShapeRegistry(1).getData().get();
+        for (com.excudo.core.model.SlideShape s : registry.getAllShapes()) {
+            if (registry.getParentSpid(s.getSpid()) == box && name.equals(s.getName())) return s.getSpid();
+        }
+        throw new AssertionError("no " + name + " in " + box);
+    }
+
+    private com.excudo.core.model.ShapeGeometry geometry(int spid) {
+        return orchestrator.getShapeRegistry(1).getData().get().getShape(spid).getGeometry();
+    }
+
     @Test
     public void mistakesSayWhatIsWrong() {
         int box = box();

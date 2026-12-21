@@ -155,15 +155,11 @@ public class HighlightCodeCommand extends AbstractCommand implements CreatesShap
 
     /** The masks and bars for this step, grouped and named for the box; its SPID. */
     private int addStep(ShapeRegistry registry, SlideShape box) {
-        SlideShape code = null, gutter = null;
-        for (SlideShape s : registry.getAllShapes()) {
-            if (registry.getParentSpid(s.getSpid()) != boxSpid) continue;
-            if ("Code".equals(s.getName())) code = s;
-            if ("LineNumbers".equals(s.getName())) gutter = s;
-        }
-        if (code == null || gutter == null) {
+        Lines at = Lines.of(registry, boxSpid);
+        if (at == null) {
             throw new IllegalArgumentException("code box " + boxSpid + " has lost its Code or LineNumbers panel");
         }
+        SlideShape code = at.code();
         Element codeXml = code.getXmlElement();
         int lineCount = codeXml.getElementsByTagNameNS("*", "p").getLength();
         FontSize fontSize = firstFontSize(codeXml);
@@ -171,10 +167,10 @@ public class HighlightCodeCommand extends AbstractCommand implements CreatesShap
         long inset = topInset(codeXml);
 
         TreeSet<Integer> lit = parseLines(lines, lineCount);
-        ShapeGeometry g = code.getGeometry(), n = gutter.getGeometry();
-        long left = n.getX(), width = g.getX() + g.getWidth() - left;
-        long firstTop = g.getY() + inset;
-        long panelTop = g.getY(), linesBottom = Math.min(g.getY() + g.getHeight(), firstTop + lineCount * pitch);
+        ShapeGeometry g = code.getGeometry();
+        long left = at.left(), width = at.width();
+        long firstTop = at.top() + inset;
+        long panelTop = at.top(), linesBottom = Math.min(g.getY() + g.getHeight(), firstTop + lineCount * pitch);
 
         String background = CompoundShapeTools.Palette.named(
             CreateCodeBoxCommand.optionsFromTag(box.getName(), null).style()).background();
@@ -236,9 +232,40 @@ public class HighlightCodeCommand extends AbstractCommand implements CreatesShap
         return fade.getTimingNodeId();
     }
 
+    /**
+     * Where a code box's lines are: from the line numbers' left edge across to
+     * the code's right, down from the code panel's top. Steps are drawn from it.
+     */
+    record Lines(long left, long top, long width, SlideShape code) {
+        /** A box's lines, or null if it has lost a panel. */
+        static Lines of(ShapeRegistry registry, int box) {
+            SlideShape code = null, gutter = null;
+            for (SlideShape s : registry.getAllShapes()) {
+                if (registry.getParentSpid(s.getSpid()) != box) continue;
+                if ("Code".equals(s.getName())) code = s;
+                if ("LineNumbers".equals(s.getName())) gutter = s;
+            }
+            if (code == null || gutter == null || code.getGeometry() == null || gutter.getGeometry() == null) return null;
+            ShapeGeometry g = code.getGeometry();
+            long left = gutter.getGeometry().getX();
+            return new Lines(left, g.getY(), g.getX() + g.getWidth() - left, code);
+        }
+
+        /** Whether the lines are in the same place and as wide. */
+        boolean sameAs(Lines other) {
+            return left == other.left && top == other.top && width == other.width;
+        }
+    }
+
     /** The box's most recent step, if any: the last step in the shape list that lies on the box. */
     private Integer latestStep(ShapeRegistry registry, ShapeGeometry box) {
-        Integer latest = null;
+        List<SlideShape> steps = stepsOn(registry, box);
+        return steps.isEmpty() ? null : steps.get(steps.size() - 1).getSpid();
+    }
+
+    /** The steps lying on a box, in the order of the shape list. */
+    static List<SlideShape> stepsOn(ShapeRegistry registry, ShapeGeometry box) {
+        List<SlideShape> steps = new ArrayList<>();
         for (SlideShape s : registry.getAllShapes()) {
             if (!TAG_PREFIX.equals(s.getName()) || s.getGeometry() == null) continue;
             ShapeGeometry g = s.getGeometry();
@@ -246,9 +273,9 @@ public class HighlightCodeCommand extends AbstractCommand implements CreatesShap
             boolean on = g.getX() >= box.getX() - slack && g.getY() >= box.getY() - slack
                 && g.getX() + g.getWidth() <= box.getX() + box.getWidth() + slack
                 && g.getY() + g.getHeight() <= box.getY() + box.getHeight() + slack;
-            if (on) latest = s.getSpid();
+            if (on) steps.add(s);
         }
-        return latest;
+        return steps;
     }
 
     static TreeSet<Integer> parseLines(String spec, int lineCount) {

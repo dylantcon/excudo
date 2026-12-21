@@ -44,12 +44,12 @@ abstract class ShapeGeometryCommand extends AbstractCommand implements com.excud
         }
         ShapeGeometry original = shape.getGeometry();
         notes.clear();
-        // Routed arrows on this shape (or on shapes inside it, for a group) follow it
-        java.util.List<Integer> arrows = RoutedArrows.joinedTo(orchestrator, slideNumber, java.util.List.of(spid));
+        // Routed arrows on this shape (or on shapes inside it, for a group) follow it, and highlights on its code
+        Followers followers = Followers.of(orchestrator, slideNumber, java.util.List.of(spid));
         check(orchestrator.updateShapeGeometry(slideNumber, spid, reshape(original)), "Failed to change the shape");
-        Undo arrowsBack = RoutedArrows.reroute(orchestrator, slideNumber, arrows, notes);
+        Undo followersBack = followers.follow(notes);
         return () -> {
-            arrowsBack.run();
+            followersBack.run();
             check(orchestrator.updateShapeGeometry(slideNumber, spid, original), "Failed to restore the shape");
         };
     }

@@ -159,7 +159,8 @@ final class RoutedArrows {
     }
 
     /** Whether {@code spid} is one of {@code shapes} or inside one. */
-    private static boolean within(ShapeRegistry registry, int spid, Collection<Integer> shapes) {
+    /** Whether a shape is one of {@code shapes} or inside one of them. */
+    static boolean within(ShapeRegistry registry, int spid, Collection<Integer> shapes) {
         for (int s = spid, depth = 0; s > 0 && depth < 32; s = registry.getParentSpid(s), depth++) {
             if (shapes.contains(s)) return true;
         }
