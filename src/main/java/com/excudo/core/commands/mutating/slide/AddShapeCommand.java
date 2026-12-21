@@ -633,6 +633,11 @@ public class AddShapeCommand extends AbstractCommand implements com.excudo.core.
 
             double threshold = overlapThreshold();
 
+            // One note for the shape, however many it overlaps: a note for each pair made
+            // 28 of them for eight shapes waiting in one spot
+            java.util.List<String> over = new java.util.ArrayList<>();
+            java.util.List<String> spids = new java.util.ArrayList<>();
+            int exactly = 0;
             for (SlideShape other : registry.getAllShapes()) {
                 if (other.getSpid() == createdSpid) continue;
                 if (isPlaceholder(other)) continue;
@@ -656,14 +661,24 @@ public class AddShapeCommand extends AbstractCommand implements com.excudo.core.
                 String otherLabel = other.getName() != null && !other.getName().isBlank()
                     ? "\"" + other.getName() + "\""
                     : other.getType().toString();
+                boolean same = interArea >= 0.99 * createdPoly.area() && interArea >= 0.99 * otherPoly.area();
+                if (same) exactly++;
+                spids.add(String.valueOf(other.getSpid()));
+                over.add(String.format("SPID %d %s%s", other.getSpid(), otherLabel,
+                    same ? "" : String.format(" by %.0f%% of the smaller shape's area", ratio * 100.0)));
+            }
+            if (!over.isEmpty()) {
+                // A stack in one spot needs only its ids; otherwise each shape and how far it's overlapped
+                String what = over.size() == 1 ? over.get(0)
+                    : exactly == over.size() ? over.size() + " shapes (SPIDs " + String.join(", ", spids) + ")"
+                    : over.size() + " shapes (" + String.join("; ", over) + ")";
+                String how = exactly == over.size() ? "sits exactly on " : "overlaps ";
                 String note = String.format(
-                    "NOTE: %s SPID %d overlaps SPID %d %s by %.0f%% of the smaller shape's area, "
-                        + "and is drawn on top of it. To put it behind: "
+                    "NOTE: %s SPID %d %s%s, and is drawn on top. To put it behind: "
                         + "{\"type\":\"reorder-shape\",\"slideNumber\":%d,\"targetSpid\":%d,"
                         + "\"direction\":\"backward\"} (one step; \"back\" sends it behind everything). "
                         + "If the overlap isn't wanted, move or resize it.",
-                    shapeType.name(), createdSpid, other.getSpid(), otherLabel,
-                    ratio * 100.0, slideNumber, createdSpid);
+                    shapeType.name(), createdSpid, how, what, slideNumber, createdSpid);
                 notes.add(note);
                 if (displayAdapter instanceof CommandDisplay display) display.displayMessage(note);
             }

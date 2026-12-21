@@ -35,7 +35,7 @@ public class ZOrderTest {
     public void theOverlapNoteNamesACommandTheAgentCanSend() {
         int under = add();
         String out = ShapeUnitsTest.run(dispatcher, rect());
-        assertTrue(out, out.contains("overlaps SPID " + under));
+        assertTrue(out, out.contains("sits exactly on SPID " + under));
         assertTrue(out, out.contains("\"type\":\"reorder-shape\""));
         assertFalse(out, out.contains("`reorder "));
     }

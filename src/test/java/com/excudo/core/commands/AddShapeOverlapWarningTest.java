@@ -111,6 +111,22 @@ public class AddShapeOverlapWarningTest {
         assertTrue(display.messages.get(0), display.messages.get(0).contains("100%"));
     }
 
+    /** A note for each pair made 28 of them for eight shapes waiting in one spot. */
+    @Test
+    public void aShapeGetsOneNoteHoweverManyItOverlaps() throws Exception {
+        for (int i = 0; i < 8; i++) addEllipse(1_000_000, 1_000_000, 500_000, 500_000);
+        assertEquals("one for each shape added onto others: " + display.messages, 7, display.messages.size());
+        String last = display.messages.get(6);
+        assertTrue(last, last.contains("sits exactly on 7 shapes (SPIDs 2, 3, 4, 5, 6, 7, 8)"));
+        assertEquals("on one line", 1, last.split("\n").length);
+
+        display.clear();
+        addRect(900_000, 900_000, 1_000_000, 300_000);
+        assertEquals(1, display.messages.size());
+        assertTrue("a part overlap says how far, shape by shape: " + display.messages.get(0),
+            display.messages.get(0).contains("overlaps 8 shapes (SPID 2 ") && display.messages.get(0).contains("% of the smaller"));
+    }
+
     /** A halo or a tint shows what's under it. */
     @Test
     public void aSeeThroughShapeSaysNothing() throws Exception {
