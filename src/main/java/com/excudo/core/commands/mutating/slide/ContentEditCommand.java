@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -30,7 +31,7 @@ import java.util.logging.Logger;
  * the canonical name {@code content-edit} derives from the class name
  * ({@code ContentEditCommand}).
  */
-public class ContentEditCommand implements Command {
+public class ContentEditCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
@@ -97,7 +98,6 @@ public class ContentEditCommand implements Command {
     private final Mode mode;
     private final PPTXOrchestrator orchestrator;
     private final Object displayAdapter;
-    private boolean executed = false;
     private String originalText = null;
     private String appliedText = null;
     private static final Logger logger = Logger.getLogger(ContentEditCommand.class.getName());
@@ -145,11 +145,7 @@ public class ContentEditCommand implements Command {
      * @throws CommandExecutionException if the operation fails
      */
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         try {
             // Phase 3 Enhancement: Pre-execution validation and debugging
             validateAndCaptureShapeContext();
@@ -220,7 +216,6 @@ public class ContentEditCommand implements Command {
             };
 
             if (result.isSuccess()) {
-                executed = true;
                 logger.fine(String.format("Successfully edited content for SPID %d on slide %d (shape type: %s, mode=%s)",
                     spid, slideNumber, targetShape != null ? targetShape.getType() : "unknown", mode));
                 emitSuccessFeedback();
@@ -242,6 +237,7 @@ public class ContentEditCommand implements Command {
                 e
             );
         }
+        return originalText != null ? this::revert : null;
     }
 
     /**
@@ -267,27 +263,13 @@ public class ContentEditCommand implements Command {
             action, slideNumber, spid, before, after));
     }
     
-    /**
-     * Undo the content edit by restoring original text.
-     * 
-     * @throws CommandExecutionException if the undo operation fails
-     */
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), "undo", "Command has not been executed");
-        }
-        
-        if (!canUndo()) {
-            throw new CommandExecutionException(getDescription(), "undo", "Command cannot be undone");
-        }
+    private void revert() {
         
         try {
             // Restore original text
             ExecutionResult<Void> result = orchestrator.editShapeText(slideNumber, spid, originalText);
             
             if (result.isSuccess()) {
-                executed = false;
             } else {
                 throw new CommandExecutionException(
                     getDescription(), 
@@ -305,19 +287,7 @@ public class ContentEditCommand implements Command {
             );
         }
     }
-    
-    /**
-     * Check if this command can be undone.
-     * Content editing can be undone by restoring the original text.
-     * 
-     * @return true if the command can be undone
-     */
-    @Override
-    public boolean canUndo() {
-        // Content editing will be undoable once implemented
-        return executed && originalText != null;
-    }
-    
+
     /**
      * Get the description of this command.
      * 
@@ -327,17 +297,7 @@ public class ContentEditCommand implements Command {
     public String getDescription() {
         return String.format("Edit content of SPID %d on slide %d to: '%s'", spid, slideNumber, newText);
     }
-    
-    /**
-     * Check if this command has been executed.
-     * 
-     * @return true if execute() has been called successfully
-     */
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     /**
      * Get the slide number.
      * 

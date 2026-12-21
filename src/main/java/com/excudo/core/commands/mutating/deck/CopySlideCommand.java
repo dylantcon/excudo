@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.deck;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -23,7 +24,7 @@ import java.util.UUID;
  * <p>Self-registers via {@link com.excudo.core.commands.CommandClassRegistry}:
  * the canonical name {@code copy-slide} derives from the class name.
  */
-public class CopySlideCommand implements Command {
+public class CopySlideCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Source slide number").llmName("sourceSlide").required().build();
@@ -54,7 +55,6 @@ public class CopySlideCommand implements Command {
     private final Map<String, Object> modifications;
     private final boolean preserveAnimations;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
     private int createdSlideNumber = -1;
     
     /**
@@ -89,11 +89,7 @@ public class CopySlideCommand implements Command {
      * @throws CommandExecutionException if the operation fails
      */
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         try {
             SlideExecutionResult result = orchestrator.copySlide(
                 sourceSlide, 
@@ -113,7 +109,6 @@ public class CopySlideCommand implements Command {
             // so the asked-for position could name a slide that doesn't exist
             int slides = orchestrator.getContext().map(c -> c.getDocument().getSlideCount()).orElse(targetPosition);
             createdSlideNumber = Math.min(targetPosition, slides);
-            executed = true;
             
         } catch (Exception e) {
             throw new CommandExecutionException(
@@ -123,22 +118,10 @@ public class CopySlideCommand implements Command {
                 e
             );
         }
+        return createdSlideNumber > 0 ? this::revert : null;
     }
     
-    /**
-     * Undo the slide copy command by deleting the copied slide.
-     * 
-     * @throws CommandExecutionException if the undo operation fails
-     */
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), "undo", "Command has not been executed");
-        }
-        
-        if (!canUndo()) {
-            throw new CommandExecutionException(getDescription(), "undo", "Command cannot be undone");
-        }
+    private void revert() {
         
         try {
             // Undo by deleting the copied slide
@@ -152,7 +135,6 @@ public class CopySlideCommand implements Command {
                 );
             }
             
-            executed = false;
             createdSlideNumber = -1;
             
         } catch (Exception e) {
@@ -164,18 +146,7 @@ public class CopySlideCommand implements Command {
             );
         }
     }
-    
-    /**
-     * Check if this command can be undone.
-     * Slide copy can be undone by deleting the copied slide.
-     * 
-     * @return true if the command can be undone
-     */
-    @Override
-    public boolean canUndo() {
-        return executed && createdSlideNumber > 0;
-    }
-    
+
     /**
      * Get the description of this command.
      * 
@@ -200,17 +171,7 @@ public class CopySlideCommand implements Command {
         
         return desc.toString();
     }
-    
-    /**
-     * Check if this command has been executed.
-     * 
-     * @return true if execute() has been called successfully
-     */
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     /**
      * Get the operation ID.
      * 

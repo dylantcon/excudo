@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.deck;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -35,7 +36,7 @@ import com.excudo.core.utils.ComponentLogger;
  * from the orchestrator's context directly. {@code fromParameters} branches
  * on whether the {@link CommandContext} carries a session.
  */
-public class CreateSlideCommand implements Command {
+public class CreateSlideCommand extends AbstractCommand {
 
     static final Parameter<Integer> POSITION = Parameter.ofInt("position")
         .slideNumber().description("Position to insert slide (1-based)")
@@ -92,7 +93,6 @@ public class CreateSlideCommand implements Command {
     private final SlideCreator slideCreator;
     private final File pptxDirectory;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
     private int createdSlideNumber = -1;
     private static final ComponentLogger logger = Logger.getLogger("SPID");
     
@@ -174,13 +174,7 @@ public class CreateSlideCommand implements Command {
      * @throws CommandExecutionException if the operation fails
      */
     @Override
-    public void execute() {
-        logger.debug("CREATE SLIDE EXECUTE START: " + getDescription() + " (executed=" + executed + ")");
-        
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         try {
             // Resolve layout ID (supports fuzzy matching: "title-content" -> "slideLayout2")
             String resolvedLayoutId = layoutId;
@@ -234,10 +228,6 @@ public class CreateSlideCommand implements Command {
                 populateContentPlaceholder(createdSlideNumber, content);
             }
 
-            logger.debug("CREATE SLIDE EXECUTE: Setting executed=true, createdSlideNumber=" + createdSlideNumber);
-            executed = true;
-            logger.debug("CREATE SLIDE EXECUTE SUCCESS: executed=" + executed);
-
             // Notify state listeners that the slide list changed.
             SessionManager.getInstance().firePresentationStructureChanged();
             
@@ -253,22 +243,10 @@ public class CreateSlideCommand implements Command {
                 e
             );
         }
+        return createdSlideNumber > 0 ? this::revert : null;
     }
     
-    /**
-     * Undo the slide creation command by deleting the created slide.
-     * 
-     * @throws CommandExecutionException if the undo operation fails
-     */
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), "undo", "Command has not been executed");
-        }
-        
-        if (!canUndo()) {
-            throw new CommandExecutionException(getDescription(), "undo", "Command cannot be undone");
-        }
+    private void revert() {
         
         try {
             // Undo by deleting the created slide
@@ -282,7 +260,6 @@ public class CreateSlideCommand implements Command {
                 );
             }
             
-            executed = false;
             createdSlideNumber = -1;
             
         } catch (CommandExecutionException e) {
@@ -296,18 +273,7 @@ public class CreateSlideCommand implements Command {
             );
         }
     }
-    
-    /**
-     * Check if this command can be undone.
-     * Slide creation can be undone by deleting the created slide.
-     * 
-     * @return true if the command can be undone
-     */
-    @Override
-    public boolean canUndo() {
-        return executed && createdSlideNumber > 0;
-    }
-    
+
     /**
      * Get the description of this command.
      * 
@@ -322,17 +288,7 @@ public class CreateSlideCommand implements Command {
             return String.format("Create slide at position %d %s", position, titleDesc);
         }
     }
-    
-    /**
-     * Check if this command has been executed.
-     * 
-     * @return true if execute() has been called successfully
-     */
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     /**
      * Get the position where the slide was inserted.
      * 

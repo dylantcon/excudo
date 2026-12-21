@@ -46,7 +46,7 @@ public class CommandClassRegistryTest {
     }
 
     /** Nameless schema -> canonical name derives to "derived-name-stub". */
-    public static final class DerivedNameStubCommand implements Command {
+    public static final class DerivedNameStubCommand extends AbstractCommand {
         public static final CommandSchema SCHEMA = CommandSchema.builder()
             .description("test stub").build();
 
@@ -54,16 +54,13 @@ public class CommandClassRegistryTest {
             return new DerivedNameStubCommand();
         }
 
-        @Override public void execute() {}
-        @Override public void undo() {}
-        @Override public boolean canUndo() { return false; }
+        @Override protected Undo apply() { return null; }
         @Override public String getDescription() { return "stub"; }
-        @Override public boolean isExecuted() { return false; }
     }
 
     /** Declares a hardcoded name that disagrees with the class derivation
      *  ("hardcoded-name-stub"); registration must reject it. */
-    public static final class HardcodedNameStubCommand implements Command {
+    public static final class HardcodedNameStubCommand extends AbstractCommand {
         public static final CommandSchema SCHEMA = CommandSchema.builder("totally-different")
             .description("test stub").build();
 
@@ -71,10 +68,7 @@ public class CommandClassRegistryTest {
             return new HardcodedNameStubCommand();
         }
 
-        @Override public void execute() {}
-        @Override public void undo() {}
-        @Override public boolean canUndo() { return false; }
+        @Override protected Undo apply() { return null; }
         @Override public String getDescription() { return "stub"; }
-        @Override public boolean isExecuted() { return false; }
     }
 }

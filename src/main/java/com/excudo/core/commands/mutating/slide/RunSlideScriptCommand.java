@@ -1,6 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandExecutionException;
 import com.excudo.core.commands.CompositeCommand;
@@ -44,7 +44,7 @@ import java.util.Set;
  * list for the lifetime of the invoker's history, so redo (re-execute)
  * works too.
  */
-public class RunSlideScriptCommand implements Command {
+public class RunSlideScriptCommand extends AbstractCommand {
 
     private final int slideNumber;
     private final String scriptJson;
@@ -52,7 +52,6 @@ public class RunSlideScriptCommand implements Command {
     private final Object displayAdapter;
     private final SpecToCommandMapper mapper;
 
-    private boolean executed = false;
     private List<Command> executedInOrder = new ArrayList<>();
     private int appliedSpecCount = 0;
     /** Final source-SPID -> target-SPID map populated during execute.
@@ -88,11 +87,7 @@ public class RunSlideScriptCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Command has already been executed");
-        }
+    protected Undo apply() throws Exception {
         // A redo runs it again: report this run, not the sum of both
         runtimeWarnings.clear();
         skippedSpecCount = 0;
@@ -106,8 +101,7 @@ public class RunSlideScriptCommand implements Command {
         }
         if (specs.isEmpty()) {
             // No-op: treat as a successful run that did nothing.
-            executed = true;
-            return;
+            return !executedInOrder.isEmpty() ? this::revert : null;
         }
 
         // Retarget every spec to this command's target slide so the
@@ -121,7 +115,7 @@ public class RunSlideScriptCommand implements Command {
         List<CommandSpec> order = script.topologicalOrder();
 
         // Same SPID remapping pipeline as ScriptRunner -- duplicated
-        // here so this command owns its executed-list for undo rather
+        // here so this command owns its list of steps for undo rather
         // than depending on ScriptRunner's opaque return.
         Map<Integer, Integer> spidMap = new HashMap<>();
         List<Command> executedLocal = new ArrayList<>();
@@ -203,7 +197,7 @@ public class RunSlideScriptCommand implements Command {
         }
         executedInOrder = executedLocal;
         finalSpidMap = Map.copyOf(spidMap);
-        executed = true;
+        return !executedInOrder.isEmpty() ? this::revert : null;
     }
 
     /** Source-SPID -> allocated-target-SPID map captured during execute.
@@ -281,25 +275,19 @@ public class RunSlideScriptCommand implements Command {
         return out;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "Command has not been executed");
-        }
+    private void revert() {
         rollback(executedInOrder);
         executedInOrder = new ArrayList<>();
         appliedSpecCount = 0;
-        executed = false;
     }
 
-    /** Walk the executed list in reverse, undoing each step. Best-effort:
+    /** Walk the steps in reverse, undoing each step. Best-effort:
      *  a single undo failure doesn't stop the rest (matches
      *  CompositeCommand semantics), since leaving the remaining steps
      *  undone would compound state drift. */
-    private void rollback(List<Command> executed) {
-        for (int i = executed.size() - 1; i >= 0; i--) {
-            Command c = executed.get(i);
+    private void rollback(List<Command> steps) {
+        for (int i = steps.size() - 1; i >= 0; i--) {
+            Command c = steps.get(i);
             if (!c.isExecuted()) continue;
             if (!c.canUndo()) continue;
             try {
@@ -309,9 +297,6 @@ public class RunSlideScriptCommand implements Command {
             }
         }
     }
-
-    @Override public boolean canUndo() { return executed && !executedInOrder.isEmpty(); }
-    @Override public boolean isExecuted() { return executed; }
 
     @Override
     public String getDescription() {

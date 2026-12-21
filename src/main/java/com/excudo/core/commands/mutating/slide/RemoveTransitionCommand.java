@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -27,7 +28,7 @@ import com.excudo.core.parsing.Parameter;
  * <p>Self-registers via {@link com.excudo.core.commands.CommandClassRegistry}:
  * the canonical name {@code remove-transition} derives from the class name.
  */
-public class RemoveTransitionCommand implements Command {
+public class RemoveTransitionCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").required().build();
@@ -53,10 +54,11 @@ public class RemoveTransitionCommand implements Command {
             null, null, orchestrator);
     }
 
-    @Override public void execute() { delegate.execute(); }
-    @Override public void undo() { delegate.undo(); }
-    @Override public boolean canUndo() { return delegate.canUndo(); }
-    @Override public boolean isExecuted() { return delegate.isExecuted(); }
+    @Override
+    protected Undo apply() {
+        delegate.execute();
+        return delegate.canUndo() ? delegate::undo : null;
+    }
 
     @Override
     public String getDescription() {

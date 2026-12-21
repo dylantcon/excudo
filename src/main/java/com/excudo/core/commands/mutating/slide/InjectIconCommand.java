@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -26,7 +27,7 @@ import java.util.ArrayList;
  * Based on the pattern established by EnhancedContentCommand but specifically
  * focused on icon injection operations.
  */
-public class InjectIconCommand implements Command {
+public class InjectIconCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").required().build();
@@ -70,7 +71,6 @@ public class InjectIconCommand implements Command {
     private final String iconQuery;
     private final Map<String, Object> placementOptions;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
     private List<Integer> addedSpids = new ArrayList<>();
     
     /**
@@ -102,11 +102,7 @@ public class InjectIconCommand implements Command {
      * @throws CommandExecutionException if the operation fails
      */
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         try {
             logger.debug("Starting icon injection for slide " + slideNumber + ", query: " + iconQuery);
             
@@ -121,8 +117,6 @@ public class InjectIconCommand implements Command {
             if (result.isSuccess()) {
                 // Store the added SPIDs for undo purposes
                 addedSpids = result.getData().orElse(new ArrayList<>());
-                executed = true;
-                logger.debug("Successfully executed icon injection, added SPIDs: " + addedSpids);
             } else {
                 logger.error("Icon injection failed: " + result.getMessage());
                 throw new CommandExecutionException(
@@ -142,22 +136,10 @@ public class InjectIconCommand implements Command {
                 e
             );
         }
+        return !addedSpids.isEmpty() ? this::revert : null;
     }
     
-    /**
-     * Undo the icon injection by removing added icon shapes.
-     * 
-     * @throws CommandExecutionException if the undo operation fails
-     */
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), "undo", "Command has not been executed");
-        }
-        
-        if (!canUndo()) {
-            throw new CommandExecutionException(getDescription(), "undo", "Command cannot be undone");
-        }
+    private void revert() {
         
         try {
             // Remove all shapes that were added by this command
@@ -168,7 +150,6 @@ public class InjectIconCommand implements Command {
                     logger.warn("Failed to remove icon shape " + spid + " during undo: " + removeResult.getMessage());
                 }
             }
-            executed = false;
             addedSpids.clear();
             
         } catch (Exception e) {
@@ -180,18 +161,7 @@ public class InjectIconCommand implements Command {
             );
         }
     }
-    
-    /**
-     * Check if this command can be undone.
-     * Icon injection can be undone by removing the added shapes.
-     * 
-     * @return true if the command can be undone
-     */
-    @Override
-    public boolean canUndo() {
-        return executed && !addedSpids.isEmpty();
-    }
-    
+
     /**
      * Get the description of this command.
      * 
@@ -209,17 +179,7 @@ public class InjectIconCommand implements Command {
         
         return desc.toString();
     }
-    
-    /**
-     * Check if this command has been executed.
-     * 
-     * @return true if execute() has been called successfully
-     */
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     /**
      * Get the slide number.
      * 

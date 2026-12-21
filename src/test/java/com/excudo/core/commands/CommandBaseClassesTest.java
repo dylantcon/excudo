@@ -32,6 +32,36 @@ public class CommandBaseClassesTest {
     }
 
     @Test
+    public void everyCommandKeepsItsStateInTheBaseClass() {
+        java.util.Set<String> names = CommandClassRegistry.getRegisteredCommandNames();
+        assertTrue("the commands are registered: " + names.size(), names.size() > 80);
+        for (String name : names) {
+            assertTrue(name, AbstractCommand.class.isAssignableFrom(CommandClassRegistry.getCommandClass(name)));
+        }
+    }
+
+    /** A command with a schema and a factory, but its own run/undo bookkeeping. */
+    public static class LooseCommand implements Command {
+        public static final com.excudo.core.parsing.CommandSchema SCHEMA =
+            com.excudo.core.parsing.CommandSchema.builder().description("loose").build();
+        public static Command fromParameters(com.excudo.core.parsing.CommandParameters p, CommandContext ctx) {
+            return new LooseCommand();
+        }
+        public void execute() {}
+        public void undo() {}
+        public boolean canUndo() { return false; }
+        public boolean isExecuted() { return false; }
+        public String getDescription() { return "loose"; }
+    }
+
+    @Test
+    public void aCommandOutsideTheBaseClassIsRefused() {
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+            () -> CommandClassRegistry.registerCommandClass(LooseCommand.class));
+        assertTrue(e.getMessage(), e.getMessage().contains("must extend AbstractCommand"));
+    }
+
+    @Test
     public void geometryCommandsUndoAndRedo() {
         ok("{\"type\":\"move-shape\",\"slideNumber\":1,\"targetSpid\":" + shape + ",\"x\":\"3in\",\"y\":\"2in\"}");
         ok("{\"type\":\"resize-shape\",\"slideNumber\":1,\"targetSpid\":" + shape + ",\"width\":\"3in\",\"height\":\"2in\"}");

@@ -1,5 +1,6 @@
 package com.excudo.core.commands.meta;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -22,7 +23,7 @@ import java.util.Map;
  * <p>Self-registers via {@link CommandClassRegistry}: canonical name
  * {@code session-list} derives from the class.
  */
-public class SessionListCommand implements Command {
+public class SessionListCommand extends AbstractCommand {
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("List all active REPL sessions")
@@ -37,9 +38,7 @@ public class SessionListCommand implements Command {
     
     private final CommandSessionManager sessionManager;
     private final CommandDisplay display;
-    private boolean executed = false;
-    
-    
+
     /**
      * Create a SessionListCommand.
      * 
@@ -58,11 +57,7 @@ public class SessionListCommand implements Command {
     }
     
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         try {
             Map<String, CommandSessionManager.SessionInfo> sessions = sessionManager.getAllSessions();
             
@@ -78,31 +73,14 @@ public class SessionListCommand implements Command {
                     display.displayMessage("  " + sessionId + " - " + filename);
                 }
             }
-            
-            executed = true;
-            
+
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute", 
                 "Failed to list sessions: " + e.getMessage(), e);
         }
+        return null;
     }
-    
-    @Override
-    public void undo() {
-        // Read-only operation - no undo needed
-        executed = false;
-    }
-    
-    @Override
-    public boolean canUndo() {
-        return true; // Read-only operation
-    }
-    
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     @Override
     public String getDescription() {
         return "List active sessions";

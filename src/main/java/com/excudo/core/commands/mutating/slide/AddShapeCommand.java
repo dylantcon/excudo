@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -28,7 +29,7 @@ import com.excudo.core.results.ExecutionResult;
  * The command name is derived from the class name ({@code AddShapeCommand}
  * → {@code add-shape}) by {@link Command#getCommandName()}.
  */
-public class AddShapeCommand implements Command, com.excudo.core.commands.CreatesShapes,
+public class AddShapeCommand extends AbstractCommand implements com.excudo.core.commands.CreatesShapes,
         com.excudo.core.commands.ReportsNotes {
 
     @Override
@@ -279,7 +280,6 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
     private final PPTXOrchestrator orchestrator;
     private final Object displayAdapter;
     private final java.util.List<String> notes = new java.util.ArrayList<>();
-    private boolean executed = false;
     private Integer createdSpid = null;
 
     public AddShapeCommand(int slideNumber, SlideShape.ShapeType shapeType, ShapeGeometry geometry,
@@ -335,11 +335,7 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
      * @throws CommandExecutionException if the operation fails
      */
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-
+    protected Undo apply() throws Exception {
         // PICTURE shapes need a media payload (rId to a media part) that
         // AddShapeSpec / add-shape don't carry. Routing PICTURE through
         // the basic-shape injector below fails opaquely at SPID allocation
@@ -371,7 +367,6 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
                         "Shape creation succeeded but no SPID was returned"
                     );
                 }
-                executed = true;
 
                 // If the caller specified explicit paragraph alignment,
                 // override the shape's default (typically "ctr") by
@@ -400,7 +395,6 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
                     if (!anchored.isSuccess()) {
                         orchestrator.removeShape(slideNumber, createdSpid);
                         createdSpid = null;
-                        executed = false;
                         throw new CommandExecutionException(getDescription(), "execute",
                             "Failed to set the text's anchor: " + anchored.getMessage());
                     }
@@ -418,7 +412,6 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
                     } catch (RuntimeException e) {
                         orchestrator.removeShape(slideNumber, createdSpid);
                         createdSpid = null;
-                        executed = false;
                         throw new CommandExecutionException(getDescription(), "execute",
                             "Failed to set the outline or rotation: " + e.getMessage());
                     }
@@ -431,7 +424,6 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
                         // All or nothing: don't leave an unformatted shape behind
                         orchestrator.removeShape(slideNumber, createdSpid);
                         createdSpid = null;
-                        executed = false;
                         throw new CommandExecutionException(getDescription(), "execute",
                             "Failed to set the text's font: " + font.getMessage());
                     }
@@ -469,22 +461,10 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
                 e
             );
         }
+        return createdSpid != null ? this::revert : null;
     }
 
-    /**
-     * Undo the add shape command by removing the created shape.
-     *
-     * @throws CommandExecutionException if the undo operation fails
-     */
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), "undo", "Command has not been executed");
-        }
-
-        if (!canUndo()) {
-            throw new CommandExecutionException(getDescription(), "undo", "Command cannot be undone");
-        }
+    private void revert() {
 
         try {
             // Remove the shape using orchestrator
@@ -492,7 +472,6 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
                 .removeShape(slideNumber, createdSpid);
 
             if (result.isSuccess()) {
-                executed = false;
                 createdSpid = null;
             } else {
                 throw new CommandExecutionException(
@@ -513,17 +492,6 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
     }
 
     /**
-     * Check if this command can be undone.
-     * Shape addition can be undone by removing the created shape.
-     *
-     * @return true if the command can be undone
-     */
-    @Override
-    public boolean canUndo() {
-        return executed && createdSpid != null;
-    }
-
-    /**
      * Get the description of this command.
      *
      * @return description of the add shape operation
@@ -534,16 +502,6 @@ public class AddShapeCommand implements Command, com.excudo.core.commands.Create
                            shapeType.name(), shapeName, slideNumber,
                            geometry.getX(), geometry.getY(),
                            geometry.getWidth(), geometry.getHeight());
-    }
-
-    /**
-     * Check if this command has been executed.
-     *
-     * @return true if execute() has been called successfully
-     */
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
     /**

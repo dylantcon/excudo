@@ -1,5 +1,6 @@
 package com.excudo.core.commands.meta;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -19,7 +20,7 @@ import com.excudo.core.parsing.Parameter;
  * <p>Self-registers via {@link CommandClassRegistry}: canonical name
  * {@code session-info} derives from the class.
  */
-public class SessionInfoCommand implements Command {
+public class SessionInfoCommand extends AbstractCommand {
 
     static final Parameter<String> SESSION_ID = Parameter.ofString("sessionId")
         .description("Session ID to inspect").required().build();
@@ -40,9 +41,7 @@ public class SessionInfoCommand implements Command {
     private final CommandSessionManager sessionManager;
     private final CommandDisplay display;
     private final String sessionId;
-    private boolean executed = false;
-    
-    
+
     /**
      * Create a SessionInfoCommand.
      * 
@@ -66,11 +65,7 @@ public class SessionInfoCommand implements Command {
     }
     
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         try {
             // Get session info and display it
             CommandSessionManager.SessionInfo sessionInfo = sessionManager.getSessionInfo(sessionId);
@@ -85,30 +80,14 @@ public class SessionInfoCommand implements Command {
                 display.displayMessage("  Title: " + (sessionInfo.getTitle() != null ? sessionInfo.getTitle() : "<none>"));
                 display.displayMessage("  Created: " + java.time.Instant.ofEpochMilli(sessionInfo.getCreationTime()));
             }
-            executed = true;
             
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute", 
                 "Failed to get session info: " + e.getMessage(), e);
         }
+        return null;
     }
-    
-    @Override
-    public void undo() {
-        // Read-only operation - no undo needed
-        executed = false;
-    }
-    
-    @Override
-    public boolean canUndo() {
-        return true; // Read-only operation
-    }
-    
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     @Override
     public String getDescription() {
         return "Get session info: " + sessionId;

@@ -1,7 +1,7 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.model.units.FontSize;
-import com.excudo.core.commands.meta.UndoCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandExecutionException;
 import com.excudo.core.llm.CompoundShapeTools;
@@ -50,7 +50,7 @@ import java.util.List;
  * {@link CompoundShapeTools} as static utilities; this Command only
  * orchestrates the orchestrator calls and tracks state for undo.
  */
-public class CreateCodeBoxCommand implements Command {
+public class CreateCodeBoxCommand extends AbstractCommand {
 
     private static final String FONT_MONO       = "Consolas";
     private static final FontSize FONT_SIZE_CODE = FontSize.points(12);
@@ -183,7 +183,6 @@ public class CreateCodeBoxCommand implements Command {
     // and undo. Children are tracked in allocation order; undo()
     // removes them in reverse so the spTree stays well-formed at
     // every intermediate step.
-    private boolean executed = false;
     private final List<Integer> allocatedSpids = new ArrayList<>();
     private Integer groupSpid = null;
     private int lineCount = 0;
@@ -215,12 +214,7 @@ public class CreateCodeBoxCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Command has already been executed");
-        }
-
+    protected Undo apply() throws Exception {
         try {
             String[] lines = code.split("\n");
             this.lineCount = lines.length;
@@ -357,7 +351,6 @@ public class CreateCodeBoxCommand implements Command {
             // If grouping fails the panels are still useful as siblings;
             // groupSpid stays null and undo just removes the children.
 
-            executed = true;
         } catch (RuntimeException e) {
             // Roll back any SPIDs we already allocated. Errors during
             // rollback are swallowed (best-effort) so the caller sees
@@ -366,6 +359,7 @@ public class CreateCodeBoxCommand implements Command {
             allocatedSpids.clear();
             throw e;
         }
+        return this::revert;
     }
 
     /**
@@ -382,7 +376,7 @@ public class CreateCodeBoxCommand implements Command {
         int frame = addShapeOrFail(SlideShape.ShapeType.ROUNDED_RECTANGLE,
             new ShapeGeometry(requestedX, requestedY, width, height), "Frame", frameStyle);
         long radius = 76200; // 8px
-        check(orchestrator.updateShapeAdjustments(slideNumber, frame,
+        checkSet(orchestrator.updateShapeAdjustments(slideNumber, frame,
             java.util.Map.of("adj", (long) com.excudo.core.model.units.Percent.fraction(Math.min(0.5, radius / (double) Math.min(width, height))).thousandths())),
             "frame corners");
         spids.add(frame);
@@ -412,7 +406,7 @@ public class CreateCodeBoxCommand implements Command {
         return spids;
     }
 
-    private void check(ExecutionResult<?> r, String what) {
+    private void checkSet(ExecutionResult<?> r, String what) {
         if (r == null || !r.isSuccess()) {
             throw new CommandExecutionException(getDescription(), "execute",
                 "Failed to set the " + what + (r != null ? ": " + r.getMessage() : ""));
@@ -445,12 +439,7 @@ public class CreateCodeBoxCommand implements Command {
         }
     }
 
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "Command has not been executed");
-        }
+    private void revert() {
         // Remove the group first so the spTree stays well-formed --
         // ungrouping happens implicitly when the group is removed.
         if (groupSpid != null) {
@@ -458,17 +447,6 @@ public class CreateCodeBoxCommand implements Command {
             groupSpid = null;
         }
         rollbackChildren();
-        executed = false;
-    }
-
-    @Override
-    public boolean canUndo() {
-        return executed;
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
     @Override

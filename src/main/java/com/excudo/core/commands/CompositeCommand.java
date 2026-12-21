@@ -21,11 +21,10 @@ import java.util.Collections;
  * - Undo executes commands in reverse order
  * - Atomic behavior: either all commands succeed or all are rolled back
  */
-public class CompositeCommand implements Command {
+public class CompositeCommand extends AbstractCommand {
     
     private final List<Command> commands;
     private final String description;
-    private boolean executed = false;
     private int lastExecutedIndex = -1;
     private static final ComponentLogger logger = Logger.getLogger("SPID"); // Track how many commands were executed
     
@@ -54,13 +53,7 @@ public class CompositeCommand implements Command {
      * @throws CommandExecutionException if any command fails
      */
     @Override
-    public void execute() {
-        logger.debug("COMPOSITE EXECUTE START: " + description + " (executed=" + executed + ")");
-        
-        if (executed) {
-            throw new CommandExecutionException(description, "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         lastExecutedIndex = -1;
         
         try {
@@ -70,17 +63,12 @@ public class CompositeCommand implements Command {
                 Command command = commands.get(i);
                 logger.debug("COMPOSITE EXECUTE: Executing command " + (i+1) + "/" + commands.size() + " - " + command.getDescription());
                 command.execute();
-                logger.debug("COMPOSITE EXECUTE: Command " + (i+1) + " executed successfully - isExecuted=" + command.isExecuted());
                 lastExecutedIndex = i;
             }
-            
-            logger.debug("COMPOSITE EXECUTE: All commands executed, setting executed=true");
-            executed = true;
-            logger.debug("COMPOSITE EXECUTE SUCCESS: executed=" + executed);
-            
+
         } catch (Exception e) {
             logger.error("COMPOSITE EXECUTE FAILED: " + e.getMessage());
-            // Rollback any commands that were executed
+            // Undo the commands that ran
             rollbackExecutedCommands();
             
             throw new CommandExecutionException(
@@ -91,18 +79,10 @@ public class CompositeCommand implements Command {
                 e
             );
         }
+        return commands.stream().allMatch(Command::canUndo) ? this::revert : null;
     }
     
-    /**
-     * Undo all commands in reverse order.
-     * 
-     * @throws CommandExecutionException if any command fails to undo
-     */
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(description, UndoCommand.NAME, "Command has not been executed");
-        }
+    private void revert() {
         
         // Undo commands in reverse order
         List<String> undoErrors = new ArrayList<>();
@@ -122,7 +102,6 @@ public class CompositeCommand implements Command {
             }
         }
         
-        executed = false;
         lastExecutedIndex = -1;
         
         if (!undoErrors.isEmpty()) {
@@ -133,22 +112,7 @@ public class CompositeCommand implements Command {
             );
         }
     }
-    
-    /**
-     * Check if this composite command can be undone.
-     * Returns true only if ALL child commands can be undone.
-     * 
-     * @return true if all commands can be undone, false otherwise
-     */
-    @Override
-    public boolean canUndo() {
-        if (!executed) {
-            return false;
-        }
-        
-        return commands.stream().allMatch(Command::canUndo);
-    }
-    
+
     /**
      * Get the description of this composite command.
      * 
@@ -158,18 +122,7 @@ public class CompositeCommand implements Command {
     public String getDescription() {
         return description;
     }
-    
-    /**
-     * Check if this composite command has been executed.
-     * 
-     * @return true if all commands have been executed successfully
-     */
-    @Override
-    public boolean isExecuted() {
-        logger.debug("COMPOSITE isExecuted() called: executed=" + executed);
-        return executed;
-    }
-    
+
     /**
      * Get the number of commands in this composite.
      * 
@@ -210,7 +163,7 @@ public class CompositeCommand implements Command {
             Command command = commands.get(i);
             String state;
             
-            if (!executed) {
+            if (!isExecuted()) {
                 state = i <= lastExecutedIndex ? "EXECUTED (then rolled back)" : "NOT EXECUTED";
             } else {
                 state = "EXECUTED";

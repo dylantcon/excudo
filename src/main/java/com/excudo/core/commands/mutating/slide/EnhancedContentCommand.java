@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -23,7 +24,7 @@ import java.util.ArrayList;
  * This command allows injecting smart content like icons, images, or other
  * enhancements to slides with undo capability.
  */
-public class EnhancedContentCommand implements Command, com.excudo.core.commands.CreatesShapes {
+public class EnhancedContentCommand extends AbstractCommand implements com.excudo.core.commands.CreatesShapes {
 
     @Override
     public java.util.List<Integer> getCreatedSpids() {
@@ -86,7 +87,6 @@ public class EnhancedContentCommand implements Command, com.excudo.core.commands
     private final String templateStyle;
     private final Map<String, Object> geometry;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
     private List<Integer> addedSpids = new ArrayList<>();
     private com.excudo.core.model.PartSnapshot partsBefore;
     
@@ -121,11 +121,7 @@ public class EnhancedContentCommand implements Command, com.excudo.core.commands
      * @throws CommandExecutionException if the operation fails
      */
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         // What the icon brings besides its shape (its image, relationship and content
         // type), as it was, so undo leaves nothing behind
         partsBefore = orchestrator.getContext().map(c -> com.excudo.core.model.PartSnapshot.of(c.getDocument(),
@@ -155,8 +151,6 @@ public class EnhancedContentCommand implements Command, com.excudo.core.commands
             if (result.isSuccess()) {
                 // Store the added SPIDs for undo purposes
                 addedSpids = result.getData().orElse(new ArrayList<>());
-                executed = true;
-                logger.debug("Successfully executed, added SPIDs: " + addedSpids);
             } else {
                 logger.error("Enhanced content injection failed: " + result.getMessage());
                 throw new CommandExecutionException(
@@ -176,22 +170,10 @@ public class EnhancedContentCommand implements Command, com.excudo.core.commands
                 e
             );
         }
+        return !addedSpids.isEmpty() ? this::revert : null;
     }
     
-    /**
-     * Undo the enhanced content injection by removing added content.
-     * 
-     * @throws CommandExecutionException if the undo operation fails
-     */
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), "undo", "Command has not been executed");
-        }
-        
-        if (!canUndo()) {
-            throw new CommandExecutionException(getDescription(), "undo", "Command cannot be undone");
-        }
+    private void revert() {
         
         try {
             // Remove all shapes that were added by this command
@@ -213,7 +195,6 @@ public class EnhancedContentCommand implements Command, com.excudo.core.commands
                     }
                 });
             }
-            executed = false;
             addedSpids.clear();
             
         } catch (Exception e) {
@@ -225,19 +206,7 @@ public class EnhancedContentCommand implements Command, com.excudo.core.commands
             );
         }
     }
-    
-    /**
-     * Check if this command can be undone.
-     * Enhanced content injection can be undone by removing the added content.
-     * 
-     * @return true if the command can be undone
-     */
-    @Override
-    public boolean canUndo() {
-        // Enhanced content injection will be undoable once implemented
-        return executed && !addedSpids.isEmpty();
-    }
-    
+
     /**
      * Get the description of this command.
      * 
@@ -255,17 +224,7 @@ public class EnhancedContentCommand implements Command, com.excudo.core.commands
         
         return desc.toString();
     }
-    
-    /**
-     * Check if this command has been executed.
-     * 
-     * @return true if execute() has been called successfully
-     */
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     /**
      * Get the slide number.
      * 

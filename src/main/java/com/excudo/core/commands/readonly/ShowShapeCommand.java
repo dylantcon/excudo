@@ -1,5 +1,6 @@
 package com.excudo.core.commands.readonly;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.parsing.Parameter;
 import com.excudo.core.parsing.CommandSchema;
@@ -23,7 +24,7 @@ import java.util.Optional;
  * This command contains the actual show-shape logic extracted from AbstractConsoleEngine.
  * Provides comprehensive shape details without circular dependencies.
  */
-public class ShowShapeCommand implements Command {
+public class ShowShapeCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").required().build();
@@ -43,12 +44,10 @@ public class ShowShapeCommand implements Command {
             p.get(SLIDE), p.get(SPID));
     }
 
-    
     private final CommandSessionContext sessionContext;
     private final CommandDisplay display;
     private final int slideNumber;
     private final String spid;
-    private boolean executed = false;
     
     /**
      * Create a ShowShapeCommand.
@@ -78,38 +77,30 @@ public class ShowShapeCommand implements Command {
     }
     
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         try {
             PPTXOrchestrator orchestrator = sessionContext.getCurrentOrchestrator();
             if (orchestrator == null) {
                 display.displayError("No active session. Use 'load' or 'session create' first.");
-                executed = true;
-                return;
+                return null;
             }
             
             ExecutionResult<ShapeRegistry> registryResult = orchestrator.getShapeRegistry(slideNumber);
             if (!registryResult.isSuccess()) {
                 display.displayError("Failed to get shapes for slide " + slideNumber + ": " + registryResult.getMessage());
-                executed = true;
-                return;
+                return null;
             }
             
             ShapeRegistry registry = registryResult.getData().orElse(null);
             if (registry == null) {
                 display.displayError("No shape registry available for slide " + slideNumber);
-                executed = true;
-                return;
+                return null;
             }
             
             Optional<SlideShape> shapeOpt = registry.getShapeBySpid(spid);
             if (!shapeOpt.isPresent()) {
                 display.displayError("Shape not found: " + spid + " on slide " + slideNumber);
-                executed = true;
-                return;
+                return null;
             }
             
             SlideShape shape = shapeOpt.get();
@@ -138,31 +129,14 @@ public class ShowShapeCommand implements Command {
                     if (!line.isEmpty()) display.displayMessage(line);
                 }
             }
-            
-            executed = true;
-            
+
         } catch (Exception e) {
             throw new CommandExecutionException(getDescription(), "execute", 
                 "Failed to show shape: " + e.getMessage(), e);
         }
+        return null;
     }
-    
-    @Override
-    public void undo() {
-        // Read-only operation - no undo needed
-        executed = false;
-    }
-    
-    @Override
-    public boolean canUndo() {
-        return true; // Read-only operation
-    }
-    
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     @Override
     public String getDescription() {
         return "Show shape " + spid + " on slide " + slideNumber;

@@ -1,6 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandExecutionException;
 import com.excudo.core.mermaid.ast.DiagramGraph;
@@ -53,7 +53,7 @@ import java.util.Map;
  * shape creation and proceeded with whatever subset succeeded) and for
  * user-initiated undo of the entire diagram in one step.
  */
-public class CreateMermaidDiagramCommand implements Command {
+public class CreateMermaidDiagramCommand extends AbstractCommand {
 
     private static final ComponentLogger logger = Logger.llm();
 
@@ -75,7 +75,6 @@ public class CreateMermaidDiagramCommand implements Command {
 
     // execute() captures every SPID it allocates plus a summary string
     // suitable for echoing back through the MCP tool response.
-    private boolean executed = false;
     private final List<Integer> allocatedSpids = new ArrayList<>();
     private Integer groupSpid = null;
     private String resultSummary = null;
@@ -158,11 +157,7 @@ public class CreateMermaidDiagramCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Command has already been executed");
-        }
+    protected Undo apply() throws Exception {
         try {
             if (usingDefaults) {
                 logger.info("Using default content area position (x={}, y={}, w={}, h={})", x, y, w, h);
@@ -330,7 +325,6 @@ public class CreateMermaidDiagramCommand implements Command {
             this.resultSummary = buildSummary(
                 nodeShapeCount, connectorCount, labelCount, subgraphCount,
                 directionInfo, groupSpid);
-            executed = true;
         } catch (FlowchartParser.ParseException | SequenceParser.ParseException parseEx) {
             // Mermaid syntax errors: nothing was allocated yet, no rollback needed.
             throw new CommandExecutionException(getDescription(), "execute",
@@ -346,30 +340,15 @@ public class CreateMermaidDiagramCommand implements Command {
             allocatedSpids.clear();
             throw e;
         }
+        return this::revert;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME,
-                "Command has not been executed");
-        }
+    private void revert() {
         if (groupSpid != null) {
             orchestrator.removeShape(slideNumber, groupSpid);
             groupSpid = null;
         }
         rollbackChildren();
-        executed = false;
-    }
-
-    @Override
-    public boolean canUndo() {
-        return executed;
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
     @Override

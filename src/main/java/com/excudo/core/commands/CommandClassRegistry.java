@@ -200,6 +200,10 @@ public final class CommandClassRegistry {
      */
     public static void registerCommandClass(Class<? extends Command> commandClass) {
         Objects.requireNonNull(commandClass, "commandClass");
+        if (!AbstractCommand.class.isAssignableFrom(commandClass)) {
+            throw new IllegalStateException(commandClass.getSimpleName()
+                + " must extend AbstractCommand, which keeps a command's run and undo state.");
+        }
         try {
             CommandSchema schema = (CommandSchema) commandClass
                 .getField("SCHEMA").get(null);

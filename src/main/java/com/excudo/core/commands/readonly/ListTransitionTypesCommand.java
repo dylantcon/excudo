@@ -1,5 +1,6 @@
 package com.excudo.core.commands.readonly;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -12,7 +13,7 @@ import com.excudo.core.model.TransitionType;
 /**
  * Command that lists all available slide transition types.
  */
-public class ListTransitionTypesCommand implements Command {
+public class ListTransitionTypesCommand extends AbstractCommand {
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("List all available transition types")
@@ -25,7 +26,6 @@ public class ListTransitionTypesCommand implements Command {
         return new ListTransitionTypesCommand(ctx.requireDisplay());
     }
 
-
     private final CommandDisplay display;
 
     public ListTransitionTypesCommand(CommandDisplay display) {
@@ -33,7 +33,7 @@ public class ListTransitionTypesCommand implements Command {
     }
 
     @Override
-    public void execute() {
+    protected Undo apply() {
         StringBuilder sb = new StringBuilder();
         sb.append("Available Slide Transition Types:\n\n");
 
@@ -43,16 +43,8 @@ public class ListTransitionTypesCommand implements Command {
 
         sb.append("\nUsage: set-transition <slide> <type> [--speed slow|med|fast] [--advance <ms>]");
         display.displayMessage(sb.toString());
+        return null;
     }
-
-    @Override
-    public void undo() {}
-
-    @Override
-    public boolean canUndo() { return false; }
-
-    @Override
-    public boolean isExecuted() { return true; }
 
     @Override
     public String getDescription() { return "List transition types"; }

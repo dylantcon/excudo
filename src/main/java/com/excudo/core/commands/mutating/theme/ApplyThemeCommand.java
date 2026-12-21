@@ -1,6 +1,6 @@
 package com.excudo.core.commands.mutating.theme;
 
-import com.excudo.core.commands.meta.UndoCommand;
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.parsing.Parameter;
 import com.excudo.core.parsing.CommandSchema;
@@ -48,7 +48,7 @@ import java.util.regex.Pattern;
  * <p>Undoable: the affected parts are snapshotted before the change and
  * restored on undo.
  */
-public class ApplyThemeCommand implements Command {
+public class ApplyThemeCommand extends AbstractCommand {
 
     static final Parameter<String> THEME_ID = Parameter.ofString("themeId")
         .description("Theme ID").llmName("themeId").required().build();
@@ -98,7 +98,6 @@ public class ApplyThemeCommand implements Command {
     private final Integer masterNumber;
     private final PPTXOrchestrator orchestrator;
     private final CommandDisplay display;
-    private boolean executed = false;
 
     private PPTXDocument document;
     private Map<String, Document> snapshot;   // part -> copy taken before execute
@@ -138,11 +137,9 @@ public class ApplyThemeCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-
+    protected Undo apply() throws Exception {
+        // No copy of the deck yet: one taken below means this run got as far as changing it
+        snapshot = null;
         try {
             if (definition == null && !ThemeLoader.exists(themeId)) {
                 throw new CommandExecutionException(getDescription(), "execute",
@@ -182,7 +179,6 @@ public class ApplyThemeCommand implements Command {
             }
             doc.markContentTypesDirty();
 
-            executed = true;
             String scope = masterNumber != null ? "slideMaster" + masterNumber
                 : targets.size() == 1 ? "the presentation" : "all " + targets.size() + " slide masters";
             displayMsg("Applied theme '" + theme.getDisplayName() + "' to " + scope);
@@ -201,6 +197,7 @@ public class ApplyThemeCommand implements Command {
             throw new CommandExecutionException(getDescription(), "execute",
                     "Failed to apply theme: " + e.getMessage(), e);
         }
+        return snapshot != null ? this::revert : null;
     }
 
     /**
@@ -410,9 +407,9 @@ public class ApplyThemeCommand implements Command {
         }
     }
 
-    /** If execute failed midway, put the deck back as it was. */
+    /** If the run failed after it began changing the deck, put the deck back as it was. */
     private void rollbackIfPartial() {
-        if (snapshot != null && !executed) {
+        if (snapshot != null) {
             try {
                 restoreSnapshot();
             } catch (RuntimeException e) {
@@ -422,30 +419,15 @@ public class ApplyThemeCommand implements Command {
         }
     }
 
-    @Override
-    public void undo() {
-        if (!executed || snapshot == null) {
-            throw new CommandExecutionException(getDescription(), UndoCommand.NAME, "Nothing to undo");
-        }
+    private void revert() {
         restoreSnapshot();
-        executed = false;
         displayMsg("Restored the theme, masters, and layouts from before applying '" + themeId + "'");
-    }
-
-    @Override
-    public boolean canUndo() {
-        return executed && snapshot != null;
     }
 
     @Override
     public String getDescription() {
         return "Apply theme '" + themeId + "' to "
             + (masterNumber == null ? "presentation" : "slideMaster" + masterNumber);
-    }
-
-    @Override
-    public boolean isExecuted() {
-        return executed;
     }
 
     public String getThemeId() {

@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
 import com.excudo.core.commands.CommandContext;
@@ -30,7 +31,7 @@ import java.util.Map;
  * what was placed, so synthesis can place it again rather than copy it shape
  * by shape, unless it has been edited since.
  */
-public class PlaceComponentCommand implements Command, CreatesShapes, ReportsNotes {
+public class PlaceComponentCommand extends AbstractCommand implements CreatesShapes, ReportsNotes {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide to place it on").llmName("slideNumber").required().build();
@@ -83,7 +84,6 @@ public class PlaceComponentCommand implements Command, CreatesShapes, ReportsNot
     private final List<Command> done = new ArrayList<>();
     private final List<String> notes = new ArrayList<>();
     private Integer groupSpid;
-    private boolean executed;
 
     public PlaceComponentCommand(int slideNumber, String component, Long x, Long y, Map<String, String> values,
                                  PPTXOrchestrator orchestrator) {
@@ -96,8 +96,7 @@ public class PlaceComponentCommand implements Command, CreatesShapes, ReportsNot
     }
 
     @Override
-    public void execute() {
-        if (executed) throw new CommandExecutionException(getDescription(), "execute", "Already executed");
+    protected Undo apply() {
         try {
             ComponentDefinition def = LibraryStore.component(
                 orchestrator.getContext().orElseThrow(() -> new IllegalStateException("No presentation open")).getDocument(),
@@ -117,7 +116,7 @@ public class PlaceComponentCommand implements Command, CreatesShapes, ReportsNot
             if (renamed == null || !renamed.isSuccess()) throw new IllegalStateException("couldn't name the group");
             tagInstance(def);
             notes.add("NOTE: place-component: " + def.name() + " is group SPID " + groupSpid + ".");
-            executed = true;
+            return () -> { rollback(); notes.clear(); };
         } catch (RuntimeException e) {
             rollback();
             throw new CommandExecutionException(getDescription(), "execute", e.getMessage(), e);
@@ -176,16 +175,6 @@ public class PlaceComponentCommand implements Command, CreatesShapes, ReportsNot
         groupSpid = null;
     }
 
-    @Override
-    public void undo() {
-        if (!executed) throw new CommandExecutionException(getDescription(), "undo", "Not executed");
-        rollback();
-        notes.clear();
-        executed = false;
-    }
-
-    @Override public boolean canUndo() { return executed; }
-    @Override public boolean isExecuted() { return executed; }
     @Override public String getDescription() { return "Place component " + component + " on slide " + slideNumber; }
     @Override public List<Integer> getCreatedSpids() { return groupSpid == null ? List.of() : List.of(groupSpid); }
     @Override public List<String> getNotes() { return List.copyOf(notes); }

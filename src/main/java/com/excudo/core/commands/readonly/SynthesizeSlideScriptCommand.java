@@ -1,5 +1,6 @@
 package com.excudo.core.commands.readonly;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandExecutionException;
 
@@ -30,11 +31,10 @@ import java.util.List;
  * workflow: synthesize slide S, edit specs by index, run the edited
  * JSON on a fresh target slide.
  */
-public class SynthesizeSlideScriptCommand implements Command {
+public class SynthesizeSlideScriptCommand extends AbstractCommand {
 
     private final int slideNumber;
     private final PPTXOrchestrator orchestrator;
-    private boolean executed = false;
 
     private String scriptJson = null;
     private String scriptSummary = null;
@@ -53,11 +53,7 @@ public class SynthesizeSlideScriptCommand implements Command {
     }
 
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute",
-                "Command has already been executed");
-        }
+    protected Undo apply() throws Exception {
         SlideStateBuilder builder = new SlideStateBuilder(orchestrator);
         SlideState current = builder.current(slideNumber);
         SlideState baseline = builder.baseline(slideNumber);
@@ -74,22 +70,17 @@ public class SynthesizeSlideScriptCommand implements Command {
         scriptJson = CommandSpecJson.toJsonArray(order);
         scriptSummary = buildSummary(order);
         warnings = List.copyOf(result.warnings());
-        executed = true;
+        return this::revert;
     }
 
-    @Override
-    public void undo() {
+    private void revert() {
         // Read-only. Flip state so the command can be re-run if the
         // slide has since mutated.
-        executed = false;
         scriptJson = null;
         scriptSummary = null;
         warnings = List.of();
         specCount = 0;
     }
-
-    @Override public boolean canUndo() { return executed; }
-    @Override public boolean isExecuted() { return executed; }
 
     @Override
     public String getDescription() {

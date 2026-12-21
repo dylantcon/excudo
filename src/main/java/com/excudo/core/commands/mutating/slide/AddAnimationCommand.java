@@ -1,5 +1,6 @@
 package com.excudo.core.commands.mutating.slide;
 
+import com.excudo.core.commands.AbstractCommand;
 import com.excudo.core.commands.AnimationParameterRequirement;
 import com.excudo.core.commands.Command;
 import com.excudo.core.commands.CommandClassRegistry;
@@ -36,7 +37,7 @@ import java.util.Map;
  * legacy REPL/LLM name {@code add-animation} no longer resolves; payloads must
  * use {@code add-animation}.)
  */
-public class AddAnimationCommand implements Command {
+public class AddAnimationCommand extends AbstractCommand {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
@@ -486,7 +487,6 @@ public class AddAnimationCommand implements Command {
     private final Integer paragraphEnd;
     private final PPTXOrchestrator orchestrator;
     private final com.excudo.xml.writers.animations.GroupIdManager groupIdManager;
-    private boolean executed = false;
     private String addedAnimationId = null;
 
     /** DOM id of the factory-created cTn that serves as the handle for
@@ -650,11 +650,7 @@ public class AddAnimationCommand implements Command {
      * @throws CommandExecutionException if the operation fails
      */
     @Override
-    public void execute() {
-        if (executed) {
-            throw new CommandExecutionException(getDescription(), "execute", "Command has already been executed");
-        }
-        
+    protected Undo apply() throws Exception {
         try {
             logger.debug("Adding animation to slide " + slideNumber + ", SPID " + spid + 
                         ", type: " + animationType + ", direction: " + direction + ", trigger: " + trigger);
@@ -788,7 +784,6 @@ public class AddAnimationCommand implements Command {
                         throw e;
                     }
                 }
-                executed = true;
                 logger.debug("Successfully added animation with ID: " + addedAnimationId
                     + " (undo handle cTn id=" + undoTimingNodeId + ")");
             } else {
@@ -810,22 +805,10 @@ public class AddAnimationCommand implements Command {
                 e
             );
         }
+        return undoTimingNodeId != null ? this::revert : null;
     }
     
-    /**
-     * Undo the animation addition by removing the added animation.
-     * 
-     * @throws CommandExecutionException if the undo operation fails
-     */
-    @Override
-    public void undo() {
-        if (!executed) {
-            throw new CommandExecutionException(getDescription(), "undo", "Command has not been executed");
-        }
-
-        if (!canUndo()) {
-            throw new CommandExecutionException(getDescription(), "undo", "Command cannot be undone");
-        }
+    private void revert() {
 
         try {
             // Extra per-paragraph effects first (newest last in the tree)
@@ -846,7 +829,6 @@ public class AddAnimationCommand implements Command {
             logger.debug("Undid animation {} on slide {} (cTn id={})",
                 addedAnimationId, slideNumber, undoTimingNodeId);
 
-            executed = false;
             addedAnimationId = null;
             undoTimingNodeId = null;
 
@@ -890,18 +872,6 @@ public class AddAnimationCommand implements Command {
                 previousId = id;
             }
         }
-    }
-
-    /**
-     * Check if this command can be undone.
-     * Animation addition is undoable once the preset-root cTn id has
-     * been captured from the post-injection DOM diff.
-     *
-     * @return true if the command can be undone
-     */
-    @Override
-    public boolean canUndo() {
-        return executed && undoTimingNodeId != null;
     }
 
     /** Collect every {@code <p:cTn id="N"/>} id currently present in the
@@ -979,17 +949,7 @@ public class AddAnimationCommand implements Command {
                            animationType, direction != null ? direction : "default", 
                            animationType, spid, slideNumber, trigger != null ? trigger : "click");
     }
-    
-    /**
-     * Check if this command has been executed.
-     * 
-     * @return true if execute() has been called successfully
-     */
-    @Override
-    public boolean isExecuted() {
-        return executed;
-    }
-    
+
     private static int parseIntOrDefault(String value, int defaultValue) {
         if (value == null || value.isBlank()) return defaultValue;
         try {
