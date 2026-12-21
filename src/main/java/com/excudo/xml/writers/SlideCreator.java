@@ -311,25 +311,16 @@ public class SlideCreator {
 
   // ========== INNER CLASSES ==========
 
-  public static class ValidationSummary {
-    private final List<String> errors;
-    private final List<String> warnings;
-
+  /** A validation result that prints as a summary. */
+  public static class ValidationSummary extends RelationshipManager.ValidationResult {
     public ValidationSummary(List<String> errors, List<String> warnings) {
-      this.errors = Collections.unmodifiableList(new ArrayList<>(errors));
-      this.warnings = Collections.unmodifiableList(new ArrayList<>(warnings));
+      super(errors, warnings);
     }
-
-    public List<String> getErrors() { return errors; }
-    public List<String> getWarnings() { return warnings; }
-    public boolean hasErrors() { return !errors.isEmpty(); }
-    public boolean hasWarnings() { return !warnings.isEmpty(); }
-    public boolean isValid() { return errors.isEmpty(); }
 
     @Override
     public String toString() {
       return String.format("ValidationSummary{errors=%d, warnings=%d}",
-          errors.size(), warnings.size());
+          getErrors().size(), getWarnings().size());
     }
   }
 }

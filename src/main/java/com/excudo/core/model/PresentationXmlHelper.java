@@ -198,7 +198,7 @@ public class PresentationXmlHelper {
         String partName = "/ppt/slides/slide" + slideNumber + ".xml";
 
         // Check if already exists
-        Element existing = findOverrideByPartName(ctDoc, partName);
+        Element existing = ContentTypesModel.findOverride(ctDoc, partName);
         if (existing != null) {
             return; // Already present
         }
@@ -220,7 +220,7 @@ public class PresentationXmlHelper {
      */
     public static void removeSlideContentType(Document ctDoc, int slideNumber) {
         String partName = "/ppt/slides/slide" + slideNumber + ".xml";
-        Element existing = findOverrideByPartName(ctDoc, partName);
+        Element existing = ContentTypesModel.findOverride(ctDoc, partName);
         if (existing != null) {
             existing.getParentNode().removeChild(existing);
             logger.debug("Removed content type for {}", partName);
@@ -269,7 +269,7 @@ public class PresentationXmlHelper {
      * @param partName The full part name (e.g., "/ppt/notesSlides/notesSlide1.xml")
      */
     public static void removeNotesSlideContentType(Document ctDoc, String partName) {
-        Element existing = findOverrideByPartName(ctDoc, partName);
+        Element existing = ContentTypesModel.findOverride(ctDoc, partName);
         if (existing != null) {
             existing.getParentNode().removeChild(existing);
             logger.debug("Removed notes content type for {}", partName);
@@ -364,7 +364,7 @@ public class PresentationXmlHelper {
     public static void addLayoutContentType(Document ctDoc, int layoutNumber) {
         String partName = "/ppt/slideLayouts/slideLayout" + layoutNumber + ".xml";
 
-        Element existing = findOverrideByPartName(ctDoc, partName);
+        Element existing = ContentTypesModel.findOverride(ctDoc, partName);
         if (existing != null) {
             return;
         }
@@ -383,7 +383,7 @@ public class PresentationXmlHelper {
      */
     public static void removeLayoutContentType(Document ctDoc, int layoutNumber) {
         String partName = "/ppt/slideLayouts/slideLayout" + layoutNumber + ".xml";
-        Element existing = findOverrideByPartName(ctDoc, partName);
+        Element existing = ContentTypesModel.findOverride(ctDoc, partName);
         if (existing != null) {
             existing.getParentNode().removeChild(existing);
             logger.debug("Removed layout content type for {}", partName);
@@ -467,26 +467,6 @@ public class PresentationXmlHelper {
         }
 
         return sldIdLst;
-    }
-
-    private static Element findOverrideByPartName(Document ctDoc, String partName) {
-        Element root = ctDoc.getDocumentElement();
-        NodeList overrides = root.getElementsByTagNameNS(CT_NS, "Override");
-        for (int i = 0; i < overrides.getLength(); i++) {
-            Element el = (Element) overrides.item(i);
-            if (partName.equals(el.getAttribute("PartName"))) {
-                return el;
-            }
-        }
-        // Also try without namespace (some content types use default namespace)
-        overrides = root.getElementsByTagName("Override");
-        for (int i = 0; i < overrides.getLength(); i++) {
-            Element el = (Element) overrides.item(i);
-            if (partName.equals(el.getAttribute("PartName"))) {
-                return el;
-            }
-        }
-        return null;
     }
 
     private static int extractRIdNumber(String rId) {

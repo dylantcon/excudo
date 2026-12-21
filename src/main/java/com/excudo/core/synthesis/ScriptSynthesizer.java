@@ -574,7 +574,7 @@ public final class ScriptSynthesizer {
             // AddShapeSpec carries only plain text (matching AddShapeCommand's
             // surface). If the target TextBody has multi-paragraph / formatted
             // content, a follow-up SetTextSpec with a DAG edge will apply it.
-            String plainText = flattenPlain(s.textBody());
+            String plainText = s.textBody() == null ? "" : s.textBody().plainText();
             CommandSpec.AddShapeSpec addSpec = new CommandSpec.AddShapeSpec(
                 slideNumber, s.type(), s.geometry(),
                 plainText, s.name(), s.style(),
@@ -911,20 +911,6 @@ public final class ScriptSynthesizer {
     }
 
     // ========== Helpers ==========
-
-    private static String flattenPlain(TextBody body) {
-        if (body == null) return "";
-        StringBuilder sb = new StringBuilder();
-        var paragraphs = body.getParagraphs();
-        for (int i = 0; i < paragraphs.size(); i++) {
-            if (i > 0) sb.append('\n');
-            for (var run : paragraphs.get(i).getRuns()) {
-                String t = run.getText();
-                if (t != null) sb.append(t);
-            }
-        }
-        return sb.toString();
-    }
 
     /**
      * True iff the body has properties the add-shape plain-text path

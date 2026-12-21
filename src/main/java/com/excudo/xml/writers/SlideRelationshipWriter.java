@@ -418,24 +418,8 @@ public class SlideRelationshipWriter {
 
   private void updateNotesMasterReferenceInPresentationXml(String oldRId, String newRId) {
     try {
-      com.excudo.core.model.PPTXDocument pptxDoc = manager.getPPTXDocument();
-      if (pptxDoc == null) {
-        return;
-      }
-
-      Document doc = pptxDoc.getXmlPart("ppt/presentation.xml");
-      if (doc == null) {
-        return;
-      }
-
-      XPathExpression expr = xpath.compile("//p:notesMasterIdLst/p:notesMasterId[@r:id='" + oldRId + "']");
-      Element notesMasterRef = (Element) expr.evaluate(doc, XPathConstants.NODE);
-
-      if (notesMasterRef != null) {
-        notesMasterRef.setAttributeNS(XMLConstants.RELATIONSHIPS_NS, "r:id", newRId);
-        logger.debug("Updated notesMaster reference in presentation.xml from " + oldRId + " to " + newRId);
-      }
-    } catch (Exception e) {
+      updateNotesMasterInPresentation(oldRId, newRId);
+    } catch (XMLParsingException e) {
       logger.warn("Error updating notesMaster reference: " + e.getMessage());
     }
   }

@@ -93,21 +93,13 @@ public class ContentTypesModel {
     }
 
     private Element findOverride(String partName) {
-        Element root = doc.getDocumentElement();
-        NodeList overrides = root.getElementsByTagNameNS(CT_NS, "Override");
-        for (int i = 0; i < overrides.getLength(); i++) {
-            Element el = (Element) overrides.item(i);
-            if (partName.equals(el.getAttribute("PartName"))) {
-                return el;
-            }
-        }
-        // Also check without namespace
-        overrides = root.getElementsByTagName("Override");
-        for (int i = 0; i < overrides.getLength(); i++) {
-            Element el = (Element) overrides.item(i);
-            if (partName.equals(el.getAttribute("PartName"))) {
-                return el;
-            }
+        return findOverride(doc, partName);
+    }
+
+    /** The Override for {@code partName} in a content-types document, with or without a namespace; null if none. */
+    public static Element findOverride(Document contentTypes, String partName) {
+        for (Element el : com.excudo.core.utils.Dom.children(contentTypes.getDocumentElement(), "Override")) {
+            if (partName.equals(el.getAttribute("PartName"))) return el;
         }
         return null;
     }

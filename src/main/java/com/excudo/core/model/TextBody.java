@@ -86,6 +86,18 @@ public final class TextBody {
         return b.build();
     }
 
+    /** The text alone: each paragraph's runs joined, paragraphs separated by a newline. */
+    public String plainText() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < paragraphs.size(); i++) {
+            if (i > 0) sb.append('\n');
+            for (TextRun run : paragraphs.get(i).getRuns()) {
+                if (run.getText() != null) sb.append(run.getText());
+            }
+        }
+        return sb.toString();
+    }
+
     /**
      * Factory method that splits text by newlines, detects markdown bullets,
      * numbered lists, and inline formatting (**bold**, *italic*, ***both***).

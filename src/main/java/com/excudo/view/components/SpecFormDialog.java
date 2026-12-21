@@ -629,66 +629,6 @@ public final class SpecFormDialog {
         return sb.toString();
     }
 
-    // ====================================================================
-    // Summaries
-    // ====================================================================
-
-    /** One-line summary of a spec for the indexed listing / row header.
-     *  Mirrors the MCP tool's format so GUI and agent see the same shape.
-     *  Lives here, next to the typed-form knowledge, so the inline row and
-     *  the controller render identical text. */
-    public static String summarize(CommandSpec s) {
-        return switch (s) {
-            case CommandSpec.AddShapeSpec a ->
-                String.format("AddShape %s name=%s @(%d,%d %dx%d)",
-                    a.shapeType(), a.name(),
-                    a.geometry().getX(), a.geometry().getY(),
-                    a.geometry().getWidth(), a.geometry().getHeight());
-            case CommandSpec.RemoveShapeSpec r -> "RemoveShape spid=" + r.spid();
-            case CommandSpec.MoveSpec m ->
-                String.format("Move spid=%d (%d,%d)", m.spid(), m.newX(), m.newY());
-            case CommandSpec.ResizeSpec r ->
-                String.format("Resize spid=%d %dx%d", r.spid(), r.newWidth(), r.newHeight());
-            case CommandSpec.RotateSpec r ->
-                String.format("Rotate spid=%d %.2f°", r.spid(), r.newRotationDegrees());
-            case CommandSpec.SetShapeTagsSpec t -> "SetShapeTags spid=" + t.spid() + " " + t.tags().keySet();
-            case CommandSpec.RenameShapeSpec r ->
-                "Rename spid=" + r.spid() + " to " + r.newName();
-            case CommandSpec.SetTextSpec st ->
-                "SetText spid=" + st.spid() + " ("
-                    + st.textBody().getParagraphs().size() + "p)";
-            case CommandSpec.SetShapeStyleSpec ss -> "SetStyle spid=" + ss.spid();
-            case CommandSpec.SetTextBoxFlagSpec tb ->
-                "SetTxBoxFlag spid=" + tb.spid() + "=" + tb.flag();
-            case CommandSpec.SetRunFormatSpec rf ->
-                String.format("SetRunFormat spid=%d p=%d r=%d", rf.spid(), rf.paragraphIdx(), rf.runIdx());
-            case CommandSpec.ReorderSpec r -> "Reorder spid=" + r.spid() + " " + r.direction();
-            case CommandSpec.AddAnimationSpec a ->
-                String.format("AddAnim target=%d %s", a.binding().getTargetSpid(), a.binding().getAnimationType());
-            case CommandSpec.RemoveAnimationSpec r -> "RemoveAnim cTn=" + r.timingNodeId();
-            case CommandSpec.SetAnimationTimingSpec t -> "SetAnimTiming cTn=" + t.timingNodeId();
-            case CommandSpec.SetTransitionSpec tt ->
-                "SetTransition " + tt.transitionType() + " " + tt.speed();
-            case CommandSpec.ClearTransitionSpec c -> "ClearTransition";
-            case CommandSpec.CreateGroupSpec g -> "CreateGroup children=" + g.childSpids();
-            case CommandSpec.UngroupSpec u -> "Ungroup spid=" + u.groupSpid();
-            case CommandSpec.AddToGroupSpec a ->
-                "AddToGroup group=" + a.groupSpid() + " child=" + a.childSpid();
-            case CommandSpec.DetachFromGroupSpec d -> "DetachFromGroup child=" + d.childSpid();
-            case CommandSpec.CreateCodeBoxSpec c -> "CreateCodeBox lang=" + c.language();
-            case CommandSpec.CreateDiagramSpec d ->
-                "CreateDiagram mermaidSource=(" + d.mermaidSource().length() + " chars)";
-            case CommandSpec.PlaceComponentSpec p -> "PlaceComponent " + p.componentName() + " values=" + p.values();
-            case CommandSpec.AddConnectorSpec c ->
-                "AddConnector type=" + c.connectorType()
-                + (c.startSpid() != null || c.endSpid() != null
-                    ? " " + (c.startSpid() != null ? c.startSpid() : "free")
-                        + "->" + (c.endSpid() != null ? c.endSpid() : "free")
-                    : "");
-            case CommandSpec.AddPictureSpec p ->
-                "AddPicture media=" + p.blipRef().mediaPartName();
-        };
-    }
 
     // ====================================================================
     // Helpers

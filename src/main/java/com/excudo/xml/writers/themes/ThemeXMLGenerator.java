@@ -394,60 +394,12 @@ public final class ThemeXMLGenerator {
         parent.appendChild(spcAft);
     }
 
+    /** A master placeholder: a layout placeholder whose text box says how its text sits. */
     private Element createPlaceholderShape(Document doc, int spid, String name,
                                             String phType, Integer phIdx,
                                             long x, long y, long cx, long cy) {
-        Element sp = doc.createElementNS(P, "p:sp");
-
-        // nvSpPr
-        Element nvSpPr = doc.createElementNS(P, "p:nvSpPr");
-        Element cNvPr = doc.createElementNS(P, "p:cNvPr");
-        cNvPr.setAttribute("id", String.valueOf(spid));
-        cNvPr.setAttribute("name", name);
-        nvSpPr.appendChild(cNvPr);
-
-        Element cNvSpPr = doc.createElementNS(P, "p:cNvSpPr");
-        Element spLocks = doc.createElementNS(A, "a:spLocks");
-        spLocks.setAttribute("noGrp", "1");
-        cNvSpPr.appendChild(spLocks);
-        nvSpPr.appendChild(cNvSpPr);
-
-        Element nvPr = doc.createElementNS(P, "p:nvPr");
-        Element ph = doc.createElementNS(P, "p:ph");
-        if (phType != null) {
-            ph.setAttribute("type", phType);
-        }
-        if (phIdx != null) {
-            ph.setAttribute("idx", String.valueOf(phIdx));
-        }
-        nvPr.appendChild(ph);
-        nvSpPr.appendChild(nvPr);
-        sp.appendChild(nvSpPr);
-
-        // spPr with geometry
-        Element spPr = doc.createElementNS(P, "p:spPr");
-        Element xfrm = doc.createElementNS(A, "a:xfrm");
-        Element off = doc.createElementNS(A, "a:off");
-        off.setAttribute("x", String.valueOf(x));
-        off.setAttribute("y", String.valueOf(y));
-        xfrm.appendChild(off);
-        Element ext = doc.createElementNS(A, "a:ext");
-        ext.setAttribute("cx", String.valueOf(cx));
-        ext.setAttribute("cy", String.valueOf(cy));
-        xfrm.appendChild(ext);
-        spPr.appendChild(xfrm);
-
-        // PowerPoint requires a:prstGeom on slide master placeholder shapes
-        Element prstGeom = doc.createElementNS(A, "a:prstGeom");
-        prstGeom.setAttribute("prst", "rect");
-        Element avLst = doc.createElementNS(A, "a:avLst");
-        prstGeom.appendChild(avLst);
-        spPr.appendChild(prstGeom);
-        sp.appendChild(spPr);
-
-        // txBody with complete bodyPr
-        Element txBody = doc.createElementNS(P, "p:txBody");
-        Element bodyPr = doc.createElementNS(A, "a:bodyPr");
+        Element sp = createLayoutPlaceholderShape(doc, spid, name, phType, phIdx, x, y, cx, cy);
+        Element bodyPr = (Element) sp.getElementsByTagNameNS(A, "bodyPr").item(0);
         boolean isTitle = "title".equals(phType) || "ctrTitle".equals(phType);
         bodyPr.setAttribute("vert", "horz");
         bodyPr.setAttribute("lIns", "91440");
@@ -455,24 +407,8 @@ public final class ThemeXMLGenerator {
         bodyPr.setAttribute("rIns", "91440");
         bodyPr.setAttribute("bIns", "45720");
         bodyPr.setAttribute("rtlCol", "0");
-        if (isTitle) {
-            bodyPr.setAttribute("anchor", "ctr");
-        } else {
-            bodyPr.setAttribute("anchor", "t");
-        }
-        Element autofit = doc.createElementNS(A, "a:normAutofit");
-        bodyPr.appendChild(autofit);
-        txBody.appendChild(bodyPr);
-
-        Element lstStyle = doc.createElementNS(A, "a:lstStyle");
-        txBody.appendChild(lstStyle);
-        Element p = doc.createElementNS(A, "a:p");
-        Element endParaRPr = doc.createElementNS(A, "a:endParaRPr");
-        endParaRPr.setAttribute("lang", "en-US");
-        p.appendChild(endParaRPr);
-        txBody.appendChild(p);
-        sp.appendChild(txBody);
-
+        bodyPr.setAttribute("anchor", isTitle ? "ctr" : "t");
+        bodyPr.appendChild(doc.createElementNS(A, "a:normAutofit"));
         return sp;
     }
 
@@ -523,6 +459,7 @@ public final class ThemeXMLGenerator {
         xfrm.appendChild(ext);
         spPr.appendChild(xfrm);
 
+        // PowerPoint requires a:prstGeom on placeholder shapes
         Element prstGeom = doc.createElementNS(A, "a:prstGeom");
         prstGeom.setAttribute("prst", "rect");
         Element avLst = doc.createElementNS(A, "a:avLst");

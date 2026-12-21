@@ -120,21 +120,12 @@ public final class BundledThemes {
                 .minorFont("Inter")
                 .majorFontFallback("Helvetica Neue")
                 .minorFontFallback("Helvetica Neue")
-                .titleStyle(minimalTitleStyle())
+                .titleStyle(titleStyle(44))
                 .bodyStyle(minimalBodyStyle())
-                .otherStyle(minimalOtherStyle())
+                .otherStyle(otherStyle(18, 457200))
                 .layouts(createMinimalLayouts())
                 .backgroundFillIndex(1)
                 .build();
-    }
-
-    private static TextLevelStyle[] minimalTitleStyle() {
-        TextLevelStyle[] styles = new TextLevelStyle[9];
-        styles[0] = TextLevelStyle.builder(0).fontSize(com.excudo.core.model.units.FontSize.points(44)).bold(false).colorRef("tx1").noBullet().alignment("l").build();
-        for (int i = 1; i < 9; i++) {
-            styles[i] = TextLevelStyle.builder(i).fontSize(com.excudo.core.model.units.FontSize.points(18)).colorRef("tx1").noBullet().build();
-        }
-        return styles;
     }
 
     private static TextLevelStyle[] minimalBodyStyle() {
@@ -149,19 +140,6 @@ public final class BundledThemes {
                     .indent(-228600)
                     .lineSpacing(110000)
                     .spaceBefore(400)
-                    .build();
-        }
-        return styles;
-    }
-
-    private static TextLevelStyle[] minimalOtherStyle() {
-        TextLevelStyle[] styles = new TextLevelStyle[9];
-        for (int i = 0; i < 9; i++) {
-            styles[i] = TextLevelStyle.builder(i)
-                    .fontSize(com.excudo.core.model.units.FontSize.points(18))
-                    .colorRef("tx1")
-                    .noBullet()
-                    .marginLeft(457200 * i)
                     .build();
         }
         return styles;
@@ -189,21 +167,12 @@ public final class BundledThemes {
                 .colorScheme(colors)
                 .majorFont("Calibri")
                 .minorFont("Calibri")
-                .titleStyle(corporateTitleStyle())
+                .titleStyle(titleStyle(44))
                 .bodyStyle(corporateBodyStyle())
-                .otherStyle(corporateOtherStyle())
+                .otherStyle(otherStyle(18, 228600))
                 .layouts(createCorporateLayouts())
                 .backgroundFillIndex(1)
                 .build();
-    }
-
-    private static TextLevelStyle[] corporateTitleStyle() {
-        TextLevelStyle[] styles = new TextLevelStyle[9];
-        styles[0] = TextLevelStyle.builder(0).fontSize(com.excudo.core.model.units.FontSize.points(44)).bold(false).colorRef("tx1").noBullet().alignment("l").build();
-        for (int i = 1; i < 9; i++) {
-            styles[i] = TextLevelStyle.builder(i).fontSize(com.excudo.core.model.units.FontSize.points(18)).colorRef("tx1").noBullet().build();
-        }
-        return styles;
     }
 
     private static TextLevelStyle[] corporateBodyStyle() {
@@ -219,19 +188,6 @@ public final class BundledThemes {
                     .indent(-228600)
                     .lineSpacing(100000)
                     .spaceBefore(500)
-                    .build();
-        }
-        return styles;
-    }
-
-    private static TextLevelStyle[] corporateOtherStyle() {
-        TextLevelStyle[] styles = new TextLevelStyle[9];
-        for (int i = 0; i < 9; i++) {
-            styles[i] = TextLevelStyle.builder(i)
-                    .fontSize(com.excudo.core.model.units.FontSize.points(18))
-                    .colorRef("tx1")
-                    .noBullet()
-                    .marginLeft(228600 * i)
                     .build();
         }
         return styles;
@@ -261,21 +217,12 @@ public final class BundledThemes {
                 .minorFont("Georgia")
                 .majorFontFallback("Garamond")
                 .minorFontFallback("Garamond")
-                .titleStyle(academicTitleStyle())
+                .titleStyle(titleStyle(40))
                 .bodyStyle(academicBodyStyle())
-                .otherStyle(academicOtherStyle())
+                .otherStyle(otherStyle(16, 342900))
                 .layouts(createAcademicLayouts())
                 .backgroundFillIndex(1)
                 .build();
-    }
-
-    private static TextLevelStyle[] academicTitleStyle() {
-        TextLevelStyle[] styles = new TextLevelStyle[9];
-        styles[0] = TextLevelStyle.builder(0).fontSize(com.excudo.core.model.units.FontSize.points(40)).bold(false).colorRef("tx1").noBullet().alignment("l").build();
-        for (int i = 1; i < 9; i++) {
-            styles[i] = TextLevelStyle.builder(i).fontSize(com.excudo.core.model.units.FontSize.points(18)).colorRef("tx1").noBullet().build();
-        }
-        return styles;
     }
 
     private static TextLevelStyle[] academicBodyStyle() {
@@ -290,19 +237,6 @@ public final class BundledThemes {
                     .indent(-228600)
                     .lineSpacing(120000)
                     .spaceBefore(600)
-                    .build();
-        }
-        return styles;
-    }
-
-    private static TextLevelStyle[] academicOtherStyle() {
-        TextLevelStyle[] styles = new TextLevelStyle[9];
-        for (int i = 0; i < 9; i++) {
-            styles[i] = TextLevelStyle.builder(i)
-                    .fontSize(com.excudo.core.model.units.FontSize.points(16))
-                    .colorRef("tx1")
-                    .noBullet()
-                    .marginLeft(342900 * i)
                     .build();
         }
         return styles;
@@ -431,5 +365,28 @@ public final class BundledThemes {
                 ), true));
 
         return layouts;
+    }
+    /** A left-aligned title of {@code points}, with 18 pt below it. */
+    private static TextLevelStyle[] titleStyle(int points) {
+        TextLevelStyle[] styles = new TextLevelStyle[9];
+        styles[0] = TextLevelStyle.builder(0).fontSize(com.excudo.core.model.units.FontSize.points(points)).bold(false).colorRef("tx1").noBullet().alignment("l").build();
+        for (int i = 1; i < 9; i++) {
+            styles[i] = TextLevelStyle.builder(i).fontSize(com.excudo.core.model.units.FontSize.points(18)).colorRef("tx1").noBullet().build();
+        }
+        return styles;
+    }
+
+    /** Text outside placeholders: {@code points} at every level, each level indented {@code indentEmu} more. */
+    private static TextLevelStyle[] otherStyle(int points, int indentEmu) {
+        TextLevelStyle[] styles = new TextLevelStyle[9];
+        for (int i = 0; i < 9; i++) {
+            styles[i] = TextLevelStyle.builder(i)
+                    .fontSize(com.excudo.core.model.units.FontSize.points(points))
+                    .colorRef("tx1")
+                    .noBullet()
+                    .marginLeft(indentEmu * i)
+                    .build();
+        }
+        return styles;
     }
 }

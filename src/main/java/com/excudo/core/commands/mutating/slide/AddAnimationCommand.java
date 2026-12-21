@@ -878,24 +878,31 @@ public class AddAnimationCommand extends AbstractCommand {
      *  slide's timing tree. Used as a pre-injection baseline so the
      *  single new preset-root cTn can be identified after injection. */
     private java.util.Set<Integer> captureTimingNodeIds(int slide) {
-        java.util.Set<Integer> ids = new java.util.HashSet<>();
         try {
-            org.w3c.dom.Document dom = getSlideDom(slide);
-            if (dom == null) return ids;
-            org.w3c.dom.NodeList all = dom.getElementsByTagNameNS(
-                com.excudo.core.utils.XMLConstants.Namespaces.PML,
-                com.excudo.core.utils.XMLConstants.Tags.Timing.C_TN);
-            for (int i = 0; i < all.getLength(); i++) {
-                org.w3c.dom.Element e = (org.w3c.dom.Element) all.item(i);
-                String idStr = e.getAttribute(com.excudo.core.utils.XMLConstants.Attrs.Timing.ID);
-                if (idStr != null && !idStr.isEmpty()) {
-                    try { ids.add(Integer.parseInt(idStr)); } catch (NumberFormatException ignored) {}
-                }
-            }
+            return new java.util.HashSet<>(timingNodes(slide).keySet());
         } catch (Exception e) {
             logger.debug("captureTimingNodeIds failed on slide " + slide + ": " + e.getMessage());
+            return new java.util.HashSet<>();
         }
-        return ids;
+    }
+
+    /** Every cTn on the slide that has a numeric id, by that id, in document order. */
+    private java.util.Map<Integer, org.w3c.dom.Element> timingNodes(int slide) {
+        java.util.Map<Integer, org.w3c.dom.Element> nodes = new java.util.LinkedHashMap<>();
+        org.w3c.dom.Document dom = getSlideDom(slide);
+        if (dom == null) return nodes;
+        org.w3c.dom.NodeList all = dom.getElementsByTagNameNS(
+            com.excudo.core.utils.XMLConstants.Namespaces.PML,
+            com.excudo.core.utils.XMLConstants.Tags.Timing.C_TN);
+        for (int i = 0; i < all.getLength(); i++) {
+            org.w3c.dom.Element e = (org.w3c.dom.Element) all.item(i);
+            try {
+                nodes.putIfAbsent(Integer.parseInt(e.getAttribute(com.excudo.core.utils.XMLConstants.Attrs.Timing.ID)), e);
+            } catch (NumberFormatException ignored) {
+                // no id, or not a number: not a node an effect can be found by
+            }
+        }
+        return nodes;
     }
 
     /** Find the single cTn id that is (a) present in the slide's timing
@@ -906,20 +913,10 @@ public class AddAnimationCommand extends AbstractCommand {
      *  to a no-op undo and sets {@link #canUndo()} to false. */
     private Integer findNewPresetCTnId(int slide, java.util.Set<Integer> preIds) {
         try {
-            org.w3c.dom.Document dom = getSlideDom(slide);
-            if (dom == null) return null;
-            org.w3c.dom.NodeList all = dom.getElementsByTagNameNS(
-                com.excudo.core.utils.XMLConstants.Namespaces.PML,
-                com.excudo.core.utils.XMLConstants.Tags.Timing.C_TN);
-            for (int i = 0; i < all.getLength(); i++) {
-                org.w3c.dom.Element e = (org.w3c.dom.Element) all.item(i);
-                String idStr = e.getAttribute(com.excudo.core.utils.XMLConstants.Attrs.Timing.ID);
-                if (idStr == null || idStr.isEmpty()) continue;
-                int id;
-                try { id = Integer.parseInt(idStr); } catch (NumberFormatException ignored) { continue; }
-                if (preIds.contains(id)) continue;
-                if (!e.hasAttribute(com.excudo.core.utils.XMLConstants.Attrs.Timing.PRESET_ID)) continue;
-                return id;
+            for (var node : timingNodes(slide).entrySet()) {
+                if (preIds.contains(node.getKey())) continue;
+                if (!node.getValue().hasAttribute(com.excudo.core.utils.XMLConstants.Attrs.Timing.PRESET_ID)) continue;
+                return node.getKey();
             }
         } catch (Exception e) {
             logger.debug("findNewPresetCTnId failed on slide " + slide + ": " + e.getMessage());

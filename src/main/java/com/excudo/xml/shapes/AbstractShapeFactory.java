@@ -146,24 +146,26 @@ public abstract class AbstractShapeFactory implements ShapeFactory {
      * @return The transform element
      */
     protected final Element createTransform(Document document, ShapeGeometry geometry) {
-        Element xfrm = document.createElementNS(XMLConstants.DRAWING_NS, "a:xfrm");
+        Element xfrm = transform(document, geometry.getX(), geometry.getY(), geometry.getWidth(), geometry.getHeight());
         // A cloned shape's angle and flips arrive in its geometry
         if (geometry.getRotation() != 0) xfrm.setAttribute("rot", String.valueOf(geometry.getRotation()));
         if (geometry.isFlipH()) xfrm.setAttribute("flipH", "1");
         if (geometry.isFlipV()) xfrm.setAttribute("flipV", "1");
 
-        // Offset (position)
+        return xfrm;
+    }
+
+    /** An a:xfrm with a position and a size. */
+    public static Element transform(Document document, long x, long y, long width, long height) {
+        Element xfrm = document.createElementNS(XMLConstants.DRAWING_NS, "a:xfrm");
         Element off = document.createElementNS(XMLConstants.DRAWING_NS, "a:off");
-        off.setAttribute("x", String.valueOf(geometry.getX()));
-        off.setAttribute("y", String.valueOf(geometry.getY()));
+        off.setAttribute("x", String.valueOf(x));
+        off.setAttribute("y", String.valueOf(y));
         xfrm.appendChild(off);
-        
-        // Extents (size)
         Element ext = document.createElementNS(XMLConstants.DRAWING_NS, "a:ext");
-        ext.setAttribute("cx", String.valueOf(geometry.getWidth()));
-        ext.setAttribute("cy", String.valueOf(geometry.getHeight()));
+        ext.setAttribute("cx", String.valueOf(width));
+        ext.setAttribute("cy", String.valueOf(height));
         xfrm.appendChild(ext);
-        
         return xfrm;
     }
     

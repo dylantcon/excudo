@@ -117,7 +117,7 @@ public final class SpecRowView extends TitledPane {
     }
 
     private void refreshHeader() {
-        summaryLabel.setText("[" + index + "] " + SpecFormDialog.summarize(row.spec()));
+        summaryLabel.setText("[" + index + "] " + com.excudo.core.synthesis.spec.SpecSummary.of(row.spec()));
         dotLabel.setStyle(row.isDirty() ? DOT_DIRTY_STYLE : DOT_CLEAN_STYLE);
     }
 

@@ -331,16 +331,8 @@ public class SlideDocumentBuilder {
     if (geometry == null) {
       return;
     }
-    Element xfrm = document.createElementNS(XMLConstants.DRAWING_NS, "a:xfrm");
-    Element off = document.createElementNS(XMLConstants.DRAWING_NS, "a:off");
-    off.setAttribute("x", String.valueOf(geometry.getX()));
-    off.setAttribute("y", String.valueOf(geometry.getY()));
-    xfrm.appendChild(off);
-    Element ext = document.createElementNS(XMLConstants.DRAWING_NS, "a:ext");
-    ext.setAttribute("cx", String.valueOf(geometry.getWidth()));
-    ext.setAttribute("cy", String.valueOf(geometry.getHeight()));
-    xfrm.appendChild(ext);
-    spPr.appendChild(xfrm);
+    spPr.appendChild(com.excudo.xml.shapes.AbstractShapeFactory.transform(document,
+        geometry.getX(), geometry.getY(), geometry.getWidth(), geometry.getHeight()));
   }
 
   private void addGroupShapeProperties(Document document, Element spTree, int slideNumber) {

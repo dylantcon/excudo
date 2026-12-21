@@ -278,14 +278,8 @@ public class DeleteSlideCommand extends AbstractCommand {
      */
     private String serializeDocument(org.w3c.dom.Document doc) {
         try {
-            java.io.StringWriter writer = new java.io.StringWriter();
-            javax.xml.transform.Transformer t =
-                javax.xml.transform.TransformerFactory.newInstance().newTransformer();
-            t.setOutputProperty(javax.xml.transform.OutputKeys.OMIT_XML_DECLARATION, "yes");
-            t.transform(new javax.xml.transform.dom.DOMSource(doc),
-                        new javax.xml.transform.stream.StreamResult(writer));
-            return writer.toString();
-        } catch (Exception e) {
+            return com.excudo.core.utils.Dom.toXml(doc);
+        } catch (RuntimeException e) {
             return "";
         }
     }

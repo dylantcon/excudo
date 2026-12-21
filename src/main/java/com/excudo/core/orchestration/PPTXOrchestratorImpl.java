@@ -897,21 +897,7 @@ public class PPTXOrchestratorImpl implements PPTXOrchestrator {
             org.w3c.dom.Element lstStyle = doc.createElementNS(DNS, "a:lstStyle");
             txBody.appendChild(lstStyle);
 
-            // Split text into paragraphs
-            String[] lines = text.split("\\n");
-            for (String line : lines) {
-                org.w3c.dom.Element p = doc.createElementNS(DNS, "a:p");
-                org.w3c.dom.Element r = doc.createElementNS(DNS, "a:r");
-                org.w3c.dom.Element rPr = doc.createElementNS(DNS, "a:rPr");
-                rPr.setAttribute("lang", "en-US");
-                rPr.setAttribute("dirty", "0");
-                r.appendChild(rPr);
-                org.w3c.dom.Element t = doc.createElementNS(DNS, "a:t");
-                t.setTextContent(line);
-                r.appendChild(t);
-                p.appendChild(r);
-                txBody.appendChild(p);
-            }
+            appendPlainParagraphs(doc, txBody, text);
             sp.appendChild(txBody);
         }
 
@@ -994,9 +980,15 @@ public class PPTXOrchestratorImpl implements PPTXOrchestrator {
             txBody.removeChild(existingPs.item(0));
         }
 
-        // Add new paragraphs
+        appendPlainParagraphs(doc, txBody, newText);
+
+        com.excudo.core.utils.OOXMLAttributeOrder.serialize(doc, notesFile);
+    }
+
+    /** One plain paragraph per line of {@code text}, appended to a text body. */
+    private static void appendPlainParagraphs(org.w3c.dom.Document doc, org.w3c.dom.Element txBody, String text) {
         String DNS = com.excudo.core.utils.XMLConstants.DRAWING_NS;
-        for (String line : newText.split("\\n")) {
+        for (String line : text.split("\\n")) {
             org.w3c.dom.Element p = doc.createElementNS(DNS, "a:p");
             org.w3c.dom.Element r = doc.createElementNS(DNS, "a:r");
             org.w3c.dom.Element rPr = doc.createElementNS(DNS, "a:rPr");
@@ -1009,8 +1001,6 @@ public class PPTXOrchestratorImpl implements PPTXOrchestrator {
             p.appendChild(r);
             txBody.appendChild(p);
         }
-
-        com.excudo.core.utils.OOXMLAttributeOrder.serialize(doc, notesFile);
     }
 
     // ========== TRANSITION OPERATIONS ==========

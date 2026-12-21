@@ -20,17 +20,14 @@ import com.excudo.core.utils.ComponentLogger;
  *   edge_op     := '-->' | '---' | '-.->' | '==>' | '--x' | '--o' | '<-->'
  *   subgraph    := SUBGRAPH id sep (statement sep)* END
  */
-public class FlowchartParser {
+public class FlowchartParser extends com.excudo.core.mermaid.parser.TokenParser {
 
     private static final ComponentLogger logger = Logger.getLogger(FlowchartParser.class);
 
-    private final List<Token> tokens;
-    private int pos;
     private DiagramGraph graph;
 
     private FlowchartParser(List<Token> tokens) {
-        this.tokens = tokens;
-        this.pos = 0;
+        super(tokens);
     }
 
     /**
@@ -439,33 +436,9 @@ public class FlowchartParser {
 
     // --- Token stream helpers ---
 
-    private Token peek() {
-        return tokens.get(pos);
-    }
-
-    private Token peek(int offset) {
-        int idx = pos + offset;
-        if (idx < 0 || idx >= tokens.size()) return tokens.get(tokens.size() - 1);
-        return tokens.get(idx);
-    }
-
-    private boolean check(TokenType type) {
-        return pos < tokens.size() && tokens.get(pos).type() == type;
-    }
-
-    private Token advance() {
-        Token t = tokens.get(pos);
-        pos++;
-        return t;
-    }
-
-    private Token expect(TokenType type) {
-        if (!check(type)) {
-            Token actual = pos < tokens.size() ? tokens.get(pos) : null;
-            throw new ParseException("Expected " + type + " but got " +
-                (actual != null ? actual : "EOF") + " at position " + pos);
-        }
-        return advance();
+    @Override
+    protected RuntimeException error(String message) {
+        return new ParseException(message);
     }
 
     private void skipSeparators() {

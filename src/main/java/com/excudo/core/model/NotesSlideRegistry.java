@@ -38,6 +38,27 @@ public class NotesSlideRegistry {
     }
 
     /**
+     * Which slide each notes slide belongs to (notes slide number -> slide
+     * number), from each notes part's relationship to its slide.
+     */
+    public static Map<Integer, Integer> scan(PPTXDocument doc) {
+        Map<Integer, Integer> slideOfNotes = new TreeMap<>();
+        for (String part : doc.getPartNamesByPrefix("ppt/notesSlides/")) {
+            String filename = part.substring(part.lastIndexOf('/') + 1);
+            if (!filename.endsWith(".xml") || !filename.startsWith("notesSlide") || part.contains("_rels")) continue;
+            String slide = PartNames.related(doc, part, com.excudo.core.utils.XMLConstants.RELATIONSHIP_TYPE_SLIDE);
+            if (slide == null) continue;
+            try {
+                slideOfNotes.put(Integer.parseInt(filename.substring(10, filename.length() - 4)),
+                    Integer.parseInt(slide.substring(slide.lastIndexOf('/') + 1).replace("slide", "").replace(".xml", "")));
+            } catch (NumberFormatException e) {
+                logger.warn("Ignoring malformed notes part: {}", part);
+            }
+        }
+        return slideOfNotes;
+    }
+
+    /**
      * Build the registry from PPTXDocument's in-memory parts.
      * Scans notes slide relationship parts to determine slide-to-notes mappings.
      */
@@ -45,39 +66,7 @@ public class NotesSlideRegistry {
         notesToSlideMap.clear();
         slideToNotesMap.clear();
 
-        Set<String> notesParts = pptxDocument.getPartNamesByPrefix("ppt/notesSlides/");
-        for (String partName : notesParts) {
-            if (!partName.endsWith(".xml") || partName.contains("_rels")) continue;
-
-            try {
-                String filename = partName.substring(partName.lastIndexOf('/') + 1);
-                if (!filename.startsWith("notesSlide")) continue;
-
-                String numStr = filename.substring(10, filename.length() - 4);
-                int seqNum = Integer.parseInt(numStr);
-
-                // Find the target slide from rels
-                String relsPartName = "ppt/notesSlides/_rels/notesSlide" + numStr + ".xml.rels";
-                Document relsDoc = pptxDocument.getXmlPart(relsPartName);
-                if (relsDoc == null) continue;
-
-                NodeList rels = relsDoc.getElementsByTagName("Relationship");
-                for (int i = 0; i < rels.getLength(); i++) {
-                    Element rel = (Element) rels.item(i);
-                    String type = rel.getAttribute("Type");
-                    String target = rel.getAttribute("Target");
-                    if (type.contains("/slide") && !type.contains("slideLayout") && !type.contains("slideMaster")) {
-                        String slideFilename = target.substring(target.lastIndexOf('/') + 1);
-                        String slideNumStr = slideFilename.replace("slide", "").replace(".xml", "");
-                        int slideNum = Integer.parseInt(slideNumStr);
-                        addMapping(seqNum, slideNum);
-                        break;
-                    }
-                }
-            } catch (NumberFormatException e) {
-                logger.warn("Ignoring malformed notes part: {}", partName);
-            }
-        }
+        scan(pptxDocument).forEach(this::addMapping);
 
         logger.debug("NotesSlideRegistry: Built from PPTXDocument with {} mappings", notesToSlideMap.size());
     }

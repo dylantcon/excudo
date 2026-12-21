@@ -25,16 +25,13 @@ import com.excudo.core.utils.ComponentLogger;
  *   note         := NOTE position ID (COMMA ID)* COLON rest_of_line
  *   activation   := (ACTIVATE | DEACTIVATE) ID
  */
-public class SequenceParser {
+public class SequenceParser extends com.excudo.core.mermaid.parser.TokenParser {
 
     private static final ComponentLogger logger = Logger.getLogger(SequenceParser.class);
 
-    private final List<Token> tokens;
-    private int pos;
 
     private SequenceParser(List<Token> tokens) {
-        this.tokens = tokens;
-        this.pos = 0;
+        super(tokens);
     }
 
     public static SequenceDiagram parse(String source) {
@@ -270,27 +267,9 @@ public class SequenceParser {
 
     // --- Token stream helpers ---
 
-    private Token peek() {
-        return tokens.get(pos);
-    }
-
-    private boolean check(TokenType type) {
-        return pos < tokens.size() && tokens.get(pos).type() == type;
-    }
-
-    private Token advance() {
-        Token t = tokens.get(pos);
-        pos++;
-        return t;
-    }
-
-    private Token expect(TokenType type) {
-        if (!check(type)) {
-            Token actual = pos < tokens.size() ? tokens.get(pos) : null;
-            throw new ParseException("Expected " + type + " but got " +
-                (actual != null ? actual : "EOF") + " at position " + pos);
-        }
-        return advance();
+    @Override
+    protected RuntimeException error(String message) {
+        return new ParseException(message);
     }
 
     private void skipSeparators() {

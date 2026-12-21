@@ -381,39 +381,7 @@ public final class PPTXDocumentParser {
     // ========== NOTES SCANNING ==========
 
     private static void scanNotes(PPTXDocument doc, ParsedPresentationState state) {
-        Set<String> notesParts = doc.getPartNamesByPrefix("ppt/notesSlides/");
-
-        for (String partName : notesParts) {
-            if (!partName.endsWith(".xml") || partName.contains("_rels")) continue;
-
-            try {
-                String filename = partName.substring(partName.lastIndexOf('/') + 1);
-                if (!filename.startsWith("notesSlide")) continue;
-
-                String numStr = filename.substring(10, filename.length() - 4);
-                int seqNum = Integer.parseInt(numStr);
-
-                // Find target slide from rels
-                String relsPartName = "ppt/notesSlides/_rels/notesSlide" + numStr + ".xml.rels";
-                Document relsDom = doc.getXmlPart(relsPartName);
-                if (relsDom == null) continue;
-
-                NodeList rels = relsDom.getElementsByTagName("Relationship");
-                for (int i = 0; i < rels.getLength(); i++) {
-                    Element rel = (Element) rels.item(i);
-                    String type = rel.getAttribute("Type");
-                    String target = rel.getAttribute("Target");
-                    if (type.contains("/slide") && !type.contains("slideLayout") && !type.contains("slideMaster")) {
-                        String slideFilename = target.substring(target.lastIndexOf('/') + 1);
-                        String slideNumStr = slideFilename.replace("slide", "").replace(".xml", "");
-                        state.notesToSlideMap.put(seqNum, Integer.parseInt(slideNumStr));
-                        break;
-                    }
-                }
-            } catch (NumberFormatException e) {
-                logger.warn("Ignoring malformed notes part: {}", partName);
-            }
-        }
+        state.notesToSlideMap.putAll(NotesSlideRegistry.scan(doc));
     }
 
     // ========== LAYOUT PARSING HELPERS ==========

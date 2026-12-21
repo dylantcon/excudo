@@ -318,7 +318,7 @@ public class ClearSlideContentCommand extends AbstractCommand {
     }
 
     private static boolean hasText(ShapeSnapshot s) {
-        return s.textBody() != null && !flattenPlain(s.textBody()).isEmpty();
+        return s.textBody() != null && !s.textBody().plainText().isEmpty();
     }
 
     /** One empty paragraph, keeping the body properties (insets, anchoring, autofit). */
@@ -331,17 +331,4 @@ public class ClearSlideContentCommand extends AbstractCommand {
         return tb.build();
     }
 
-    private static String flattenPlain(com.excudo.core.model.TextBody body) {
-        if (body == null) return "";
-        StringBuilder sb = new StringBuilder();
-        var paragraphs = body.getParagraphs();
-        for (int i = 0; i < paragraphs.size(); i++) {
-            if (i > 0) sb.append('\n');
-            for (var run : paragraphs.get(i).getRuns()) {
-                String t = run.getText();
-                if (t != null) sb.append(t);
-            }
-        }
-        return sb.toString();
-    }
 }

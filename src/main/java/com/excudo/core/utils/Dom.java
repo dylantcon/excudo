@@ -90,6 +90,19 @@ public final class Dom {
         return l.getLength() == 0 ? null : (Element) l.item(0);
     }
 
+    /** The node as XML text, without an XML declaration. */
+    public static String toXml(Node node) {
+        try {
+            java.io.StringWriter writer = new java.io.StringWriter();
+            javax.xml.transform.Transformer t = javax.xml.transform.TransformerFactory.newInstance().newTransformer();
+            t.setOutputProperty(javax.xml.transform.OutputKeys.OMIT_XML_DECLARATION, "yes");
+            t.transform(new javax.xml.transform.dom.DOMSource(node), new javax.xml.transform.stream.StreamResult(writer));
+            return writer.toString();
+        } catch (javax.xml.transform.TransformerException e) {
+            throw new IllegalStateException("couldn't write the XML: " + e.getMessage(), e);
+        }
+    }
+
     private static String local(String name) {
         return name.substring(name.indexOf(':') + 1);
     }

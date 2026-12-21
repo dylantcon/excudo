@@ -52,6 +52,20 @@ public class DomTest {
     }
 
     @Test
+    public void anElementWritesAsXmlWithoutADeclaration() throws Exception {
+        String xml = Dom.toXml(Dom.descendant(parse(SP, true), "prstGeom"));
+        assertTrue(xml, xml.startsWith("<a:prstGeom"));
+        assertTrue(xml, xml.contains("prst=\"rect\"") && xml.contains("avLst"));
+    }
+
+    @Test
+    public void aTextBodysPlainTextJoinsRunsAndSeparatesParagraphs() {
+        var body = com.excudo.core.model.TextBody.fromPlainText("one\ntwo", false);
+        assertEquals("one\ntwo", body.plainText());
+        assertEquals("", com.excudo.core.model.TextBody.fromPlainText("", false).plainText());
+    }
+
+    @Test
     public void nothingIsUnderNull() {
         assertNull(Dom.child(null, "a"));
         assertNull(Dom.child(null, A, "a"));
