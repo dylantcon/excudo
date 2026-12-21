@@ -305,6 +305,17 @@ public class PPTXDocument implements AutoCloseable {
         return owner instanceof PPTXDocument p ? p : null;
     }
 
+    /**
+     * A copy of one of this document's parts that still counts as its own:
+     * to change and draw without touching the deck, with its layouts and
+     * theme found as for the real part.
+     */
+    public Document workingCopy(Document part) {
+        Document copy = (Document) part.cloneNode(true);
+        copy.setUserData(OWNER_KEY, this, null);
+        return copy;
+    }
+
     // ========== PER-DOCUMENT DERIVED STATE ==========
     //
     // State derived from this document (theme resolution, layout geometry,

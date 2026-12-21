@@ -102,8 +102,6 @@ public class HeadlessSlideRenderer {
 
     /** How far into the slide's animation to draw it; null draws every shape. */
     private Integer clicks;
-    /** The shapes left out at that point; null when clicks is. */
-    private java.util.Set<Integer> hidden;
 
     /**
      * Draw the slide as it is after this many clicks: 0 is the slide as it
@@ -197,19 +195,26 @@ public class HeadlessSlideRenderer {
         }
 
         FontSubstitutionTracker.beginRender();
-        hidden = clicks == null ? null
-            : com.excudo.core.introspection.SlideTimeline.of(slideDom).hiddenAfter(clicks);
 
         long t1 = TIMING_ENABLED ? System.nanoTime() : 0;
         SlideRenderContext slideContext = buildSlideContext(doc, slideNumber, theme, clrMap,
             backgroundColorHex, masterStyles);
         long t2 = TIMING_ENABLED ? System.nanoTime() : 0;
 
-        com.excudo.core.model.ParsedSlideData parsed = doc.getParsedSlideData(slideNumber,
-            (dom, n) -> new com.excudo.xml.parsers.SlideXMLParser().parseSlide(dom, n));
-        BufferedImage image = parsed != null
-            ? renderToBufferedImage(parsed, slideContext)
-            : renderToBufferedImage(slideDom, slideContext);
+        BufferedImage image;
+        if (clicks != null) {
+            // The slide part-way through its animation: a copy changed to how it stands then, drawn as any slide
+            Document then = doc.workingCopy(slideDom);
+            com.excudo.core.introspection.SlideTimeline.of(slideDom)
+                .applyTo(then, clicks, com.excudo.core.model.SlideSize.of(doc));
+            image = renderToBufferedImage(parseAs(then, slideNumber), slideContext);
+        } else {
+            com.excudo.core.model.ParsedSlideData parsed = doc.getParsedSlideData(slideNumber,
+                (dom, n) -> new com.excudo.xml.parsers.SlideXMLParser().parseSlide(dom, n));
+            image = parsed != null
+                ? renderToBufferedImage(parsed, slideContext)
+                : renderToBufferedImage(slideDom, slideContext);
+        }
         long t3 = TIMING_ENABLED ? System.nanoTime() : 0;
 
         java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
@@ -318,6 +323,14 @@ public class HeadlessSlideRenderer {
             + "|" + slideNumber + "|" + width + "|" + height + "|" + clicks;
     }
 
+    private static com.excudo.core.model.ParsedSlideData parseAs(Document slide, int slideNumber) throws IOException {
+        try {
+            return new com.excudo.xml.parsers.SlideXMLParser().parseSlide(slide, slideNumber);
+        } catch (Exception e) {
+            throw new IOException("Couldn't read the slide as it stands after those clicks: " + e.getMessage(), e);
+        }
+    }
+
     private void writeBytesToFile(File outputFile, byte[] bytes) throws IOException {
         if (outputFile.getParentFile() != null) {
             outputFile.getParentFile().mkdirs();
@@ -354,7 +367,6 @@ public class HeadlessSlideRenderer {
             throws IOException {
         java.util.function.Consumer<SlideRenderer> paint = renderer -> {
             renderer.setStill(true);
-            renderer.setHidden(hidden);
             paintAction.accept(renderer);
         };
         return BACKEND == Backend.AWT

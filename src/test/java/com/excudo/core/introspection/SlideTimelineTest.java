@@ -89,6 +89,37 @@ public class SlideTimelineTest {
         assertNotEquals("gone", RED, end.getRGB(leavesX, y) & 0xFFFFFF);
     }
 
+    /** A motion path is written with a set of visibility too, and was taken for an entrance: the shape vanished at click 0. */
+    @Test
+    public void aShapeThatOnlyMovesIsThereFromTheStartAndEndsWhereItsPathDoes() throws Exception {
+        int target = box("9in"), mover = box("1in");
+        ok("{\"type\":\"set-style\",\"slideNumber\":1,\"targetSpid\":" + target + ",\"fillColor\":\"00FF00\"}");
+        ok("{\"type\":\"add-animation\",\"slideNumber\":1,\"targetSpid\":" + mover + ",\"animationType\":\"travel\",\"toSpid\":" + target + "}");
+        assertEquals("a path isn't an entrance", Set.of(), timeline().hiddenAfter(0));
+
+        int startX = (int) (2.0 / 13.333 * W), endX = (int) (10.0 / 13.333 * W), y = (int) (2.0 / 7.5 * H);
+        BufferedImage opening = render(0);
+        assertEquals("where it's laid out", RED, opening.getRGB(startX, y) & 0xFFFFFF);
+        assertEquals(0x00FF00, opening.getRGB(endX, y) & 0xFFFFFF);
+        BufferedImage after = render(1);
+        assertNotEquals("it has left", RED, after.getRGB(startX, y) & 0xFFFFFF);
+        assertEquals("and is on the shape it travelled to", RED, after.getRGB(endX, y) & 0xFFFFFF);
+    }
+
+    @Test
+    public void colourChangesShowOnceTheirClickHasPlayed() throws Exception {
+        int filled = box("1in"), lettered = box("5in");
+        ok("{\"type\":\"add-animation\",\"slideNumber\":1,\"targetSpid\":" + filled + ",\"animationType\":\"fill-color-change\",\"color\":\"0000FF\"}");
+        ok("{\"type\":\"add-animation\",\"slideNumber\":1,\"targetSpid\":" + lettered + ",\"animationType\":\"font-color-change\",\"color\":\"FFFF00\"}");
+        int x = (int) (2.0 / 13.333 * W), x2 = (int) (5.2 / 13.333 * W), y = (int) (2.0 / 7.5 * H);
+        assertEquals(RED, render(0).getRGB(x, y) & 0xFFFFFF);
+        BufferedImage one = render(1);
+        assertEquals("its fill is the colour it changed to", 0x0000FF, one.getRGB(x, y) & 0xFFFFFF);
+        assertEquals("the second hasn't played", RED, one.getRGB(x2, y) & 0xFFFFFF);
+        assertEquals("a font colour change leaves the fill alone", RED, render(2).getRGB(x2, y) & 0xFFFFFF);
+        assertEquals("every shape at once is the slide as it's laid out", RED, render(null).getRGB(x, y) & 0xFFFFFF);
+    }
+
     @Test
     public void aShapeInAHiddenGroupIsHiddenWithIt() throws Exception {
         int a = box("1in"), b = box("4in");

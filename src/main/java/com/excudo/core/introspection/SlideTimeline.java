@@ -1,6 +1,8 @@
 package com.excudo.core.introspection;
 
+import com.excudo.core.model.SlideSize;
 import com.excudo.core.utils.Dom;
+import com.excudo.core.utils.XMLConstants;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -13,20 +15,27 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Which shapes a slide shows as its clicks go by, read from its main
- * animation sequence. Every effect that shows or hides a shape does it
- * with a set of style.visibility; the timeline replays those sets.
+ * What a slide looks like as its clicks go by, read from its main animation
+ * sequence: which shapes show, and where a motion path, a colour change, a
+ * grow, a spin or a transparency effect has left them.
  *
  * <p>Click 0 is the slide as it opens: effects set to start with the slide
  * have played, and a shape whose first effect is an entrance is hidden, as
  * PowerPoint shows it. After click N, every effect of clicks 1 to N has
- * finished. Effects on one paragraph of a shape are left out (the shape
- * shows whole), and so are sequences started by clicking a shape.
+ * finished. What an effect is goes by its class (entrance, exit, path,
+ * emphasis), as PowerPoint decides it: a motion path is written with a set
+ * of visibility too, and isn't an entrance for that.
+ *
+ * <p>Left out: effects on one paragraph of a shape (the shape shows whole),
+ * sequences started by clicking a shape, and effects that undo themselves
+ * (auto-reverse, or not held at their end).
  */
 public final class SlideTimeline {
 
-    /** One set of a shape's visibility. */
-    private record Step(int click, int spid, boolean visible) {}
+    private enum Kind { SHOW, HIDE, MOVE, FILL, LINE, TEXT, OPACITY, SCALE, TURN }
+
+    /** One effect on a whole shape: x and y are a move or scale, colour a hex, amount an opacity or an angle. */
+    private record Step(int click, int spid, Kind kind, double x, double y, String colour, double amount) {}
 
     private final List<Step> steps = new ArrayList<>();
     private int clicks;
@@ -39,8 +48,11 @@ public final class SlideTimeline {
         if (main == null) return timeline;
         for (Element group : Dom.children(Dom.child(main, "childTnLst"), "par")) {
             if (!startsWithTheSlide(group)) timeline.clicks++;
-            NodeList sets = group.getElementsByTagNameNS("*", "set");
-            for (int i = 0; i < sets.getLength(); i++) timeline.read((Element) sets.item(i));
+            NodeList cTns = group.getElementsByTagNameNS("*", "cTn");
+            for (int i = 0; i < cTns.getLength(); i++) {
+                Element effect = (Element) cTns.item(i);
+                if (effect.hasAttribute("presetClass")) timeline.read(effect);
+            }
         }
         return timeline;
     }
@@ -53,28 +65,169 @@ public final class SlideTimeline {
     /** The shapes not showing once {@code click} clicks have played (0: as the slide opens). */
     public Set<Integer> hiddenAfter(int click) {
         Map<Integer, Boolean> visible = new LinkedHashMap<>();
-        // A shape that's first shown by an effect isn't there until then
-        for (Step s : steps) visible.putIfAbsent(s.spid(), !s.visible());
+        // A shape whose first effect brings it in isn't there until then
         for (Step s : steps) {
-            if (s.click() <= click) visible.put(s.spid(), s.visible());
+            if (s.kind() == Kind.SHOW || s.kind() == Kind.HIDE) visible.putIfAbsent(s.spid(), s.kind() == Kind.HIDE);
+        }
+        for (Step s : steps) {
+            if (s.click() > click) continue;
+            if (s.kind() == Kind.SHOW) visible.put(s.spid(), true);
+            if (s.kind() == Kind.HIDE) visible.put(s.spid(), false);
         }
         Set<Integer> hidden = new HashSet<>();
         visible.forEach((spid, shown) -> { if (!shown) hidden.add(spid); });
         return hidden;
     }
 
-    private void read(Element set) {
-        Element attrName = Dom.descendant(set, "attrName");
-        if (attrName == null || !"style.visibility".equals(attrName.getTextContent().trim())) return;
-        Element target = Dom.descendant(set, "spTgt");
-        Element to = Dom.descendant(Dom.child(set, "to"), "strVal");
-        if (target == null || to == null) return;
-        if (!Dom.children(target).isEmpty()) return; // one paragraph or a text range, not the shape
-        try {
-            steps.add(new Step(clicks, Integer.parseInt(target.getAttribute("spid")), "visible".equals(to.getAttribute("val"))));
-        } catch (NumberFormatException ignored) {
-            // not a shape id: nothing to show or hide
+    /**
+     * Change {@code copy}, a copy of the slide this timeline was read from,
+     * into the slide as it stands after {@code click} clicks: hidden shapes
+     * taken out, moved shapes where their paths end, recoloured, resized and
+     * turned shapes as their effects left them.
+     */
+    public void applyTo(Document copy, int click, SlideSize slide) {
+        Map<Integer, Element> shapes = shapesById(copy);
+        for (int spid : hiddenAfter(click)) {
+            Element shape = shapes.remove(spid);
+            if (shape != null && shape.getParentNode() != null) shape.getParentNode().removeChild(shape);
         }
+        // A motion path starts from where the shape is laid out, so of several the last one played decides
+        Map<Integer, Step> moves = new LinkedHashMap<>();
+        for (Step s : steps) {
+            if (s.click() > click) continue;
+            Element shape = shapes.get(s.spid());
+            if (shape == null) continue;
+            switch (s.kind()) {
+                case MOVE -> moves.put(s.spid(), s);
+                case FILL -> ShapePaint.fill(shape, s.colour());
+                case LINE -> ShapePaint.line(shape, s.colour());
+                case TEXT -> ShapePaint.text(shape, s.colour());
+                case OPACITY -> ShapePaint.opacity(shape, s.amount());
+                case SCALE -> ShapePaint.scale(shape, s.x(), s.y());
+                case TURN -> ShapePaint.turn(shape, s.amount());
+                default -> { /* showing and hiding are done above */ }
+            }
+        }
+        for (Step s : moves.values()) {
+            ShapePaint.move(shapes.get(s.spid()), Math.round(s.x() * slide.width()), Math.round(s.y() * slide.height()));
+        }
+    }
+
+    private void read(Element effect) {
+        Integer spid = wholeShapeTarget(effect);
+        if (spid == null) return;
+        String kind = effect.getAttribute("presetClass");
+        if (kind.equals("entr")) {
+            steps.add(new Step(clicks, spid, Kind.SHOW, 0, 0, null, 0));
+        } else if (kind.equals("exit")) {
+            steps.add(new Step(clicks, spid, Kind.HIDE, 0, 0, null, 0));
+        } else if (kind.equals("path")) {
+            Element motion = Dom.descendant(effect, "animMotion");
+            double[] end = motion == null || undoesItself(effect) ? null : endOf(motion.getAttribute("path"));
+            if (end != null) steps.add(new Step(clicks, spid, Kind.MOVE, end[0], end[1], null, 0));
+        } else if (kind.equals("emph") && !undoesItself(effect)) {
+            readEmphasis(effect, spid);
+        }
+    }
+
+    private void readEmphasis(Element effect, int spid) {
+        Map<String, String> colours = new LinkedHashMap<>();
+        NodeList changes = effect.getElementsByTagNameNS("*", "animClr");
+        for (int i = 0; i < changes.getLength(); i++) {
+            Element change = (Element) changes.item(i);
+            Element attribute = Dom.descendant(change, "attrName");
+            Element to = Dom.descendant(Dom.child(change, "to"), "srgbClr");
+            if (attribute != null && to != null) colours.put(attribute.getTextContent().trim(), to.getAttribute("val"));
+        }
+        // A font colour change is written with a fill colour too, which isn't the shape's fill
+        if (colours.containsKey("style.color")) {
+            steps.add(new Step(clicks, spid, Kind.TEXT, 0, 0, colours.get("style.color"), 0));
+        } else if (colours.containsKey("fillcolor")) {
+            steps.add(new Step(clicks, spid, Kind.FILL, 0, 0, colours.get("fillcolor"), 0));
+        }
+        if (colours.containsKey("stroke.color")) {
+            steps.add(new Step(clicks, spid, Kind.LINE, 0, 0, colours.get("stroke.color"), 0));
+        }
+        NodeList sets = effect.getElementsByTagNameNS("*", "set");
+        for (int i = 0; i < sets.getLength(); i++) {
+            Element attribute = Dom.descendant((Element) sets.item(i), "attrName");
+            Element to = Dom.descendant(Dom.child((Element) sets.item(i), "to"), "strVal");
+            if (attribute == null || to == null || !"style.opacity".equals(attribute.getTextContent().trim())) continue;
+            try {
+                steps.add(new Step(clicks, spid, Kind.OPACITY, 0, 0, null, Double.parseDouble(to.getAttribute("val"))));
+            } catch (NumberFormatException ignored) {
+                // not a number: no opacity to apply
+            }
+        }
+        Element scale = Dom.descendant(effect, "animScale");
+        Element by = scale == null ? null : Dom.child(scale, "by");
+        if (by != null) {
+            try {
+                steps.add(new Step(clicks, spid, Kind.SCALE, Integer.parseInt(by.getAttribute("x")) / 100000.0,
+                    Integer.parseInt(by.getAttribute("y")) / 100000.0, null, 0));
+            } catch (NumberFormatException ignored) {
+                // no factor: nothing to scale by
+            }
+        }
+        Element turn = Dom.descendant(effect, "animRot");
+        if (turn != null && !turn.getAttribute("by").isEmpty()) {
+            try {
+                steps.add(new Step(clicks, spid, Kind.TURN, 0, 0, null, Long.parseLong(turn.getAttribute("by"))));
+            } catch (NumberFormatException ignored) {
+                // no angle: nothing to turn by
+            }
+        }
+    }
+
+    /** The shape an effect is on, or null when it's on part of one (a paragraph, a text range). */
+    private static Integer wholeShapeTarget(Element effect) {
+        Element target = Dom.descendant(effect, "spTgt");
+        if (target == null || !Dom.children(target).isEmpty()) return null;
+        try {
+            return Integer.parseInt(target.getAttribute("spid"));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** Whether the effect plays back to where it started, or isn't held once it ends. */
+    private static boolean undoesItself(Element effect) {
+        if ("1".equals(effect.getAttribute("autoRev"))) return true;
+        NodeList inner = effect.getElementsByTagNameNS("*", "cTn");
+        for (int i = 0; i < inner.getLength(); i++) {
+            if ("1".equals(((Element) inner.item(i)).getAttribute("autoRev"))) return true;
+        }
+        return !effect.getAttribute("fill").isEmpty() && !"hold".equals(effect.getAttribute("fill"));
+    }
+
+    /** Where a motion path ends, as fractions of the slide's width and height; null if it has no points. */
+    private static double[] endOf(String path) {
+        double[] end = null;
+        String[] tokens = path.trim().split("[\\s,]+");
+        for (int i = 0; i + 1 < tokens.length; i++) {
+            try {
+                double x = Double.parseDouble(tokens[i]), y = Double.parseDouble(tokens[i + 1]);
+                end = new double[] {x, y};
+                i++;
+            } catch (NumberFormatException e) {
+                // a command letter: the numbers after it are read on the next turns
+            }
+        }
+        return end;
+    }
+
+    private static Map<Integer, Element> shapesById(Document slide) {
+        Map<Integer, Element> shapes = new LinkedHashMap<>();
+        NodeList ids = slide.getElementsByTagNameNS(XMLConstants.PRESENTATION_NS, "cNvPr");
+        for (int i = 0; i < ids.getLength(); i++) {
+            Element id = (Element) ids.item(i);
+            try {
+                shapes.put(Integer.parseInt(id.getAttribute("id")), (Element) id.getParentNode().getParentNode());
+            } catch (NumberFormatException ignored) {
+                // no usable id: nothing can target it
+            }
+        }
+        return shapes;
     }
 
     private static Element mainSequence(Document slide) {
