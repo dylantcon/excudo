@@ -97,14 +97,44 @@ final class RoutedArrows {
             }
             Element xml = shape.getXmlElement();
             before.keep(xml);
+            com.excudo.core.model.AnimationType drewFrom = AddAnimationCommand.drawWipe(slide, arrow, orchestrator);
             redraw(xml, (ShapeGeometry) routed[0], (String) routed[1]);
             orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slide));
+            pointDraws(orchestrator, slide, arrow, drewFrom, AddAnimationCommand.drawWipe(slide, arrow, orchestrator), before);
             notes.add("NOTE: the arrow SPID " + arrow + " was routed again to follow.");
         }
         return () -> {
             before.restore();
             orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slide));
         };
+    }
+
+    /**
+     * A draw animation is a wipe from the edge the line starts at. When the
+     * new route starts another way, wipes on the arrow that drew the old
+     * route from its start are turned to draw the new one from its start. A
+     * wipe set some other way (drawn backwards on purpose) is left.
+     */
+    private static void pointDraws(PPTXOrchestrator orchestrator, int slide, int arrow,
+                                   com.excudo.core.model.AnimationType was, com.excudo.core.model.AnimationType now,
+                                   ElementUndo.Many before) {
+        if (was == now) return;
+        org.w3c.dom.Document dom = orchestrator.getContext().map(c -> c.getDocument().getSlideDocument(slide)).orElse(null);
+        Element timing = dom == null ? null : Dom.child(dom.getDocumentElement(), "timing");
+        if (timing == null) return;
+        String oldFilter = com.excudo.xml.writers.animations.concrete.WipeAnimationFactory.wipeFilter(was);
+        org.w3c.dom.NodeList effects = timing.getElementsByTagNameNS("*", "cTn");
+        for (int i = 0; i < effects.getLength(); i++) {
+            Element effect = (Element) effects.item(i);
+            if (!"entr".equals(effect.getAttribute("presetClass"))) continue;
+            Element target = Dom.descendant(effect, "spTgt");
+            Element wipe = Dom.descendant(effect, "animEffect");
+            if (target == null || wipe == null || !String.valueOf(arrow).equals(target.getAttribute("spid"))
+                    || !oldFilter.equals(wipe.getAttribute("filter"))) continue;
+            before.keep(timing);
+            wipe.setAttribute("filter", com.excudo.xml.writers.animations.concrete.WipeAnimationFactory.wipeFilter(now));
+            effect.setAttribute("presetSubtype", String.valueOf(now.getPresetSubtype()));
+        }
     }
 
     /** Give the arrow a new box and path, leaving everything else about it. */

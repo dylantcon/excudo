@@ -77,7 +77,7 @@ public class AddConnectorCommand extends AbstractCommand implements com.excudo.c
             + "every shape in the way, with rounded corners (cornerRadius): for diagrams whose arrows mustn't "
             + "cross a box. A routed connector is drawn as its own path; move-shape, resize-shape, "
             + "rotate-shape and arrange route it again when a shape it joins changes (PowerPoint itself "
-            + "won't move it). A draw animation on it keeps the direction it had.")
+            + "won't move it); a draw animation on it turns to draw the new route from its start.")
         .parameter(SLIDE)
         .parameter(TYPE)
         .parameter(X)

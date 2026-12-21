@@ -50,7 +50,7 @@ public class WipeAnimationFactory extends AbstractEffectAnimationFactory {
     @Override
     protected Element createAnimationEffect(Document document, AnimationBinding binding) {
         // PowerPoint encodes direction in filter attribute for wipe animations
-        String filter = getWipeFilter(binding.getAnimationType());
+        String filter = wipeFilter(binding.getAnimationType());
         String transition = binding.isEntranceAnimation() ? "in" : "out";
         
         Element animEffect = document.createElementNS(PRESENTATION_NS, "p:animEffect");
@@ -71,7 +71,7 @@ public class WipeAnimationFactory extends AbstractEffectAnimationFactory {
      * @param animationType The wipe animation type
      * @return The filter string for PowerPoint OOXML
      */
-    private String getWipeFilter(AnimationType animationType) {
+    public static String wipeFilter(AnimationType animationType) {
         switch (animationType) {
             case WIPE_LEFT:
                 return "wipe(left)";

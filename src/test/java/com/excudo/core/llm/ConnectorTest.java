@@ -101,6 +101,35 @@ public class ConnectorTest {
         assertTrue("a resize is followed too", endsOn(arrow, a, b));
     }
 
+    /** A draw is a wipe from the edge the line starts at; after a re-route it revealed the arrow from the wrong edge. */
+    @Test
+    public void aDrawOnAReRoutedArrowStartsWhereTheNewRouteDoes() {
+        int a = rect("1in", "1in"), b = rect("8in", "1in"), c = rect("8in", "5in");
+        int drawn = connect("{\"connectorType\":\"routed\",\"fromSpid\":" + a + ",\"toSpid\":" + b + "}");
+        int backwards = connect("{\"connectorType\":\"routed\",\"fromSpid\":" + a + ",\"toSpid\":" + c + "}");
+        ok("{\"type\":\"add-animation\",\"slideNumber\":1,\"targetSpid\":" + drawn + ",\"animationType\":\"draw\"}");
+        ok("{\"type\":\"add-animation\",\"slideNumber\":1,\"targetSpid\":" + backwards + ",\"animationType\":\"wipe-up\"}");
+        assertEquals("left to right", "wipe(left)", wipeOn(drawn));
+        String reversed = wipeOn(backwards);
+
+        // b goes below a: the arrow now runs down
+        ok("{\"type\":\"move-shape\",\"slideNumber\":1,\"targetSpid\":" + b + ",\"x\":\"1in\",\"y\":\"4in\"}");
+        assertEquals("top to bottom", "wipe(up)", wipeOn(drawn));
+        ok("{\"type\":\"move-shape\",\"slideNumber\":1,\"targetSpid\":" + c + ",\"x\":\"8in\",\"y\":\"1in\"}");
+        assertEquals("a wipe that wasn't a draw is left as it was set", reversed, wipeOn(backwards));
+    }
+
+    private String wipeOn(int spid) {
+        org.w3c.dom.NodeList effects = slide(1).getElementsByTagNameNS("*", "animEffect");
+        for (int i = 0; i < effects.getLength(); i++) {
+            Element e = (Element) effects.item(i);
+            if (String.valueOf(spid).equals(((Element) e.getElementsByTagNameNS("*", "spTgt").item(0)).getAttribute("spid"))) {
+                return e.getAttribute("filter");
+            }
+        }
+        throw new AssertionError("no wipe on " + spid);
+    }
+
     @Test
     public void aRoutedArrowFollowsAGroupItsShapeIsIn() {
         int a = rect("1in", "1in"), label = rect("1in", "2.2in"), b = rect("8in", "4in");
