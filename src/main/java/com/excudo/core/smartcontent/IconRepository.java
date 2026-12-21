@@ -601,7 +601,8 @@ public class IconRepository {
     /**
      * Search Iconify for icons in one style, one icon set at a time: the
      * first set with a match wins, so icons don't mix styles. The query is
-     * tried as written and lemmatized ("apps" and "app"). Icons whose name
+     * tried as written and lemmatized ("apps" and "app"), then, if no set has
+     * it, under the names in {@link IconSynonyms}. Icons whose name
      * is the query rank first. Mixing every set Iconify has gave carbon's
      * "app" icon, which draws the letters APP, and a mix of filled and
      * outline icons on one slide.
@@ -610,6 +611,17 @@ public class IconRepository {
         Set<String> queries = new LinkedHashSet<>();
         queries.add(asWritten.toLowerCase());
         queries.add(lemma.toLowerCase());
+        List<IconAsset> found = searchIconSets(queries, maxResults, style);
+        if (!found.isEmpty()) return found;
+        // Nothing under that name: try the name the icon sets use for it
+        Set<String> others = new LinkedHashSet<>();
+        for (String q : queries) others.addAll(IconSynonyms.of(q));
+        others.removeAll(queries);
+        return others.isEmpty() ? found : searchIconSets(others, maxResults, style);
+    }
+
+    /** The first icon set with a match for any of the queries, ranked. */
+    private List<IconAsset> searchIconSets(Set<String> queries, int maxResults, IconStyle style) {
         for (String set : ICON_SETS) {
             Map<String, IconAsset> found = new LinkedHashMap<>();
             for (String q : queries) {
