@@ -455,6 +455,83 @@ public class RealDeckFindingsTest {
         return !out.startsWith("OK") && out.contains("has none yet");
     }
 
+    /**
+     * A failed batch is undone newest first. Undoing a shape's removal swapped in a new timing
+     * element, and undoing an effect's removal then put the old one back beside it: every effect
+     * twice, ids repeated, removed effects back. Each command's own undo passed; only the two in
+     * a row broke.
+     */
+    @Test
+    public void aFailedBatchLeavesTheAnimationsAsTheyWere() {
+        int[] s = {box("1in", "1in"), box("3in", "1in"), box("5in", "1in"), box("7in", "1in")};
+        fade(s[0], "on-click", 500, ""); fade(s[1], "after-previous", 500, ""); fade(s[2], "on-click", 500, "");
+        ok("{\"type\":\"add-animation\",\"slideNumber\":1,\"targetSpid\":" + s[3] + ",\"animationType\":\"travel\",\"toSpid\":" + s[0] + "}");
+        List<Integer> ids = effects();
+        String before = com.excudo.core.utils.Dom.toXml(doc().getXmlPart("ppt/slides/slide1.xml"));
+
+        String[] batches = {
+            // the one that broke: an effect removed, then a shape removed, then a failure
+            "{\"type\":\"pulse-glow\",\"slideNumber\":1,\"targetSpid\":" + s[0] + ",\"color\":\"58A6FF\"},"
+                + "{\"type\":\"remove-animation\",\"slideNumber\":1,\"timingNodeId\":" + ids.get(2) + "},"
+                + "{\"type\":\"remove-shape\",\"slideNumber\":1,\"targetSpid\":" + s[1] + "},",
+            // every kind of timing change in one go, with a move put in ahead of another
+            "{\"type\":\"update-animation\",\"slideNumber\":1,\"timingNodeId\":" + ids.get(0) + ",\"property\":\"duration\",\"value\":\"900\"},"
+                + "{\"type\":\"add-animation\",\"slideNumber\":1,\"targetSpid\":" + s[3] + ",\"animationType\":\"travel\",\"toSpid\":" + s[2]
+                + ",\"beforeAnimationId\":" + ids.get(3) + "},"
+                + "{\"type\":\"remove-animation\",\"slideNumber\":1,\"timingNodeId\":" + ids.get(1) + "},"
+                + "{\"type\":\"remove-shape\",\"slideNumber\":1,\"targetSpid\":" + s[2] + "},"
+                + "{\"type\":\"remove-animation\",\"slideNumber\":1,\"timingNodeId\":" + ids.get(0) + "},",
+        };
+        for (String batch : batches) {
+            com.google.gson.JsonObject input = new com.google.gson.JsonObject();
+            input.addProperty("commands", "[" + batch
+                + "{\"type\":\"move-shape\",\"slideNumber\":1,\"targetSpid\":999,\"x\":\"1in\",\"y\":\"1in\"}]");
+            String out = dispatcher.dispatch("execute_commands", input.toString());
+            assertTrue(out, out.startsWith("FAILED") && out.contains("Nothing was applied"));
+            assertEquals("the slide is as it was", before, com.excudo.core.utils.Dom.toXml(doc().getXmlPart("ppt/slides/slide1.xml")));
+            assertEquals(List.of(), com.excudo.core.model.PackageIntegrityValidator.validate(doc()));
+        }
+    }
+
+    /** A save refused for what PowerPoint would repair said "Problems:" and then nothing: only the first line was kept. */
+    @Test
+    public void aRefusedSaveSaysWhatIsWrong() throws Exception {
+        fade(box("1in", "1in"), "on-click", 500, "");
+        org.w3c.dom.Document slide = doc().getXmlPart("ppt/slides/slide1.xml");
+        Element timing = (Element) slide.getElementsByTagNameNS("*", "timing").item(0);
+        // the damage the rollback did: a second copy of the timing
+        timing.getParentNode().insertBefore(timing.cloneNode(true), timing);
+        try {
+            doc().save(new java.io.ByteArrayOutputStream());
+            fail("a slide with two timings must not be saved");
+        } catch (java.io.IOException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("Problems:\n  - "));
+        }
+
+        // and a failure that says more than one line reaches the agent whole
+        com.excudo.core.commands.CommandClassRegistry.registerCommandClass(FailsInLinesCommand.class);
+        com.google.gson.JsonObject input = new com.google.gson.JsonObject();
+        input.addProperty("commands", "[{\"type\":\"fails-in-lines\"}]");
+        String said = dispatcher.dispatch("execute_commands", input.toString());
+        assertTrue(said, said.startsWith("FAILED") && said.contains("Problems:"));
+        assertTrue("with the lines under it: " + said, said.contains("\n  - the first") && said.contains("\n  - the second"));
+        assertTrue("and still what to do next: " + said, said.contains("Nothing was applied"));
+    }
+
+    /** Fails the way a refused save does: a heading, then a line for each reason. */
+    public static final class FailsInLinesCommand extends com.excudo.core.commands.AbstractCommand {
+        public static final com.excudo.core.parsing.CommandSchema SCHEMA = com.excudo.core.parsing.CommandSchema.builder()
+            .description("test stub").llmEnabled(true).llmDescription("test stub").build();
+
+        public static com.excudo.core.commands.Command fromParameters(com.excudo.core.parsing.CommandParameters p,
+                                                                      com.excudo.core.commands.CommandContext ctx) {
+            return new FailsInLinesCommand();
+        }
+
+        @Override protected Undo apply() { throw new IllegalStateException("Refused. Problems:\n  - the first\n  - the second"); }
+        @Override public String getDescription() { return "fail in lines"; }
+    }
+
     private List<Integer> targets() {
         List<Integer> out = new java.util.ArrayList<>();
         NodeList cTns = doc().getXmlPart("ppt/slides/slide1.xml").getElementsByTagNameNS("*", "cTn");

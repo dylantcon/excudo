@@ -103,6 +103,7 @@ public final class MotionPaths {
         org.w3c.dom.Document dom = orchestrator.getContext().map(c -> c.getDocument().getSlideDocument(slide)).orElse(null);
         if (dom == null) return null;
         java.util.List<Element> paths = new java.util.ArrayList<>();
+        java.util.List<String> ids = new java.util.ArrayList<>();
         org.w3c.dom.NodeList cTns = dom.getElementsByTagNameNS("*", "cTn");
         int added = -1;
         for (int i = 0; i < cTns.getLength(); i++) {
@@ -113,6 +114,7 @@ public final class MotionPaths {
             if (target == null || motion == null || !String.valueOf(spid).equals(target.getAttribute("spid"))) continue;
             if (String.valueOf(newEffectId).equals(effect.getAttribute("id"))) added = paths.size();
             paths.add(motion);
+            ids.add(effect.getAttribute("id"));
         }
         if (added < 0 || added + 1 >= paths.size()) return null;
         Element next = paths.get(added + 1);
@@ -129,8 +131,17 @@ public final class MotionPaths {
         tokens[2] = TravelPath.num(now[1]);
         next.setAttribute("path", String.join(" ", tokens) + " ");
         orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slide));
+        // Found again by its id when the time comes: an undo in between may have rebuilt the timing
+        String nextId = ids.get(added + 1);
         return () -> {
-            next.setAttribute("path", before);
+            org.w3c.dom.Document then = orchestrator.getContext().map(c -> c.getDocument().getSlideDocument(slide)).orElse(null);
+            org.w3c.dom.NodeList all = then == null ? null : then.getElementsByTagNameNS("*", "cTn");
+            for (int i = 0; all != null && i < all.getLength(); i++) {
+                Element effect = (Element) all.item(i);
+                Element motion = nextId.equals(effect.getAttribute("id")) && effect.hasAttribute("presetClass")
+                    ? Dom.descendant(effect, "animMotion") : null;
+                if (motion != null) motion.setAttribute("path", before);
+            }
             orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slide));
         };
     }

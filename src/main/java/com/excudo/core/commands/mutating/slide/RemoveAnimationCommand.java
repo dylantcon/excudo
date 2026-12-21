@@ -56,9 +56,7 @@ public class RemoveAnimationCommand extends AbstractCommand {
     private final int slideNumber;
     private final int timingNodeId;
     private final PPTXOrchestrator orchestrator;
-    private org.w3c.dom.Element timing;
-    private org.w3c.dom.Node slide, afterTiming;
-    private com.excudo.core.commands.ElementUndo timingBefore;
+    private com.excudo.core.commands.SlideTimingUndo timingBefore;
     /** The removed effect, captured before removal so undo can re-add it. */
     private AnimationBinding removedBinding = null;
 
@@ -82,13 +80,7 @@ public class RemoveAnimationCommand extends AbstractCommand {
         try {
             logger.debug("Removing animation: slide " + slideNumber + ", timingNodeId " + timingNodeId);
             AnimationBinding before = findBinding();
-            org.w3c.dom.Document slideDoc = orchestrator.getContext().map(c -> c.getDocument())
-                .map(d -> d.getSlideDocument(slideNumber)).orElse(null);
-            org.w3c.dom.NodeList timings = slideDoc == null ? null : slideDoc.getElementsByTagNameNS("*", "timing");
-            timing = timings == null ? null : (org.w3c.dom.Element) timings.item(0);
-            timingBefore = com.excudo.core.commands.ElementUndo.of(timing);
-            slide = timing == null ? null : timing.getParentNode();
-            afterTiming = timing == null ? null : timing.getNextSibling();
+            timingBefore = com.excudo.core.commands.SlideTimingUndo.of(orchestrator, slideNumber);
 
             ExecutionResult<Void> result = orchestrator.removeAnimation(slideNumber, timingNodeId);
 
@@ -125,22 +117,9 @@ public class RemoveAnimationCommand extends AbstractCommand {
         return null;
     }
 
+    /** The timing exactly as it was: the effect back in its place, in its click and its block. */
     private void revert() {
-        if (timingBefore != null) {
-            // Removing a slide's last effect takes its whole timing off
-            if (timing.getParentNode() == null) slide.insertBefore(timing, afterTiming);
-            timingBefore.restore();
-            orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slideNumber));
-            removedBinding = null;
-            return;
-        }
-        AnimationBinding.Builder restore = AnimationBinding.builder(removedBinding);
-        String dur = removedBinding.getDuration();
-        if (dur != null && !dur.isEmpty() && dur.chars().allMatch(Character::isDigit)
-                && removedBinding.getEffectParam(AnimationBinding.PARAM_DURATION_MS) == null) {
-            restore.effectParam(AnimationBinding.PARAM_DURATION_MS, dur);
-        }
-        AddAnimationCommand.fromBinding(slideNumber, restore.build(), orchestrator, null).execute();
+        timingBefore.restore();
         removedBinding = null;
     }
 

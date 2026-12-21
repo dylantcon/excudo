@@ -25,7 +25,10 @@ import java.util.Map;
  * because the whole script rolls back through the runner's executed
  * list rather than per-command.
  */
-public class UpdateAnimationTimingCommand extends com.excudo.core.commands.SlideElementEditCommand {
+public class UpdateAnimationTimingCommand extends com.excudo.core.commands.AbstractCommand {
+
+    private final PPTXOrchestrator orchestrator;
+    private final int slideNumber;
 
     private final int timingNodeId;
     private final String newDuration;
@@ -34,27 +37,26 @@ public class UpdateAnimationTimingCommand extends com.excudo.core.commands.Slide
     public UpdateAnimationTimingCommand(int slideNumber, int timingNodeId,
                                         String newDuration, String newDelay,
                                         PPTXOrchestrator orchestrator) {
-        super(slideNumber, orchestrator);
+        if (orchestrator == null) throw new IllegalArgumentException("PPTXOrchestrator cannot be null");
+        if (slideNumber <= 0) throw new IllegalArgumentException("Slide number must be positive");
         if (timingNodeId < 1) throw new IllegalArgumentException("Timing node ID must be positive");
+        this.slideNumber = slideNumber;
+        this.orchestrator = orchestrator;
         this.timingNodeId = timingNodeId;
         this.newDuration = newDuration;
         this.newDelay = newDelay;
     }
 
     @Override
-    protected org.w3c.dom.Element target() {
-        org.w3c.dom.Document slide = slide();
-        org.w3c.dom.NodeList timing = slide == null ? null : slide.getElementsByTagNameNS("*", "timing");
-        return timing == null || timing.getLength() == 0 ? null : (org.w3c.dom.Element) timing.item(0);
-    }
-
-    @Override
-    protected void edit() {
+    protected Undo apply() {
         Map<String, String> props = new HashMap<>();
         if (newDuration != null) props.put("duration", newDuration);
         if (newDelay != null)    props.put("delay", newDelay);
-        if (props.isEmpty()) return; // nothing to change
-        check(orchestrator.updateAnimation(slideNumber, timingNodeId, props), "Failed to update the animation");
+        com.excudo.core.commands.SlideTimingUndo before = com.excudo.core.commands.SlideTimingUndo.of(orchestrator, slideNumber);
+        if (!props.isEmpty()) {
+            check(orchestrator.updateAnimation(slideNumber, timingNodeId, props), "Failed to update the animation");
+        }
+        return before::restore;
     }
 
     @Override

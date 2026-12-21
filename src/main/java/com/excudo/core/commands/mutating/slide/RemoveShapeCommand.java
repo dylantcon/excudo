@@ -52,7 +52,7 @@ public class RemoveShapeCommand extends AbstractCommand {
     private org.w3c.dom.Node capturedParent;
     private org.w3c.dom.Node capturedNext;
     /** The slide's timeline before removal: removing a shape removes its animations too. */
-    private org.w3c.dom.Element capturedTiming = null;
+    private com.excudo.core.commands.SlideTimingUndo timingBefore;
 
     public RemoveShapeCommand(int slideNumber, int spid, PPTXOrchestrator orchestrator) {
         if (orchestrator == null) {
@@ -83,8 +83,7 @@ public class RemoveShapeCommand extends AbstractCommand {
             .map(r -> r.getShape(spid)).map(com.excudo.core.model.SlideShape::getXmlElement).orElse(null);
         capturedParent = live == null ? null : live.getParentNode();
         capturedNext = live == null ? null : live.getNextSibling();
-        org.w3c.dom.Element timing = timingOf(slideDom());
-        capturedTiming = timing == null ? null : (org.w3c.dom.Element) timing.cloneNode(true);
+        timingBefore = com.excudo.core.commands.SlideTimingUndo.of(orchestrator, slideNumber);
 
         // Now remove
         ExecutionResult<Void> removeResult = orchestrator.removeShape(slideNumber, spid);
@@ -107,7 +106,7 @@ public class RemoveShapeCommand extends AbstractCommand {
         // stood instead, in its group and its place in the stack (undo runs last-first,
         // so the node that followed it is still there)
         putBackInPlace();
-        restoreTiming();
+        timingBefore.restore();
     }
 
     private org.w3c.dom.Document slideDom() {
@@ -118,15 +117,7 @@ public class RemoveShapeCommand extends AbstractCommand {
             .orElse(null);
     }
 
-    private static org.w3c.dom.Element timingOf(org.w3c.dom.Document dom) {
-        if (dom == null) return null;
-        for (org.w3c.dom.Node n = dom.getDocumentElement().getFirstChild(); n != null; n = n.getNextSibling()) {
-            if (n instanceof org.w3c.dom.Element e && "timing".equals(e.getLocalName())) return e;
-        }
-        return null;
-    }
-
-    /** Put back the timeline as it was, animations of the removed shape included. */
+    /** Put the restored shape back where it stood: its group and its place in the stack. */
     private void putBackInPlace() {
         if (capturedParent == null) return;
         org.w3c.dom.Document slide = slideDom();
@@ -143,26 +134,6 @@ public class RemoveShapeCommand extends AbstractCommand {
         boolean nextStillThere = capturedNext != null && capturedNext.getParentNode() == capturedParent;
         capturedParent.insertBefore(restored, nextStillThere ? capturedNext : null);
         orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slideNumber));
-    }
-
-    private void restoreTiming() {
-        if (capturedTiming == null) return;
-        org.w3c.dom.Document dom = slideDom();
-        if (dom == null) return;
-        org.w3c.dom.Element root = dom.getDocumentElement();
-        org.w3c.dom.Element current = timingOf(dom);
-        org.w3c.dom.Element restored = (org.w3c.dom.Element) capturedTiming.cloneNode(true);
-        if (current != null) {
-            root.replaceChild(restored, current);
-        } else {
-            // p:timing sits after p:transition and before p:extLst
-            org.w3c.dom.Node before = null;
-            for (org.w3c.dom.Node n = root.getFirstChild(); n != null; n = n.getNextSibling()) {
-                if (n instanceof org.w3c.dom.Element e && "extLst".equals(e.getLocalName())) before = e;
-            }
-            root.insertBefore(restored, before);
-        }
-        orchestrator.getContext().get().getDocument().putSlideDocument(slideNumber, dom);
     }
 
     @Override

@@ -76,7 +76,7 @@ public class UpdateAnimationCommand extends AbstractCommand {
     private final String newValue;
     private final PPTXOrchestrator orchestrator;
     /** The property's value before execute, when it can be read back; enables undo. */
-    private com.excudo.core.commands.ElementUndo timingBefore;
+    private com.excudo.core.commands.SlideTimingUndo timingBefore;
     private String previousValue = null;
 
     public UpdateAnimationCommand(int slideNumber, int timingNodeId, String property,
@@ -110,11 +110,7 @@ public class UpdateAnimationCommand extends AbstractCommand {
                 + ", property=" + property + ", value=" + newValue);
 
             String before = readCurrentValue();
-            org.w3c.dom.Document slideDoc = orchestrator.getContext().map(c -> c.getDocument())
-                .map(d -> d.getSlideDocument(slideNumber)).orElse(null);
-            org.w3c.dom.NodeList timing = slideDoc == null ? null : slideDoc.getElementsByTagNameNS("*", "timing");
-            timingBefore = com.excudo.core.commands.ElementUndo.of(timing == null || timing.getLength() == 0
-                ? null : (org.w3c.dom.Element) timing.item(0));
+            timingBefore = com.excudo.core.commands.SlideTimingUndo.of(orchestrator, slideNumber);
             ExecutionResult<Void> result = orchestrator.updateAnimation(
                 slideNumber, timingNodeId, Map.of(property, newValue));
 
@@ -182,17 +178,7 @@ public class UpdateAnimationCommand extends AbstractCommand {
 
     private void revert() {
         // The timing exactly as it was: writing the old value back rewrote more than it had
-        if (timingBefore != null) {
-            timingBefore.restore();
-            orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slideNumber));
-        } else {
-            ExecutionResult<Void> result = orchestrator.updateAnimation(
-                slideNumber, timingNodeId, Map.of(property, previousValue));
-            if (!result.isSuccess()) {
-                throw new CommandExecutionException(getDescription(), "undo",
-                    "Failed to restore " + property + ": " + result.getMessage());
-            }
-        }
+        timingBefore.restore();
         previousValue = null;
     }
 

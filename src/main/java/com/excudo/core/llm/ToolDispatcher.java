@@ -1593,10 +1593,10 @@ public class ToolDispatcher {
      */
     private String batchFailure(int total, int failedAt, String details,
             List<Command> applied, List<String> appliedNames) {
-        String failure = "";
-        for (String line : details.split("\n")) {
-            if (line.startsWith("FAILED: ")) failure = line.substring("FAILED: ".length());
-        }
+        // The whole message, not its first line: a refused save lists its reasons on the lines after.
+        // (The batch stops at its first failure, so that is the last thing in the details.)
+        int at = details.lastIndexOf("FAILED: ");
+        String failure = at < 0 ? "" : details.substring(at + "FAILED: ".length()).strip();
         int notRun = total - failedAt;
         String after = notRun == 0 ? "" : notRun == 1 ? "the 1 after it wasn't run" : "the " + notRun + " after it weren't run";
         StringBuilder out = new StringBuilder("FAILED at #").append(failedAt).append(" of ").append(total)

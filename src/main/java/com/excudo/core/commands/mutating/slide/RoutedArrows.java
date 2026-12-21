@@ -82,6 +82,9 @@ final class RoutedArrows {
      */
     static AbstractCommand.Undo reroute(PPTXOrchestrator orchestrator, int slide, List<Integer> arrows, List<String> notes) {
         ElementUndo.Many before = new ElementUndo.Many();
+        // The slide's timing too, by copy: a draw on a re-routed arrow is turned to the new route
+        com.excudo.core.commands.SlideTimingUndo timingBefore = com.excudo.core.commands.SlideTimingUndo.of(orchestrator, slide);
+        boolean[] drawsTurned = {false};
         for (int arrow : arrows) {
             SlideShape shape = orchestrator.getShapeRegistry(slide).getData().map(r -> r.getShape(arrow)).orElse(null);
             Route route = shape == null ? null : Route.of(shape.getName());
@@ -100,11 +103,12 @@ final class RoutedArrows {
             com.excudo.core.model.AnimationType drewFrom = AddAnimationCommand.drawWipe(slide, arrow, orchestrator);
             redraw(xml, (ShapeGeometry) routed[0], (String) routed[1]);
             orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slide));
-            pointDraws(orchestrator, slide, arrow, drewFrom, AddAnimationCommand.drawWipe(slide, arrow, orchestrator), before);
+            drawsTurned[0] |= pointDraws(orchestrator, slide, arrow, drewFrom, AddAnimationCommand.drawWipe(slide, arrow, orchestrator));
             notes.add("NOTE: the arrow SPID " + arrow + " was routed again to follow.");
         }
         return () -> {
             before.restore();
+            if (drawsTurned[0]) timingBefore.restore();
             orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slide));
         };
     }
@@ -115,13 +119,13 @@ final class RoutedArrows {
      * route from its start are turned to draw the new one from its start. A
      * wipe set some other way (drawn backwards on purpose) is left.
      */
-    private static void pointDraws(PPTXOrchestrator orchestrator, int slide, int arrow,
-                                   com.excudo.core.model.AnimationType was, com.excudo.core.model.AnimationType now,
-                                   ElementUndo.Many before) {
-        if (was == now) return;
+    private static boolean pointDraws(PPTXOrchestrator orchestrator, int slide, int arrow,
+                                      com.excudo.core.model.AnimationType was, com.excudo.core.model.AnimationType now) {
+        if (was == now) return false;
         org.w3c.dom.Document dom = orchestrator.getContext().map(c -> c.getDocument().getSlideDocument(slide)).orElse(null);
         Element timing = dom == null ? null : Dom.child(dom.getDocumentElement(), "timing");
-        if (timing == null) return;
+        if (timing == null) return false;
+        boolean turned = false;
         String oldFilter = com.excudo.xml.writers.animations.concrete.WipeAnimationFactory.wipeFilter(was);
         org.w3c.dom.NodeList effects = timing.getElementsByTagNameNS("*", "cTn");
         for (int i = 0; i < effects.getLength(); i++) {
@@ -131,10 +135,11 @@ final class RoutedArrows {
             Element wipe = Dom.descendant(effect, "animEffect");
             if (target == null || wipe == null || !String.valueOf(arrow).equals(target.getAttribute("spid"))
                     || !oldFilter.equals(wipe.getAttribute("filter"))) continue;
-            before.keep(timing);
             wipe.setAttribute("filter", com.excudo.xml.writers.animations.concrete.WipeAnimationFactory.wipeFilter(now));
             effect.setAttribute("presetSubtype", String.valueOf(now.getPresetSubtype()));
+            turned = true;
         }
+        return turned;
     }
 
     /** Give the arrow a new box and path, leaving everything else about it. */

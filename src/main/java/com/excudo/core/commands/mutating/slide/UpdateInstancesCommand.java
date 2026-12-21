@@ -188,8 +188,7 @@ public class UpdateInstancesCommand extends AbstractCommand implements CreatesSh
 
         // What pointed at the old group points at the new one: effects, and routed arrows
         Element timing = timingOf(slide);
-        // A copy, not a hold on the element: undoing the removal below puts a new timing element in its place
-        Element timingBefore = timing == null ? null : (Element) timing.cloneNode(true);
+        com.excudo.core.commands.SlideTimingUndo timingBefore = com.excudo.core.commands.SlideTimingUndo.of(orchestrator, slide);
         if (timing != null) {
             NodeList all = timing.getElementsByTagNameNS("*", "*");
             for (int i = 0; i < all.getLength(); i++) {
@@ -197,11 +196,7 @@ public class UpdateInstancesCommand extends AbstractCommand implements CreatesSh
                 if (String.valueOf(old.spid()).equals(e.getAttribute("spid"))) e.setAttribute("spid", String.valueOf(fresh));
             }
             dirty(slide);
-            done.add(new Step(() -> {
-                Element now = timingOf(slide);
-                if (now != null) now.getParentNode().replaceChild(timingBefore.cloneNode(true), now);
-                dirty(slide);
-            }));
+            done.add(new Step(timingBefore::restore));
         }
         List<Integer> arrows = new ArrayList<>();
         for (SlideShape s : orchestrator.getShapeRegistry(slide).getData().orElseThrow().getAllShapes()) {
@@ -240,8 +235,8 @@ public class UpdateInstancesCommand extends AbstractCommand implements CreatesSh
     }
 
     private Element timingOf(int slide) {
-        org.w3c.dom.Document dom = orchestrator.getContext().map(c -> c.getDocument().getSlideDocument(slide)).orElse(null);
-        return dom == null ? null : com.excudo.core.utils.Dom.child(dom.getDocumentElement(), "timing");
+        return com.excudo.core.commands.SlideTimingUndo.timingOf(
+            orchestrator.getContext().map(c -> c.getDocument().getSlideDocument(slide)).orElse(null));
     }
 
     private void dirty(int slide) {

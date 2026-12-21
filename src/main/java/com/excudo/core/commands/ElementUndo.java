@@ -24,11 +24,18 @@ public final class ElementUndo {
     }
 
     public void restore() {
+        overwrite(element, copy);
+    }
+
+    /** Make {@code element}'s children and attributes those of {@code source}, keeping the element itself. */
+    public static void overwrite(Element element, Element source) {
         while (element.getFirstChild() != null) element.removeChild(element.getFirstChild());
-        for (Node n = copy.getFirstChild(); n != null; n = n.getNextSibling()) element.appendChild(n.cloneNode(true));
+        for (Node n = source.getFirstChild(); n != null; n = n.getNextSibling()) {
+            element.appendChild(element.getOwnerDocument().importNode(n, true));
+        }
         var attrs = element.getAttributes();
         while (attrs.getLength() > 0) element.removeAttributeNode((org.w3c.dom.Attr) attrs.item(0));
-        var saved = copy.getAttributes();
+        var saved = source.getAttributes();
         for (int i = 0; i < saved.getLength(); i++) {
             org.w3c.dom.Attr a = (org.w3c.dom.Attr) saved.item(i);
             element.setAttributeNodeNS((org.w3c.dom.Attr) element.getOwnerDocument().importNode(a, true));
