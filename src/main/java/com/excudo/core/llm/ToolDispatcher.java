@@ -1814,6 +1814,12 @@ public class ToolDispatcher {
                                .append(createdLine(position, actionType, creates.getCreatedSpids()))
                                .append("\n");
                     }
+                    // The id a later effect names to be placed with, after or before this one
+                    if (command instanceof com.excudo.core.commands.mutating.slide.AddAnimationCommand added
+                            && added.getTimingNodeId() != null) {
+                        details.append("  created #").append(position).append(' ').append(actionType)
+                               .append(": animation id ").append(added.getTimingNodeId()).append("\n");
+                    }
                     if (command instanceof com.excudo.core.commands.ReportsNotes reports) {
                         for (String note : reports.getNotes()) details.append("  ").append(note).append("\n");
                     }

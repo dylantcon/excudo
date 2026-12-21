@@ -95,8 +95,10 @@ public class AddAnimationCommand extends AbstractCommand {
 
     static final Parameter<Integer> WITH_ANIMATION = Parameter.ofInt("withAnimationId")
         .description("Place this effect in the same click as the animation with this id "
-            + "(the 'id' column of get_slide_animations), right after it: playing with it, or once it "
-            + "has finished when animationGroup is after-previous. "
+            + "(the 'id' column of get_slide_animations; add-animation's result gives a new one's), right "
+            + "after it: playing with it, or once it has finished when animationGroup is after-previous. "
+            + "-1 names the effect added last, so a chain goes in one batch: each after the one before. "
+            + "(Several effects all naming the same one each go right after it, the last sent first.) "
             + "Use to change what an existing click does without re-adding the slide.")
         .llmName("withAnimationId").required(false).build();
     static final Parameter<Integer> AFTER_ANIMATION = Parameter.ofInt("afterAnimationId")
@@ -228,7 +230,7 @@ public class AddAnimationCommand extends AbstractCommand {
         int placements = 0;
         if (p.opt(WITH_ANIMATION).isPresent()) {
             placements++;
-            effectParams.put(AnimationBinding.PARAM_WITH_ANIMATION_ID, String.valueOf(p.opt(WITH_ANIMATION).get()));
+            effectParams.put(AnimationBinding.PARAM_WITH_ANIMATION_ID, String.valueOf(placedBy(p, WITH_ANIMATION, ctx)));
             // It joins that click: playing with that effect, or after it when asked to
             if (!AnimationParameterRequirement.TRIGGER_AFTER_PREVIOUS.equals(cleanTrigger)) {
                 cleanTrigger = AnimationParameterRequirement.TRIGGER_WITH_PREVIOUS;
@@ -236,12 +238,12 @@ public class AddAnimationCommand extends AbstractCommand {
         }
         if (p.opt(AFTER_ANIMATION).isPresent()) {
             placements++;
-            effectParams.put(AnimationBinding.PARAM_AFTER_ANIMATION_ID, String.valueOf(p.opt(AFTER_ANIMATION).get()));
+            effectParams.put(AnimationBinding.PARAM_AFTER_ANIMATION_ID, String.valueOf(placedBy(p, AFTER_ANIMATION, ctx)));
             cleanTrigger = AnimationParameterRequirement.TRIGGER_ON_CLICK; // it opens a new click
         }
         if (p.opt(BEFORE_ANIMATION).isPresent()) {
             placements++;
-            effectParams.put(AnimationBinding.PARAM_BEFORE_ANIMATION_ID, String.valueOf(p.opt(BEFORE_ANIMATION).get()));
+            effectParams.put(AnimationBinding.PARAM_BEFORE_ANIMATION_ID, String.valueOf(placedBy(p, BEFORE_ANIMATION, ctx)));
             cleanTrigger = AnimationParameterRequirement.TRIGGER_ON_CLICK;
         }
         if (placements > 1) {
@@ -251,9 +253,9 @@ public class AddAnimationCommand extends AbstractCommand {
         String animationGroup = determineGroup(cleanTrigger);
         // Where in the sequence the effect goes: a motion path sets off from where the shape is then
         com.excudo.core.introspection.SlideTimeline.Point at =
-            p.opt(WITH_ANIMATION).isPresent() ? com.excudo.core.introspection.SlideTimeline.Point.with(p.opt(WITH_ANIMATION).get())
-            : p.opt(AFTER_ANIMATION).isPresent() ? com.excudo.core.introspection.SlideTimeline.Point.afterClickOf(p.opt(AFTER_ANIMATION).get())
-            : p.opt(BEFORE_ANIMATION).isPresent() ? com.excudo.core.introspection.SlideTimeline.Point.beforeClickOf(p.opt(BEFORE_ANIMATION).get())
+            p.opt(WITH_ANIMATION).isPresent() ? com.excudo.core.introspection.SlideTimeline.Point.with(placedBy(p, WITH_ANIMATION, ctx))
+            : p.opt(AFTER_ANIMATION).isPresent() ? com.excudo.core.introspection.SlideTimeline.Point.afterClickOf(placedBy(p, AFTER_ANIMATION, ctx))
+            : p.opt(BEFORE_ANIMATION).isPresent() ? com.excudo.core.introspection.SlideTimeline.Point.beforeClickOf(placedBy(p, BEFORE_ANIMATION, ctx))
             : com.excudo.core.introspection.SlideTimeline.Point.end();
 
         p.opt(PATH).filter(s -> !s.isBlank())
@@ -301,6 +303,31 @@ public class AddAnimationCommand extends AbstractCommand {
         return new AddAnimationCommand(p.get(SLIDE), p.get(SPID), typeName, p.get(DIRECTION),
             cleanTrigger, animationGroup, ctx.orchestrator(), ctx.groupIdManager(),
             effectParams, hasParagraphRange ? pStart : null, hasParagraphRange ? pEnd : null);
+    }
+
+    /**
+     * The id of the effect this one is placed by. -1 stands for the effect
+     * added to the slide last (ids only go up, so the highest), which lets a
+     * batch chain effects without knowing the ids they're about to be given.
+     */
+    private static int placedBy(CommandParameters p, Parameter<Integer> which, CommandContext ctx) {
+        int id = p.opt(which).orElseThrow();
+        if (id != -1) return id;
+        org.w3c.dom.Document slide = ctx.orchestrator().getContext()
+            .map(c -> c.getDocument().getSlideDocument(p.get(SLIDE))).orElse(null);
+        int newest = -1;
+        org.w3c.dom.NodeList cTns = slide == null ? null : slide.getElementsByTagNameNS("*", "cTn");
+        for (int i = 0; cTns != null && i < cTns.getLength(); i++) {
+            org.w3c.dom.Element cTn = (org.w3c.dom.Element) cTns.item(i);
+            if (!cTn.hasAttribute("presetClass")) continue;
+            try {
+                newest = Math.max(newest, Integer.parseInt(cTn.getAttribute("id")));
+            } catch (NumberFormatException ignored) {
+                // no usable id: not one that can be named
+            }
+        }
+        if (newest < 0) throw new IllegalArgumentException("-1 names the effect added last, and slide " + p.get(SLIDE) + " has none yet");
+        return newest;
     }
 
     /**

@@ -418,6 +418,43 @@ public class RealDeckFindingsTest {
         assertEquals("without after-previous it plays with it, as before", "0:cw 500:a 800:a", click(1));
     }
 
+    /**
+     * Several effects each placed after the same one go right after it, so the last sent comes
+     * first; and add-animation gave no id for a new effect, so there was no way to say "after the
+     * one I just added". Motions sent in order landed in the wrong groups.
+     */
+    @Test
+    public void aChainOfEffectsGoesInOneBatchInTheOrderSent() {
+        int[] s = {box("1in", "1in"), box("3in", "1in"), box("5in", "1in"), box("7in", "1in"), box("9in", "1in")};
+        fade(s[0], "on-click", 500, ""); fade(s[1], "after-previous", 500, "");
+        int first = effects().get(0);
+        String add = "{\"type\":\"add-animation\",\"slideNumber\":1,\"animationType\":\"fade\",\"durationMs\":300,"
+            + "\"animationGroup\":\"after-previous\",";
+        com.google.gson.JsonObject input = new com.google.gson.JsonObject();
+        input.addProperty("commands", "[" + add + "\"targetSpid\":" + s[2] + ",\"withAnimationId\":" + first + "},"
+            + add + "\"targetSpid\":" + s[3] + ",\"withAnimationId\":-1},"
+            + add + "\"targetSpid\":" + s[4] + ",\"withAnimationId\":-1}]");
+        String out = dispatcher.dispatch("execute_commands", input.toString());
+        assertTrue(out, out.startsWith("OK: 3"));
+        assertEquals("in the order sent, between the first and what followed it",
+            List.of(s[0], s[2], s[3], s[4], s[1]), targets());
+        assertEquals("0:c 500:a 800:a 1100:a 1400:a", click(1));
+        List<Integer> ids = effects();
+        for (int i = 1; i <= 3; i++) {
+            assertTrue("the result gives each new effect's id: " + out,
+                out.contains("created #" + i + " add-animation: animation id " + ids.get(i)));
+        }
+        assertTrue(namingTheLastFailsWithNone("{\"type\":\"add-animation\",\"slideNumber\":2,\"targetSpid\":2,\"animationType\":\"fade\",\"withAnimationId\":-1}"));
+    }
+
+    private boolean namingTheLastFailsWithNone(String command) {
+        orchestrator.createSlide(2, "Two", "slideLayout2");
+        com.google.gson.JsonObject input = new com.google.gson.JsonObject();
+        input.addProperty("commands", "[" + command + "]");
+        String out = dispatcher.dispatch("execute_commands", input.toString());
+        return !out.startsWith("OK") && out.contains("has none yet");
+    }
+
     private List<Integer> targets() {
         List<Integer> out = new java.util.ArrayList<>();
         NodeList cTns = doc().getXmlPart("ppt/slides/slide1.xml").getElementsByTagNameNS("*", "cTn");
