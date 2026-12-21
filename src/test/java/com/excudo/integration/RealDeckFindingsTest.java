@@ -235,6 +235,18 @@ public class RealDeckFindingsTest {
         assertEquals("nor are these names keywords there", List.of("var"), csharp("var record = init + file;", "keyword"));
     }
 
+    /** A type a member is asked of stayed white: Math.Max, BillType.Recurring. */
+    @Test
+    public void csharpTypesBeforeAMemberAreColoured() {
+        assertEquals(List.of("Math"), csharp("var top = Math.Max(a, b);", "class-name"));
+        assertEquals(List.of("BillType"), csharp("if (bill.Type == BillType.Recurring) return;", "class-name"));
+        assertEquals("only the type: Now is a member", List.of("DateTime"),
+            csharp("var due = DateTime.Now.AddDays(30);", "class-name"));
+        assertEquals("a variable isn't one", List.of(), csharp("var n = bill.Lines.Count;", "class-name"));
+        assertEquals("nor a member of this", List.of(), csharp("return this.Total.Value;", "class-name"));
+        assertEquals("the method keeps its own colour", List.of("Max"), csharp("Math.Max(a, b);", "function"));
+    }
+
     private static List<String> csharp(String line, String type) {
         return com.excudo.core.llm.CompoundShapeTools.CodeTokenizer.tokenizeLine(line, "csharp").stream()
             .filter(t -> type.equals(t.type())).map(t -> t.text()).toList();

@@ -93,7 +93,11 @@ public class Prism_csharp {
                 pattern(regex("(?<![\\w.])" + NAME + "(?=(?:\\?|\\[[,\\s]*\\])*[ \\t]+(?!" + AFTER_VALUE + ")[A-Za-z_@])"),
                     false, false, null, types),
                 // [Fact], [Domain, Contracts]
-                pattern(regex("(\\[\\s*)" + NAME + "(?:\\s*,\\s*" + NAME + ")*(?=\\s*(?:,\\s*)?[\\](])"), true, false, null, types)),
+                pattern(regex("(\\[\\s*)" + NAME + "(?:\\s*,\\s*" + NAME + ")*(?=\\s*(?:,\\s*)?[\\](])"), true, false, null, types),
+                // What a member is asked of, when it starts with a capital: Math.Max, BillType.Recurring.
+                // Only the first name: in DateTime.Now.AddDays, Now is a member. (A property that starts
+                // a chain, Items.Count, is coloured as a type too: the text alone can't tell them apart.)
+                pattern(regex("(?<![\\w.])[A-Z]\\w*(?=\\.[A-Za-z_])"), false, false, null, types)),
             token("boolean", pattern(regex("(?<![.\\w])(?:true|false)\\b"))),
             token("keyword", pattern(regex("(?<![.\\w@])(?:" + KEYWORDS + ")\\b"))),
             token("function", pattern(regex("\\b\\w+(?=\\()"))),
