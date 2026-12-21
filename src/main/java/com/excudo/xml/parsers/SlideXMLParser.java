@@ -1257,7 +1257,8 @@ public class SlideXMLParser {
         switch (id) {
           case 1:  return AnimationType.FILL_COLOR_CHANGE;
           case 7:  return AnimationType.LINE_COLOR_CHANGE;
-          case 19: return AnimationType.FONT_COLOR_CHANGE;
+          case 3:  return AnimationType.FONT_COLOR_CHANGE;
+          case 19: return AnimationType.FONT_COLOR_CHANGE; // as written before; it fills the shape too
           case 6:  return AnimationType.GROW_SHRINK;
           case 8:  return AnimationType.SPIN;
           case 9:  return AnimationType.TRANSPARENCY;

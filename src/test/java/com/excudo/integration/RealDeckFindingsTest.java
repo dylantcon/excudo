@@ -429,6 +429,38 @@ public class RealDeckFindingsTest {
         return out;
     }
 
+    /**
+     * font-color-change was written as preset 19, which also sets the shape's fill to that colour
+     * and turns it on: text brightened to near-white filled its whole text box near-white.
+     * PowerPoint's Font Color is preset 3, one change of the text's colour.
+     */
+    @Test
+    public void aFontColourChangeLeavesTheFillAlone() {
+        int label = box("1in", "1in");
+        ok("{\"type\":\"add-animation\",\"slideNumber\":1,\"targetSpid\":" + label
+            + ",\"animationType\":\"font-color-change\",\"color\":\"E6EDF3\"}");
+        Element timing = (Element) doc().getXmlPart("ppt/slides/slide1.xml").getElementsByTagNameNS("*", "timing").item(0);
+        Element effect = null;
+        NodeList cTns = timing.getElementsByTagNameNS("*", "cTn");
+        for (int i = 0; i < cTns.getLength(); i++) {
+            if (((Element) cTns.item(i)).hasAttribute("presetClass")) effect = (Element) cTns.item(i);
+        }
+        assertEquals("PowerPoint's Font Color", "3", effect.getAttribute("presetID"));
+        assertEquals("2", effect.getAttribute("presetSubtype"));
+        assertEquals("emph", effect.getAttribute("presetClass"));
+        assertEquals("hold", effect.getAttribute("fill"));
+        NodeList changes = effect.getElementsByTagNameNS("*", "animClr");
+        assertEquals("one change", 1, changes.getLength());
+        Element change = (Element) changes.item(0);
+        assertEquals("style.color", change.getElementsByTagNameNS("*", "attrName").item(0).getTextContent());
+        assertEquals("childStyle", ((Element) change.getElementsByTagNameNS("*", "cBhvr").item(0)).getAttribute("override"));
+        assertEquals("E6EDF3", ((Element) change.getElementsByTagNameNS("*", "srgbClr").item(0)).getAttribute("val"));
+        assertEquals("nothing is set on the fill", 0, effect.getElementsByTagNameNS("*", "set").getLength());
+
+        String listed = dispatcher.dispatch("get_slide_animations", "{\"slideNumber\":1}");
+        assertTrue("and it reads back as what it is: " + listed, listed.contains("FONT_COLOR_CHANGE") && listed.contains("E6EDF3"));
+    }
+
     private void fade(int spid, String trigger, int ms, String more) {
         ok("{\"type\":\"add-animation\",\"slideNumber\":1,\"targetSpid\":" + spid + ",\"animationType\":\"fade\",\"trigger\":\"" + trigger
             + "\",\"durationMs\":" + ms + more + "}");

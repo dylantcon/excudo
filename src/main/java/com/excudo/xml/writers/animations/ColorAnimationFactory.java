@@ -47,6 +47,13 @@ public class ColorAnimationFactory extends AbstractAnimationFactory {
         AnimationType type = binding.getAnimationType();
         if (type == AnimationType.COLOR_PULSE) {
             createColorPulseElements(document, binding, elements);
+        } else if (type == AnimationType.FONT_COLOR_CHANGE && !binding.isTextRangeAnimation()) {
+            // On a whole shape, PowerPoint's Font Color (preset 3): the text's colour and nothing
+            // else. Preset 19 also sets a fill colour and turns the fill on, which on a paragraph
+            // is that text's fill, but on a shape filled the whole text box.
+            Element text = createColorTo(document, binding, "style.color");
+            ((Element) text.getFirstChild()).setAttribute("override", "childStyle");
+            elements.add(text);
         } else if (type == AnimationType.FONT_COLOR_CHANGE) {
             createFontColorChangeElements(document, binding, elements);
         } else if (type == AnimationType.FILL_COLOR_CHANGE) {
@@ -290,6 +297,15 @@ public class ColorAnimationFactory extends AbstractAnimationFactory {
     }
 
     private record HslDeltas(String h, String s, String l) {}
+
+    /** A font colour change on a whole shape is PowerPoint's preset 3 (subtype 2); see createAnimationElements. */
+    @Override
+    protected void addExtraTimingAttributes(Element cTn, AnimationBinding binding) {
+        if (binding.getAnimationType() == AnimationType.FONT_COLOR_CHANGE && !binding.isTextRangeAnimation()) {
+            cTn.setAttribute("presetID", "3");
+            cTn.setAttribute("presetSubtype", "2");
+        }
+    }
 
     @Override
     protected String getOuterFill(AnimationBinding binding) {
