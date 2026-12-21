@@ -295,7 +295,8 @@ public class LLMIntegrationService {
                         slideData = parser.parseSlide(slideFile);
                     }
 
-                    SlideContentContext contentContext = new SlideContentContext(slideNum, slideData);
+                    SlideContentContext contentContext = new SlideContentContext(slideNum, slideData,
+                        com.excudo.core.model.SlideSize.of(orchestrator.getContext().map(c -> c.getDocument()).orElse(null)));
                     
                     context.append(String.format("\n=== SLIDE %d ===\n", slideNum));
                     

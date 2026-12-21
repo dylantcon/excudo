@@ -10,9 +10,12 @@ import java.util.*;
 public class SlideContentContext {
     
     private final int slideNumber;
+    private final com.excudo.core.model.SlideSize slideSize;
     private final ParsedSlideData slideData;
     
-    public SlideContentContext(int slideNumber, ParsedSlideData slideData) {
+    /** With the deck's slide size, which says where "left", "center" and "right" fall. */
+    public SlideContentContext(int slideNumber, ParsedSlideData slideData, com.excudo.core.model.SlideSize slideSize) {
+        this.slideSize = slideSize;
         this.slideNumber = slideNumber;
         this.slideData = slideData;
     }
@@ -554,7 +557,7 @@ public class SlideContentContext {
         Map<String, List<SlideShape>> byPosition = new HashMap<>();
         for (SlideShape shape : slideData.getShapeRegistry().getAllShapes()) {
             if (shape.getGeometry() != null) {
-                String position = com.excudo.core.introspection.SlideRoles.region(shape.getGeometry());
+                String position = com.excudo.core.introspection.SlideRoles.region(shape.getGeometry(), slideSize);
                 byPosition.computeIfAbsent(position, k -> new ArrayList<>()).add(shape);
             }
         }

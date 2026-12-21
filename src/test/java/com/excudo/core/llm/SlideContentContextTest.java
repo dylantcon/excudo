@@ -61,7 +61,7 @@ public class SlideContentContextTest {
         slideData = new ParsedSlideData(shapeRegistry, timingTree, animationBindings);
         
         // Create context
-        context = new SlideContentContext(1, slideData);
+        context = new SlideContentContext(1, slideData, com.excudo.core.model.SlideSize.WIDESCREEN);
     }
     
     @Test
@@ -193,7 +193,7 @@ public class SlideContentContextTest {
         // Create empty slide data
         ShapeRegistry emptyRegistry = new ShapeRegistry();
         ParsedSlideData emptySlideData = new ParsedSlideData(emptyRegistry, timingTree, animationBindings);
-        SlideContentContext emptyContext = new SlideContentContext(1, emptySlideData);
+        SlideContentContext emptyContext = new SlideContentContext(1, emptySlideData, com.excudo.core.model.SlideSize.WIDESCREEN);
         
         String json = emptyContext.toJson();
         String description = emptyContext.toNaturalLanguage();
@@ -206,7 +206,7 @@ public class SlideContentContextTest {
     void testEmptyAnimationList() {
         // Create slide data with no animations
         ParsedSlideData noAnimData = new ParsedSlideData(shapeRegistry, timingTree, Collections.emptyList());
-        SlideContentContext noAnimContext = new SlideContentContext(1, noAnimData);
+        SlideContentContext noAnimContext = new SlideContentContext(1, noAnimData, com.excudo.core.model.SlideSize.WIDESCREEN);
         
         String json = noAnimContext.toJson();
         String description = noAnimContext.toNaturalLanguage();
@@ -222,7 +222,7 @@ public class SlideContentContextTest {
         TimingTree nullTree = new TimingTree();
         nullTree.setRootNode(null);
         ParsedSlideData nullTimingData = new ParsedSlideData(shapeRegistry, nullTree, animationBindings);
-        SlideContentContext nullTimingContext = new SlideContentContext(1, nullTimingData);
+        SlideContentContext nullTimingContext = new SlideContentContext(1, nullTimingData, com.excudo.core.model.SlideSize.WIDESCREEN);
         
         String json = nullTimingContext.toJson();
         String description = nullTimingContext.toNaturalLanguage();
@@ -241,7 +241,7 @@ public class SlideContentContextTest {
         escapingRegistry.addShape(specialShape);
         
         ParsedSlideData escapingData = new ParsedSlideData(escapingRegistry, timingTree, Collections.emptyList());
-        SlideContentContext escapingContext = new SlideContentContext(1, escapingData);
+        SlideContentContext escapingContext = new SlideContentContext(1, escapingData, com.excudo.core.model.SlideSize.WIDESCREEN);
         
         String json = escapingContext.toJson();
         
@@ -264,7 +264,7 @@ public class SlideContentContextTest {
         complexTree.setRootNode(complexRoot);
         
         ParsedSlideData complexData = new ParsedSlideData(shapeRegistry, complexTree, animationBindings);
-        SlideContentContext complexContext = new SlideContentContext(1, complexData);
+        SlideContentContext complexContext = new SlideContentContext(1, complexData, com.excudo.core.model.SlideSize.WIDESCREEN);
         
         String json = complexContext.toJson();
         String description = complexContext.toNaturalLanguage();
@@ -281,7 +281,7 @@ public class SlideContentContextTest {
         nullPropsAnimations.add(new AnimationBinding(5, AnimationType.APPEAR, "in", null, null));
         
         ParsedSlideData nullPropsData = new ParsedSlideData(shapeRegistry, timingTree, nullPropsAnimations);
-        SlideContentContext nullPropsContext = new SlideContentContext(1, nullPropsData);
+        SlideContentContext nullPropsContext = new SlideContentContext(1, nullPropsData, com.excudo.core.model.SlideSize.WIDESCREEN);
         
         String json = nullPropsContext.toJson();
         

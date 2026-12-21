@@ -40,16 +40,12 @@ public final class SlideRoles {
     }
 
     /**
-     * Categorize a shape's position on the slide
+     * Which ninth of the slide a shape's top-left corner is in: "top-left",
+     * "middle-center", "bottom-right" and so on, for a slide of this size.
      */
-    public static String region(ShapeGeometry geometry) {
-        // Convert EMUs to approximate percentages for positioning
-        // Assuming standard slide dimensions
-        long slideWidth = 9144000;  // 10 inches in EMUs
-        long slideHeight = 6858000; // 7.5 inches in EMUs
-        
-        double xPercent = (double) geometry.getX() / slideWidth;
-        double yPercent = (double) geometry.getY() / slideHeight;
+    public static String region(ShapeGeometry geometry, com.excudo.core.model.SlideSize slide) {
+        double xPercent = (double) geometry.getX() / slide.width();
+        double yPercent = (double) geometry.getY() / slide.height();
         
         String horizontal = xPercent < 0.33 ? "left" : (xPercent < 0.67 ? "center" : "right");
         String vertical = yPercent < 0.33 ? "top" : (yPercent < 0.67 ? "middle" : "bottom");

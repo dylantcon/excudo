@@ -38,6 +38,14 @@ public class SlideRolesTest {
         assertTrue(groups.get(1).shapes().stream().anyMatch(s -> s.getTextContent().contains("Body text")));
 
         SlideShape body = groups.get(1).shapes().stream().filter(s -> s.getTextContent().contains("Body text")).findFirst().get();
-        assertEquals("middle-left", SlideRoles.region(body.getGeometry()));
+        var wide = com.excudo.core.model.SlideSize.WIDESCREEN;
+        assertEquals("middle-left", SlideRoles.region(body.getGeometry(), wide));
+        // 9in across is the right third of a 13.33in slide, and off the edge of a 10in one
+        var right = new com.excudo.core.model.ShapeGeometry(9 * 914400L, 0, 914400L, 914400L);
+        assertEquals("top-right", SlideRoles.region(right, wide));
+        var middle = new com.excudo.core.model.ShapeGeometry(7 * 914400L, 0, 914400L, 914400L);
+        assertEquals("the middle third of a wide slide", "top-center", SlideRoles.region(middle, wide));
+        assertEquals("the right third of a 4:3 one", "top-right",
+            SlideRoles.region(middle, new com.excudo.core.model.SlideSize(9144000L, 6858000L)));
     }
 }

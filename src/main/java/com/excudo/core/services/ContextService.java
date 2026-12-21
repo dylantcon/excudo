@@ -59,7 +59,8 @@ public class ContextService {
             slideData,
             spidManager.getSpidsForSlide(slideNumber),
             getSlideRelationships(slideNumber),
-            getNextAvailableSpid()
+            getNextAvailableSpid(),
+            SlideSize.of(pptxDocument)
         );
     }
     
@@ -340,7 +341,7 @@ public class ContextService {
     /**
      * Analyze shape hierarchy and grouping relationships
      */
-    private static ShapeHierarchy analyzeShapeHierarchy(ShapeRegistry registry) {
+    private static ShapeHierarchy analyzeShapeHierarchy(ShapeRegistry registry, SlideSize slideSize) {
         Map<SlideShape.ShapeType, List<SlideShape>> byType = new HashMap<>();
         Map<String, List<SlideShape>> byPosition = new HashMap<>();
         List<ShapeGroup> logicalGroups = new ArrayList<>();
@@ -357,7 +358,7 @@ public class ContextService {
         List<SlideShape> allShapes = registry.getAllShapes();
         for (SlideShape shape : allShapes) {
             if (shape.getGeometry() != null) {
-                String position = com.excudo.core.introspection.SlideRoles.region(shape.getGeometry());
+                String position = com.excudo.core.introspection.SlideRoles.region(shape.getGeometry(), slideSize);
                 byPosition.computeIfAbsent(position, k -> new ArrayList<>()).add(shape);
             }
         }
@@ -391,13 +392,13 @@ public class ContextService {
         
         public SlideContext(int slideNumber, ParsedSlideData slideData, 
                           Set<Integer> existingSpids, Map<String, String> relationships,
-                          int nextAvailableSpid) {
+                          int nextAvailableSpid, SlideSize slideSize) {
             this.slideNumber = slideNumber;
             this.slideData = slideData;
             this.existingSpids = existingSpids;
             this.relationships = relationships;
             this.nextAvailableSpid = nextAvailableSpid;
-            this.shapeHierarchy = analyzeShapeHierarchy(slideData.getShapeRegistry());
+            this.shapeHierarchy = analyzeShapeHierarchy(slideData.getShapeRegistry(), slideSize);
             this.bulletPointContext = analyzeBulletPointContext(slideData.getShapeRegistry());
         }
         
