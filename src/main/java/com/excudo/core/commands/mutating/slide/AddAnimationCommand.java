@@ -249,6 +249,12 @@ public class AddAnimationCommand extends AbstractCommand {
                 "Use only one of withAnimationId, afterAnimationId, beforeAnimationId");
         }
         String animationGroup = determineGroup(cleanTrigger);
+        // Where in the sequence the effect goes: a motion path sets off from where the shape is then
+        com.excudo.core.introspection.SlideTimeline.Point at =
+            p.opt(WITH_ANIMATION).isPresent() ? com.excudo.core.introspection.SlideTimeline.Point.with(p.opt(WITH_ANIMATION).get())
+            : p.opt(AFTER_ANIMATION).isPresent() ? com.excudo.core.introspection.SlideTimeline.Point.afterClickOf(p.opt(AFTER_ANIMATION).get())
+            : p.opt(BEFORE_ANIMATION).isPresent() ? com.excudo.core.introspection.SlideTimeline.Point.beforeClickOf(p.opt(BEFORE_ANIMATION).get())
+            : com.excudo.core.introspection.SlideTimeline.Point.end();
 
         p.opt(PATH).filter(s -> !s.isBlank())
             .ifPresent(v -> effectParams.put(AnimationBinding.PARAM_MOTION_PATH, v));
@@ -267,7 +273,7 @@ public class AddAnimationCommand extends AbstractCommand {
                 throw new IllegalArgumentException("Give path, or toSpid / alongSpid, not both");
             }
             effectParams.put(AnimationBinding.PARAM_MOTION_PATH, MotionPaths.travel(ctx.orchestrator(), p.get(SLIDE),
-                p.get(SPID), p.opt(TO_SPID).orElse(null), p.opt(ALONG_SPID).orElse(null), p.opt(REVERSE).orElse(false)));
+                p.get(SPID), p.opt(TO_SPID).orElse(null), p.opt(ALONG_SPID).orElse(null), p.opt(REVERSE).orElse(false), at));
         } else if (p.opt(REVERSE).orElse(false)) {
             throw new IllegalArgumentException("reverse goes with alongSpid");
         }
@@ -284,7 +290,7 @@ public class AddAnimationCommand extends AbstractCommand {
                 && p.opt(TO_SPID).isEmpty() && p.opt(ALONG_SPID).isEmpty()) {
             effectParams.put(AnimationBinding.PARAM_MOTION_PATH, MotionPaths.continuing(
                 effectParams.get(AnimationBinding.PARAM_MOTION_PATH),
-                MotionPaths.movedSoFar(ctx.orchestrator(), p.get(SLIDE), p.get(SPID))));
+                MotionPaths.movedSoFar(ctx.orchestrator(), p.get(SLIDE), p.get(SPID), at)));
         }
         putEffectOptions(p, AnimationType.parseType(typeName), effectParams);
 
@@ -509,6 +515,8 @@ public class AddAnimationCommand extends AbstractCommand {
      *  attribute (the signal that identifies the animation preset root,
      *  not the intermediate container or bookkeeping nodes). */
     private Integer undoTimingNodeId = null;
+    /** Puts the shape's following motion path back as it was before this one went in ahead of it. */
+    private Runnable nextPathBack = null;
 
     /** Handles for the extra per-paragraph effects a multi-paragraph range
      *  was expanded into (see {@link #execute()}); removed on undo too. */
@@ -783,6 +791,9 @@ public class AddAnimationCommand extends AbstractCommand {
             if (result.isSuccess()) {
                 addedAnimationId = result.getData().orElse(null);
                 undoTimingNodeId = findNewPresetCTnId(slideNumber, preIds);
+                // A move put among the shape's other moves: the one after it now starts where this one ends
+                nextPathBack = undoTimingNodeId == null || !binding.getAnimationType().isMotionPath() ? null
+                    : MotionPaths.rejoinNext(orchestrator, slideNumber, binding.getTargetSpid(), undoTimingNodeId);
                 if (expandRange) {
                     try {
                         addRemainingParagraphs(binding);
@@ -824,6 +835,8 @@ public class AddAnimationCommand extends AbstractCommand {
     private void revert() {
 
         try {
+            if (nextPathBack != null) nextPathBack.run();
+            nextPathBack = null;
             // Extra per-paragraph effects first (newest last in the tree)
             for (int i = extraUndoTimingNodeIds.size() - 1; i >= 0; i--) {
                 ExecutionResult<Void> extra = orchestrator.removeAnimation(slideNumber, extraUndoTimingNodeIds.get(i));

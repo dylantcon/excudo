@@ -29,6 +29,12 @@ public final class MotionPaths {
      */
     public static String travel(PPTXOrchestrator orchestrator, int slide, int spid, Integer toSpid,
                                 Integer alongSpid, boolean reverse) {
+        return travel(orchestrator, slide, spid, toSpid, alongSpid, reverse, com.excudo.core.introspection.SlideTimeline.Point.end());
+    }
+
+    /** As above, for an effect put at {@code at} in the sequence: it sets off from where the shape is then. */
+    static String travel(PPTXOrchestrator orchestrator, int slide, int spid, Integer toSpid,
+                         Integer alongSpid, boolean reverse, com.excudo.core.introspection.SlideTimeline.Point at) {
         ShapeRegistry registry = orchestrator.getShapeRegistry(slide).getData()
             .orElseThrow(() -> new IllegalArgumentException("Slide " + slide + " not found"));
         SlideShape mover = registry.getShape(spid);
@@ -42,7 +48,7 @@ public final class MotionPaths {
         // px, py: where its earlier paths have left it, which this one sets off from.
         double cx = m.getX() + m.getWidth() / 2.0, cy = m.getY() + m.getHeight() / 2.0;
         SlideSize size = slideSize(orchestrator);
-        double[] moved = movedSoFar(orchestrator, slide, spid);
+        double[] moved = movedSoFar(orchestrator, slide, spid, at);
         double px = cx + moved[0] * size.width(), py = cy + moved[1] * size.height();
 
         TravelPath.Route route;
@@ -74,14 +80,59 @@ public final class MotionPaths {
     }
 
     /**
-     * Where the shape's motion paths so far leave it, as fractions of the
-     * slide from where it's laid out ({0, 0} with none). PowerPoint measures
+     * Where the shape's motion paths leave it by {@code at} in the sequence, as
+     * fractions of the slide from where it's laid out ({0, 0} with none). PowerPoint measures
      * each path from the laid-out position, not from where the last one
      * ended, so the next path has to start here or the shape jumps back first.
      */
-    static double[] movedSoFar(PPTXOrchestrator orchestrator, int slide, int spid) {
+    static double[] movedSoFar(PPTXOrchestrator orchestrator, int slide, int spid,
+                               com.excudo.core.introspection.SlideTimeline.Point at) {
         org.w3c.dom.Document dom = orchestrator.getContext().map(c -> c.getDocument().getSlideDocument(slide)).orElse(null);
-        return com.excudo.core.introspection.SlideTimeline.of(dom).restingOffset(spid);
+        return com.excudo.core.introspection.SlideTimeline.of(dom).restingOffset(spid, at);
+    }
+
+    /**
+     * After a motion path is put into the middle of a shape's moves: the
+     * shape's next path was written to start where the one before left it,
+     * and would now snap it back there. That path is made to start where the
+     * new one ends. Returns how to put it back as it was, or null when
+     * nothing needed changing (no later path, or one that starts somewhere
+     * of its own choosing).
+     */
+    static Runnable rejoinNext(PPTXOrchestrator orchestrator, int slide, int spid, int newEffectId) {
+        org.w3c.dom.Document dom = orchestrator.getContext().map(c -> c.getDocument().getSlideDocument(slide)).orElse(null);
+        if (dom == null) return null;
+        java.util.List<Element> paths = new java.util.ArrayList<>();
+        org.w3c.dom.NodeList cTns = dom.getElementsByTagNameNS("*", "cTn");
+        int added = -1;
+        for (int i = 0; i < cTns.getLength(); i++) {
+            Element effect = (Element) cTns.item(i);
+            if (!"path".equals(effect.getAttribute("presetClass"))) continue;
+            Element target = Dom.descendant(effect, "spTgt");
+            Element motion = Dom.descendant(effect, "animMotion");
+            if (target == null || motion == null || !String.valueOf(spid).equals(target.getAttribute("spid"))) continue;
+            if (String.valueOf(newEffectId).equals(effect.getAttribute("id"))) added = paths.size();
+            paths.add(motion);
+        }
+        if (added < 0 || added + 1 >= paths.size()) return null;
+        Element next = paths.get(added + 1);
+        double[] was = added == 0 ? new double[] {0, 0}
+            : com.excudo.core.introspection.SlideTimeline.endOf(paths.get(added - 1).getAttribute("path"));
+        double[] now = com.excudo.core.introspection.SlideTimeline.endOf(paths.get(added).getAttribute("path"));
+        String before = next.getAttribute("path");
+        double[] start = com.excudo.core.introspection.SlideTimeline.startOf(before);
+        if (was == null || now == null || start == null
+                || Math.abs(start[0] - was[0]) > 1e-4 || Math.abs(start[1] - was[1]) > 1e-4) return null;
+        // The first point is the two numbers after the leading M
+        String[] tokens = before.trim().split("\\s+");
+        tokens[1] = TravelPath.num(now[0]);
+        tokens[2] = TravelPath.num(now[1]);
+        next.setAttribute("path", String.join(" ", tokens) + " ");
+        orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slide));
+        return () -> {
+            next.setAttribute("path", before);
+            orchestrator.getContext().ifPresent(c -> c.getDocument().markSlideDirty(slide));
+        };
     }
 
     /**

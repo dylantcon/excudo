@@ -135,6 +135,54 @@ public class SlideTimelineTest {
             render(2).getRGB((int) (10.0 / 13.333 * W), y) & 0xFFFFFF);
     }
 
+    /**
+     * A move put into the middle of a shape's moves started from where the whole sequence ended,
+     * and the move after it still started from the old spot.
+     */
+    @Test
+    public void aMovePutBetweenTwoOthersJoinsThemUp() {
+        int first = box("5in"), second = box("9in"), detour = box("7in"), mover = box("1in");
+        String move = "{\"type\":\"add-animation\",\"slideNumber\":1,\"targetSpid\":" + mover + ",\"animationType\":\"travel\",";
+        ok(move + "\"toSpid\":" + first + "}");
+        ok(move + "\"toSpid\":" + second + "}");
+        assertEquals(java.util.List.of("M 0 0 L 0.3 0", "M 0.3 0 L 0.6 0"), motionPaths());
+        int firstId = motionIds().get(0);
+
+        // Between the two: from the first stop to the detour, and the last move leaves from the detour
+        ok(move + "\"toSpid\":" + detour + ",\"withAnimationId\":" + firstId + ",\"animationGroup\":\"after-previous\"}");
+        assertEquals("the chain is unbroken",
+            java.util.List.of("M 0 0 L 0.3 0", "M 0.3 0 L 0.45 0", "M 0.45 0 L 0.6 0"), motionPaths());
+        assertEquals("and the shape still ends on the second stop", 0.6, timeline().restingOffset(mover)[0], 1e-9);
+
+        // Ahead of them all, in a click of its own: from where it's laid out, and the first move leaves from there
+        ok(move + "\"path\":\"M 0 0 L 0 0.2\",\"beforeAnimationId\":" + firstId + "}");
+        assertEquals(java.util.List.of("M 0 0 L 0 0.2", "M 0 0.2 L 0.3 0", "M 0.3 0 L 0.45 0", "M 0.45 0 L 0.6 0"), motionPaths());
+
+        // After the first move's click, by its id: from where that click leaves it
+        ok(move + "\"path\":\"M 0 0 L 0.1 0.1\",\"afterAnimationId\":" + firstId + "}");
+        java.util.List<String> paths = motionPaths();
+        assertEquals("from the end of that click, the detour", "M 0.45 0 L 0.55 0.1", paths.get(3));
+        assertEquals("and the last move from there", "M 0.55 0.1 L 0.6 0", paths.get(4));
+    }
+
+    private java.util.List<String> motionPaths() {
+        java.util.List<String> paths = new java.util.ArrayList<>();
+        org.w3c.dom.NodeList motions = orchestrator.getContext().get().getDocument().getSlideDocument(1)
+            .getElementsByTagNameNS("*", "animMotion");
+        for (int i = 0; i < motions.getLength(); i++) paths.add(((org.w3c.dom.Element) motions.item(i)).getAttribute("path").trim());
+        return paths;
+    }
+
+    private java.util.List<Integer> motionIds() {
+        java.util.List<Integer> ids = new java.util.ArrayList<>();
+        org.w3c.dom.NodeList cTns = orchestrator.getContext().get().getDocument().getSlideDocument(1).getElementsByTagNameNS("*", "cTn");
+        for (int i = 0; i < cTns.getLength(); i++) {
+            org.w3c.dom.Element c = (org.w3c.dom.Element) cTns.item(i);
+            if ("path".equals(c.getAttribute("presetClass"))) ids.add(Integer.parseInt(c.getAttribute("id")));
+        }
+        return ids;
+    }
+
     @Test
     public void colourChangesShowOnceTheirClickHasPlayed() throws Exception {
         int filled = box("1in"), lettered = box("5in");
