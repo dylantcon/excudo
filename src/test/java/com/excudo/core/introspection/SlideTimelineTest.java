@@ -106,6 +106,35 @@ public class SlideTimelineTest {
         assertEquals("and is on the shape it travelled to", RED, after.getRGB(endX, y) & 0xFFFFFF);
     }
 
+    /**
+     * PowerPoint measures every motion path from where the shape is laid out, not from where the last
+     * path left it. Each was written from "M 0 0", so a second move snapped the shape back first.
+     */
+    @Test
+    public void aSecondMoveStartsWhereTheFirstEnded() throws Exception {
+        int first = box("5in"), second = box("9in"), mover = box("1in");
+        String move = "{\"type\":\"add-animation\",\"slideNumber\":1,\"targetSpid\":" + mover + ",\"animationType\":\"travel\",";
+        ok(move + "\"toSpid\":" + first + "}");
+        ok(move + "\"toSpid\":" + second + "}");
+        ok(move + "\"path\":\"M 0 0 L 0 0.2\"}");
+        ok("{\"type\":\"add-animation\",\"slideNumber\":1,\"targetSpid\":" + mover + ",\"animationType\":\"shake\"}");
+
+        java.util.List<String> paths = new java.util.ArrayList<>();
+        org.w3c.dom.NodeList motions = orchestrator.getContext().get().getDocument().getSlideDocument(1)
+            .getElementsByTagNameNS("*", "animMotion");
+        for (int i = 0; i < motions.getLength(); i++) paths.add(((org.w3c.dom.Element) motions.item(i)).getAttribute("path").trim());
+        // 4in and 8in across a 13.333in slide
+        assertEquals("from where it's laid out", "M 0 0 L 0.3 0", paths.get(0));
+        assertEquals("from where the first left it, to the second shape", "M 0.3 0 L 0.6 0", paths.get(1));
+        assertEquals("a path of the caller's sets off from there too", "M 0.6 0 L 0.6 0.2", paths.get(2));
+        assertTrue("and a shake shakes it where it is: " + paths.get(3),
+            paths.get(3).startsWith("M 0.6 0.2 L ") && paths.get(3).endsWith("L 0.6 0.2"));
+
+        int y = (int) (2.0 / 7.5 * H);
+        assertEquals("after the second click it's on the second shape", RED,
+            render(2).getRGB((int) (10.0 / 13.333 * W), y) & 0xFFFFFF);
+    }
+
     @Test
     public void colourChangesShowOnceTheirClickHasPlayed() throws Exception {
         int filled = box("1in"), lettered = box("5in");

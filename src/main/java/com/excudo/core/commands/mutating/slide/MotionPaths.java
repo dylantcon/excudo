@@ -38,12 +38,16 @@ public final class MotionPaths {
         if (other == null || other.getGeometry() == null) throw new IllegalArgumentException("No shape with SPID " + otherSpid + " on slide " + slide);
         if (otherSpid == spid) throw new IllegalArgumentException("A shape can't travel to or along itself");
         ShapeGeometry m = mover.getGeometry(), g = other.getGeometry();
+        // cx, cy: where the shape is laid out, which every path is measured from.
+        // px, py: where its earlier paths have left it, which this one sets off from.
         double cx = m.getX() + m.getWidth() / 2.0, cy = m.getY() + m.getHeight() / 2.0;
         SlideSize size = slideSize(orchestrator);
+        double[] moved = movedSoFar(orchestrator, slide, spid);
+        double px = cx + moved[0] * size.width(), py = cy + moved[1] * size.height();
 
         TravelPath.Route route;
         if (toSpid != null) {
-            route = TravelPath.straight(cx, cy, g.getX() + g.getWidth() / 2.0, g.getY() + g.getHeight() / 2.0);
+            route = TravelPath.straight(px, py, g.getX() + g.getWidth() / 2.0, g.getY() + g.getHeight() / 2.0);
         } else if (com.excudo.core.model.OpenPaths.isOpenPath(other.getXmlElement())) {
             route = alongPath(other);
         } else if (isLine(other)) {
@@ -61,12 +65,53 @@ public final class MotionPaths {
                 g.getWidth(), g.getHeight(), xfrm != null && "1".equals(xfrm.getAttribute("flipH")),
                 xfrm != null && "1".equals(xfrm.getAttribute("flipV")), rot == null ? 0 : rot.degrees(), adj);
         } else if (isRound(other)) {
-            route = TravelPath.aroundEllipse(g.getX(), g.getY(), g.getWidth(), g.getHeight(), cx, cy);
+            route = TravelPath.aroundEllipse(g.getX(), g.getY(), g.getWidth(), g.getHeight(), px, py);
         } else {
-            route = TravelPath.aroundBox(g.getX(), g.getY(), g.getWidth(), g.getHeight(), cx, cy);
+            route = TravelPath.aroundBox(g.getX(), g.getY(), g.getWidth(), g.getHeight(), px, py);
         }
         if (reverse) route = route.reversed();
         return route.relativeTo(cx, cy, size.width(), size.height());
+    }
+
+    /**
+     * Where the shape's motion paths so far leave it, as fractions of the
+     * slide from where it's laid out ({0, 0} with none). PowerPoint measures
+     * each path from the laid-out position, not from where the last one
+     * ended, so the next path has to start here or the shape jumps back first.
+     */
+    static double[] movedSoFar(PPTXOrchestrator orchestrator, int slide, int spid) {
+        org.w3c.dom.Document dom = orchestrator.getContext().map(c -> c.getDocument().getSlideDocument(slide)).orElse(null);
+        return com.excudo.core.introspection.SlideTimeline.of(dom).restingOffset(spid);
+    }
+
+    /**
+     * A path written from "M 0 0" (a move from where the shape is), set off
+     * from where the shape's earlier paths left it. A path that starts
+     * anywhere else already says where it starts, and is left.
+     */
+    static String continuing(String path, double[] moved) {
+        if (path == null || (moved[0] == 0 && moved[1] == 0)) return path;
+        String[] tokens = path.trim().split("\\s+");
+        if (tokens.length < 3 || !tokens[0].equalsIgnoreCase("M")) return path;
+        try {
+            if (Double.parseDouble(tokens[1]) != 0 || Double.parseDouble(tokens[2]) != 0) return path;
+        } catch (NumberFormatException e) {
+            return path;
+        }
+        StringBuilder out = new StringBuilder();
+        boolean x = true;
+        for (String token : tokens) {
+            try {
+                double v = Double.parseDouble(token) + (x ? moved[0] : moved[1]);
+                out.append(TravelPath.num(v));
+                x = !x;
+            } catch (NumberFormatException e) {
+                out.append(token);
+                x = true;
+            }
+            out.append(' ');
+        }
+        return out.toString();
     }
 
     /**

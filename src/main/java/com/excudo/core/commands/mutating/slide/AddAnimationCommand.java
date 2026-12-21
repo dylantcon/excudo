@@ -72,7 +72,9 @@ public class AddAnimationCommand extends AbstractCommand {
         .llmName("delayMs")
         .defaultValue("0").build();
     static final Parameter<String> PATH = Parameter.ofString("path")
-        .description("SVG-like motion path for motion-custom (e.g. 'M 0 0 L 0.25 0.25')")
+        .description("SVG-like motion path for motion-custom (e.g. 'M 0 0 L 0.25 0.25'), in fractions of the "
+            + "slide. One that starts at 'M 0 0' moves the shape from where it is, after any earlier paths on it; "
+            + "one that starts elsewhere is measured from where the shape is laid out, as PowerPoint reads it")
         .required(false).build();
     static final Parameter<Integer> PARAGRAPH_START = Parameter.ofInt("paragraphStart")
         .description("Start paragraph index (0-based) for paragraph-level targeting")
@@ -276,6 +278,13 @@ public class AddAnimationCommand extends AbstractCommand {
                 p.opt(CYCLES).orElse(3), p.opt(VERTICAL).orElse(false)));
         } else if (p.opt(AMPLITUDE).isPresent() || p.opt(CYCLES).isPresent() || p.opt(VERTICAL).isPresent()) {
             throw new IllegalArgumentException("amplitude, cycles and vertical are for shake");
+        }
+        // A path of the caller's, or a shake, moves the shape from where it is: after its earlier paths
+        if (effectParams.containsKey(AnimationBinding.PARAM_MOTION_PATH)
+                && p.opt(TO_SPID).isEmpty() && p.opt(ALONG_SPID).isEmpty()) {
+            effectParams.put(AnimationBinding.PARAM_MOTION_PATH, MotionPaths.continuing(
+                effectParams.get(AnimationBinding.PARAM_MOTION_PATH),
+                MotionPaths.movedSoFar(ctx.orchestrator(), p.get(SLIDE), p.get(SPID))));
         }
         putEffectOptions(p, AnimationType.parseType(typeName), effectParams);
 

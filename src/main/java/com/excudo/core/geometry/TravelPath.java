@@ -209,7 +209,7 @@ public final class TravelPath {
         return route;
     }
 
-    private static String num(double v) {
+    public static String num(double v) {
         if (Math.abs(v) < 0.000005) return "0";
         String s = String.format(Locale.US, "%.5f", v);
         s = s.replaceAll("0+$", "");

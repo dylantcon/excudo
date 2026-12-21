@@ -80,6 +80,20 @@ public final class SlideTimeline {
     }
 
     /**
+     * Where the shape's motion paths have left it once all have played, as
+     * fractions of the slide's width and height from where it's laid out;
+     * {0, 0} when it has none. PowerPoint measures every path from the
+     * laid-out position, so this is where the last one ends.
+     */
+    public double[] restingOffset(int spid) {
+        double[] at = {0, 0};
+        for (Step s : steps) {
+            if (s.kind() == Kind.MOVE && s.spid() == spid) at = new double[] {s.x(), s.y()};
+        }
+        return at;
+    }
+
+    /**
      * Change {@code copy}, a copy of the slide this timeline was read from,
      * into the slide as it stands after {@code click} clicks: hidden shapes
      * taken out, moved shapes where their paths end, recoloured, resized and
