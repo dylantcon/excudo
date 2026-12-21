@@ -93,7 +93,8 @@ public class AddAnimationCommand extends AbstractCommand {
 
     static final Parameter<Integer> WITH_ANIMATION = Parameter.ofInt("withAnimationId")
         .description("Place this effect in the same click as the animation with this id "
-            + "(the 'id' column of get_slide_animations), right after it, playing with it. "
+            + "(the 'id' column of get_slide_animations), right after it: playing with it, or once it "
+            + "has finished when animationGroup is after-previous. "
             + "Use to change what an existing click does without re-adding the slide.")
         .llmName("withAnimationId").required(false).build();
     static final Parameter<Integer> AFTER_ANIMATION = Parameter.ofInt("afterAnimationId")
@@ -226,7 +227,10 @@ public class AddAnimationCommand extends AbstractCommand {
         if (p.opt(WITH_ANIMATION).isPresent()) {
             placements++;
             effectParams.put(AnimationBinding.PARAM_WITH_ANIMATION_ID, String.valueOf(p.opt(WITH_ANIMATION).get()));
-            cleanTrigger = AnimationParameterRequirement.TRIGGER_WITH_PREVIOUS; // it joins that click
+            // It joins that click: playing with that effect, or after it when asked to
+            if (!AnimationParameterRequirement.TRIGGER_AFTER_PREVIOUS.equals(cleanTrigger)) {
+                cleanTrigger = AnimationParameterRequirement.TRIGGER_WITH_PREVIOUS;
+            }
         }
         if (p.opt(AFTER_ANIMATION).isPresent()) {
             placements++;

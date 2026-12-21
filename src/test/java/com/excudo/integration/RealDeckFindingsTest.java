@@ -405,6 +405,30 @@ public class RealDeckFindingsTest {
         assertEquals("what was with it is now with the one before", "0:cw 900:a", click(1));
     }
 
+    /** withAnimationId made every effect with-previous, so one meant to follow had to be given a delay by hand. */
+    @Test
+    public void anEffectPlacedWithAnotherCanStartAfterIt() {
+        int[] s = {box("1in", "1in"), box("3in", "1in"), box("5in", "1in")};
+        fade(s[0], "on-click", 500, ""); fade(s[1], "after-previous", 700, "");
+        int first = effects().get(0);
+        fade(s[2], "after-previous", 300, ",\"withAnimationId\":" + first);
+        assertEquals("after the first, before what followed it", "0:c 500:a 800:a", click(1));
+        assertEquals("placed right after the one named", s[2], targets().get(1).intValue());
+        fade(s[2], "on-click", 300, ",\"withAnimationId\":" + first);
+        assertEquals("without after-previous it plays with it, as before", "0:cw 500:a 800:a", click(1));
+    }
+
+    private List<Integer> targets() {
+        List<Integer> out = new java.util.ArrayList<>();
+        NodeList cTns = doc().getXmlPart("ppt/slides/slide1.xml").getElementsByTagNameNS("*", "cTn");
+        for (int i = 0; i < cTns.getLength(); i++) {
+            Element c = (Element) cTns.item(i);
+            if (!c.hasAttribute("presetClass")) continue;
+            out.add(Integer.parseInt(((Element) c.getElementsByTagNameNS("*", "spTgt").item(0)).getAttribute("spid")));
+        }
+        return out;
+    }
+
     private void fade(int spid, String trigger, int ms, String more) {
         ok("{\"type\":\"add-animation\",\"slideNumber\":1,\"targetSpid\":" + spid + ",\"animationType\":\"fade\",\"trigger\":\"" + trigger
             + "\",\"durationMs\":" + ms + more + "}");
