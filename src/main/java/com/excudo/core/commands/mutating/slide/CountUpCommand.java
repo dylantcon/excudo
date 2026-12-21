@@ -35,8 +35,9 @@ import java.util.regex.Pattern;
  * Make a number in a text shape count up to its value.
  *
  * <p>PowerPoint has no counter effect, so the count is frames: copies of the
- * shape showing the values on the way, stacked on it, each appearing and
- * vanishing in turn on a fixed time step, then the shape itself appears.
+ * shape showing the values on the way, each brought onto it, shown and
+ * hidden in turn on a fixed time step, then the shape itself appears. The
+ * frames wait below the slide, so a still view shows only the number.
  * The values follow the easing (ease-out: big jumps first, settling on the
  * value). Every frame keeps the shape's formatting; only the digits change.
  */
@@ -204,6 +205,7 @@ public class CountUpCommand extends AbstractCommand implements CreatesShapes, Re
                 int goneAt = delayMs + (int) Math.round((k + 1) * step);
                 last = animate(frame, "in", k == 0 ? trigger : with, shownAt, last);
                 if (first == null) first = last;
+                last = bringIn(frame, shownAt, last);
                 last = animate(frame, "out", with, goneAt, last);
             }
             animate(spid, "in", with, delayMs + (int) Math.round(values.size() * step), last);
@@ -239,9 +241,45 @@ public class CountUpCommand extends AbstractCommand implements CreatesShapes, Re
         text.setTextContent(t.substring(0, numeral.start()) + value + t.substring(numeral.end()));
         NodeList names = xml.getElementsByTagNameNS("*", "cNvPr");
         if (names.getLength() > 0) ((Element) names.item(0)).setAttribute("name", TAG_PREFIX);
+        park(xml);
         check(orchestrator.restoreShape(slideNumber, xml));
         tuckUnder(frame);
         return frame;
+    }
+
+    /**
+     * Put a frame well below the slide, by its own stored offset (which in a
+     * group is in the group's coordinates, not the slide's). A still view (a
+     * thumbnail, a PDF, a printout) draws every shape whatever its animation,
+     * so frames left on the number were all drawn on top of it. Off the slide
+     * they aren't drawn; in playback each is brought in as it appears.
+     *
+     * <p>Two slides down from the number: moving the number, or the group
+     * it's in, anywhere on the slide leaves its frames off it.
+     */
+    private void park(Element frameXml) {
+        Element off = com.excudo.core.utils.Dom.descendant(com.excudo.core.utils.Dom.descendant(frameXml, "xfrm"), "off");
+        if (off == null) throw new IllegalStateException("a frame has no position to park");
+        long y = Long.parseLong(off.getAttribute("y"));
+        off.setAttribute("y", String.valueOf(y + 2 * MotionPaths.slideSize(orchestrator).height()));
+    }
+
+    /** Move a parked frame onto the number, in an instant, {@code atMs} into the count; returns the effect's id. */
+    private Integer bringIn(int frame, int atMs, Integer withId) {
+        Map<String, String> params = new HashMap<>();
+        params.put(AnimationBinding.PARAM_DELAY_MS, String.valueOf(atMs));
+        params.put(AnimationBinding.PARAM_DURATION_MS, "1");
+        params.put(AnimationBinding.PARAM_LINEAR, "true");
+        params.put(AnimationBinding.PARAM_WITH_ANIMATION_ID, String.valueOf(withId));
+        params.put(AnimationBinding.PARAM_MOTION_PATH, MotionPaths.travel(orchestrator, slideNumber, frame, spid, null, false));
+        String with = AnimationParameterRequirement.TRIGGER_WITH_PREVIOUS;
+        AddAnimationCommand move = new AddAnimationCommand(slideNumber, frame,
+            com.excudo.core.model.AnimationType.MOTION_CUSTOM.getUserFriendlyName(), "in", with, with,
+            orchestrator, null, params);
+        move.execute();
+        done.add(move);
+        if (move.getTimingNodeId() == null) throw new IllegalStateException("a frame's move wasn't added");
+        return move.getTimingNodeId();
     }
 
     /**

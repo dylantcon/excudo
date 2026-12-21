@@ -178,9 +178,21 @@ public class AnimationTimingTest {
 
         String listed = animations(1);
         String[] rows = listed.strip().split("\n");
-        assertEquals("in and out per frame, then the number: " + listed, 1 + 15 * 2 + 1, rows.length);
+        assertEquals("in, into place and out per frame, then the number: " + listed, 1 + 15 * 3 + 1, rows.length);
         assertTrue(rows[1], rows[1].contains("starts when the slide opens") && rows[1].contains("delay 600ms"));
-        assertTrue(rows[2], rows[2].contains("(exit)") && rows[2].contains("delay 680ms"));
+        assertTrue("brought onto the number as it appears: " + rows[2],
+            rows[2].contains("MOTION_CUSTOM") && rows[2].contains("| 1ms") && rows[2].contains("delay 600ms") && !rows[2].contains("(exit)"));
+        assertTrue(rows[3], rows[3].contains("(exit)") && rows[3].contains("delay 680ms"));
+
+        // A still view draws every shape, so the frames wait below the slide: only the number is on it
+        var registry = orchestrator.getShapeRegistry(1).getData().get();
+        long slideHeight = com.excudo.core.model.SlideSize.of(orchestrator.getContext().get().getDocument()).height();
+        int onSlide = 0;
+        for (var s : registry.getAllShapes()) {
+            if (s.getGeometry().getY() < slideHeight) onSlide++;
+            else assertEquals("below the number", registry.getShape(n).getGeometry().getX(), s.getGeometry().getX());
+        }
+        assertEquals("only the number itself", 1, onSlide);
         assertTrue(rows[rows.length - 1], rows[rows.length - 1].contains("SPID " + n) && rows[rows.length - 1].contains("delay 1800ms"));
 
         String report = dispatcher.dispatch("validate_layout", "{\"slideNumber\":1}");

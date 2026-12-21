@@ -64,6 +64,8 @@ public final class LayoutValidator {
     private void checkOffSlide(SlideShape shape, List<LayoutIssue> issues) {
         ShapeGeometry geo = shape.getGeometry();
         if (geo == null) return;
+        // count-up keeps its frames below the slide until each plays
+        if (shape.getName() != null && shape.getName().startsWith(COUNT_UP_TAG)) return;
 
         long right = geo.getX() + geo.getWidth();
         long bottom = geo.getY() + geo.getHeight();
