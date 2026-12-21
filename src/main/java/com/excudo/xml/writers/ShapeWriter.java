@@ -220,11 +220,30 @@ public class ShapeWriter {
         throw new XMLParsingException("Shape with SPID " + spid + " not found");
       }
 
-      updateShapeTransform(shape, newGeometry);
+      updateShapeTransform(shape, inItsGroup(shape, newGeometry));
 
     } catch (Exception e) {
       throw new XMLParsingException("Failed to update shape geometry", e);
     }
+  }
+
+  /**
+   * A geometry given in slide coordinates, as the shape's own xfrm must say
+   * it. A shape in a group is stored in the group's child coordinates (chOff
+   * and chExt), which stop matching the slide's once the group is moved or
+   * resized; the registry reports such a shape in slide coordinates, so what
+   * comes back from it has to be turned round. Written straight in, a child
+   * of a moved group landed far outside it. The inverse of what
+   * SlideXMLParser does when it reads the group's children.
+   */
+  private ShapeGeometry inItsGroup(Element shape, ShapeGeometry onSlide) throws XPathExpressionException {
+    if (!(shape.getParentNode() instanceof Element group) || !"grpSp".equals(group.getLocalName())) return onSlide;
+    GroupXfrm gx = readGroupXfrm(group);
+    if (gx == null) return onSlide;
+    double sx = (double) gx.chExtCx / gx.gcx, sy = (double) gx.chExtCy / gx.gcy;
+    return onSlide.withBounds(
+        gx.chOffX + Math.round((onSlide.getX() - gx.gx) * sx), gx.chOffY + Math.round((onSlide.getY() - gx.gy) * sy),
+        Math.round(onSlide.getWidth() * sx), Math.round(onSlide.getHeight() * sy));
   }
 
   /**

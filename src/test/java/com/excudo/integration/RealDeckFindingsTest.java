@@ -151,6 +151,36 @@ public class RealDeckFindingsTest {
         assertEquals(6, siblings(number2).size());
     }
 
+    /**
+     * Resizing a shape inside a group that had been moved threw the shape far outside it, and
+     * PowerPoint showed the group stretched to hold it: its slide position was written into
+     * the group's own coordinates.
+     */
+    @Test
+    public void aShapeInAMovedGroupIsResizedAndMovedInPlace() {
+        int a = box("1in", "1in"), b = box("5in", "1in");
+        int group = spid(ok("{\"type\":\"group-shapes\",\"slideNumber\":1,\"spids\":\"" + a + "," + b + "\"}"));
+        ok("{\"type\":\"move-shape\",\"slideNumber\":1,\"targetSpid\":" + group + ",\"x\":\"3in\",\"y\":\"4in\"}");
+        var before = orchestrator.getShapeRegistry(1).getData().get();
+        long bx = before.getShape(b).getGeometry().getX(), by = before.getShape(b).getGeometry().getY();
+        var groupBox = before.getShape(group).getGeometry();
+        assertEquals("b went with its group", 7 * 914400L, bx);
+
+        ok("{\"type\":\"resize-shape\",\"slideNumber\":1,\"targetSpid\":" + b + ",\"width\":\"0.5in\",\"height\":\"0.5in\"}");
+        var after = orchestrator.getShapeRegistry(1).getData().get();
+        assertEquals("still where it was", bx, after.getShape(b).getGeometry().getX());
+        assertEquals(by, after.getShape(b).getGeometry().getY());
+        assertEquals(457200L, after.getShape(b).getGeometry().getWidth());
+        assertEquals("the group is as it was", groupBox.getWidth(), after.getShape(group).getGeometry().getWidth());
+        assertEquals(groupBox.getX(), after.getShape(group).getGeometry().getX());
+        assertEquals("and so is the other shape in it", 3 * 914400L, after.getShape(a).getGeometry().getX());
+
+        ok("{\"type\":\"move-shape\",\"slideNumber\":1,\"targetSpid\":" + b + ",\"x\":\"6in\",\"y\":\"4.5in\"}");
+        var moved = orchestrator.getShapeRegistry(1).getData().get().getShape(b).getGeometry();
+        assertEquals("a move lands where it was sent on the slide", 6 * 914400L, moved.getX());
+        assertEquals(4114800L, moved.getY());
+    }
+
     /** Disappear set its shape visible, so a count's numbers piled up. The harness checks every effect for it too. */
     @Test
     public void exitsHideTheirShape() {
