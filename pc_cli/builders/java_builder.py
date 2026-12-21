@@ -211,6 +211,15 @@ class PCBuilder:
 
     def build(self, verbose: bool = False, clean: bool = False) -> bool:
         """Build the Java application"""
+        # Without its JARs the compile fails with over a thousand errors and no hint why
+        from pc_cli.commands.deps import DependencyResolver
+        missing = DependencyResolver(self.project_root).missing_jars()
+        if missing:
+            shown = ", ".join(missing[:3]) + (f" and {len(missing) - 3} more" if len(missing) > 3 else "")
+            print(f"X Can't build: {len(missing)} dependencies aren't in lib/ ({shown}).")
+            print("  Fetch them first: python pc.py deps")
+            return False
+
         if clean:
             self.clean()
 
@@ -540,8 +549,8 @@ public class JavaFXTest extends Application {
         if not test_files:
             return True
             
-        # Check if we're in headless mode
-        is_headless_mode = self.env.config.get("headless_only", False)
+        # Without a display, or without the view layer at all, leave out the GUI tests
+        is_headless_mode = self.env.config.get("headless_only", False) or self.env.config.get("headless_tests", False)
         
         # Filter out JavaFX-dependent tests if in headless mode
         if is_headless_mode:

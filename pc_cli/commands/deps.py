@@ -304,6 +304,12 @@ class DependencyResolver:
 
         return fail_count == 0
 
+    def missing_jars(self) -> list:
+        """Names of the JARs the build needs that aren't in lib/. Looks only at
+        whether each file is there, so it's cheap enough to run on every build."""
+        return [dep["file"] for dep in self.manifest.get("dependencies", [])
+                if not (self.lib_dir / dep["file"]).exists()]
+
     def verify(self) -> bool:
         """Verify all entries exist with correct hashes, without downloading."""
         deps = self._all_entries()

@@ -529,10 +529,12 @@ def main():
             # Override headless setting if --gui is specified
             headless = args.headless and not args.gui
             
-            # Set headless_only config temporarily if running tests in headless mode
-            original_headless = env.config.get("headless_only", False)
+            # Headless tests leave out the GUI tests. The view layer is still
+            # compiled: tests outside it render slides through its classes, and
+            # skipping it broke the first build of a fresh checkout and let later
+            # ones run against stale view classes.
             if headless:
-                env.config["headless_only"] = True
+                env.config["headless_tests"] = True
             
             success = tester.run_tests(
                 test_suite=args.suite,

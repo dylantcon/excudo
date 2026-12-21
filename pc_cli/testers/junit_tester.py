@@ -55,8 +55,8 @@ class PCTester:
             "all": []
         }
         
-        # Check if we're in headless mode
-        is_headless_mode = self.env.config.get("headless_only", False)
+        # Without a display, or without the view layer at all, leave out the GUI tests
+        is_headless_mode = self.env.config.get("headless_only", False) or self.env.config.get("headless_tests", False)
         
         # Find all test Java files
         test_files = list(self.project_root.glob("src/test/java/**/*Test.java"))
