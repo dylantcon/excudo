@@ -2,7 +2,6 @@ package com.excudo.core.geometry;
 
 import com.excudo.core.model.ShapeGeometry;
 
-import java.util.Set;
 
 /**
  * Where a connector goes: its box, flips and rotation, and the connection
@@ -17,15 +16,26 @@ import java.util.Set;
  */
 public record ConnectorRoute(ShapeGeometry geometry, Integer startSite, Integer endSite) {
 
-    /** Site indices on rectangle-like presets: top, left, bottom, right. */
+    /** The sides of a shape's box. */
     public static final int TOP = 0, LEFT = 1, BOTTOM = 2, RIGHT = 3;
 
-    /** Presets whose four connection sites are top, left, bottom, right in that order. */
-    private static final Set<String> FOUR_SITE_PRESETS = Set.of(
-        "rect", "roundRect", "snip1Rect", "snip2SameRect", "snip2DiagRect", "snipRoundRect",
-        "round1Rect", "round2SameRect", "round2DiagRect", "flowChartProcess",
-        "flowChartAlternateProcess", "flowChartPredefinedProcess", "flowChartInternalStorage",
-        "plaque", "frame", "bevel", "foldedCorner");
+    /** Where the middle of each side is in a preset's own terms: its x and y guides. */
+    private static final String[][] SIDE_MIDDLE = {{"hc", "t"}, {"l", "vc"}, {"hc", "b"}, {"r", "vc"}};
+
+    /**
+     * The index of the preset's connection site at the middle of a side, or
+     * null when it has none there (or isn't a preset). Read from the preset's
+     * own definition: presets number their sites differently (a rectangle's
+     * top is 0, a snipped rectangle's is 3, an ellipse's left is 2).
+     */
+    public static Integer siteIndex(String preset, int side) {
+        if (preset == null || !PresetGeometryRegistry.contains(preset)) return null;
+        var sites = PresetGeometryRegistry.get(preset).getConnectionSites();
+        for (int i = 0; i < sites.size(); i++) {
+            if (SIDE_MIDDLE[side][0].equals(sites.get(i).x()) && SIDE_MIDDLE[side][1].equals(sites.get(i).y())) return i;
+        }
+        return null;
+    }
 
     /** A line between two points; elbows and curves leave horizontally. */
     public static ConnectorRoute between(long x1, long y1, long x2, long y2) {
@@ -55,9 +65,7 @@ public record ConnectorRoute(ShapeGeometry geometry, Integer startSite, Integer 
         }
         long[] p1 = site(a, startSite), p2 = site(b, endSite);
         return new ConnectorRoute(box(p1[0], p1[1], p2[0], p2[1], bent && !sideBySide),
-            // A placeholder has no preset (null), and Set.of's contains throws on null
-            presetA != null && FOUR_SITE_PRESETS.contains(presetA) ? startSite : null,
-            presetB != null && FOUR_SITE_PRESETS.contains(presetB) ? endSite : null);
+            siteIndex(presetA, startSite), siteIndex(presetB, endSite));
     }
 
     /** The middle of a side of a shape's box. */

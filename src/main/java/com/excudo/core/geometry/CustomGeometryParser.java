@@ -40,6 +40,7 @@ public final class CustomGeometryParser {
         List<GeometryDefinition.Guide> guides = new ArrayList<>();
         List<GeometryPath> paths = new ArrayList<>();
         GeometryDefinition.TextRect textRect = null;
+        List<GeometryDefinition.ConnectionSite> sites = new ArrayList<>();
 
         for (Element child : Dom.children(container)) {
             switch (Dom.localName(child)) {
@@ -55,11 +56,20 @@ public final class CustomGeometryParser {
                 case "rect" -> textRect = new GeometryDefinition.TextRect(
                     child.getAttribute("l"), child.getAttribute("t"),
                     child.getAttribute("r"), child.getAttribute("b"));
-                case "ahLst", "cxnLst" -> { /* editing-only metadata: skip */ }
+                case "cxnLst" -> {
+                    for (Element cxn : Dom.children(child, "cxn")) {
+                        Element pos = Dom.child(cxn, "pos");
+                        if (pos != null) {
+                            sites.add(new GeometryDefinition.ConnectionSite(
+                                cxn.getAttribute("ang"), pos.getAttribute("x"), pos.getAttribute("y")));
+                        }
+                    }
+                }
+                case "ahLst" -> { /* editing-only metadata: skip */ }
                 default -> { /* tolerate unknown extensions */ }
             }
         }
-        return new GeometryDefinition(name, adjustDefaults, guides, paths, textRect);
+        return new GeometryDefinition(name, adjustDefaults, guides, paths, textRect, sites);
     }
 
     private static void parseGuideList(Element listEl, List<GeometryDefinition.Guide> out) {

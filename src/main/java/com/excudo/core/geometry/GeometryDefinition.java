@@ -45,7 +45,15 @@ public final class GeometryDefinition {
      */
     public record TextRect(String left, String top, String right, String bottom) {}
 
+    /**
+     * One {@code <a:cxn ang=".."><a:pos x=".." y=".."/></a:cxn>}: a point a
+     * connector can attach to, in the order connectors number them (stCxn
+     * and endCxn idx). x and y are guide names or literals.
+     */
+    public record ConnectionSite(String angle, String x, String y) {}
+
     private final String name;
+    private final List<ConnectionSite> connectionSites; // cxnLst, document order
     private final List<Guide> adjustDefaults; // avLst, document order
     private final List<Guide> guides;         // gdLst, document order
     private final List<GeometryPath> paths;   // pathLst, document order
@@ -54,6 +62,13 @@ public final class GeometryDefinition {
     public GeometryDefinition(String name, List<Guide> adjustDefaults,
                               List<Guide> guides, List<GeometryPath> paths,
                               TextRect textRect) {
+        this(name, adjustDefaults, guides, paths, textRect, List.of());
+    }
+
+    public GeometryDefinition(String name, List<Guide> adjustDefaults,
+                              List<Guide> guides, List<GeometryPath> paths,
+                              TextRect textRect, List<ConnectionSite> connectionSites) {
+        this.connectionSites = List.copyOf(connectionSites);
         if (name == null || name.isEmpty()) {
             throw new IllegalArgumentException("geometry name must be non-empty");
         }
@@ -65,6 +80,9 @@ public final class GeometryDefinition {
     }
 
     public String getName() { return name; }
+
+    /** cxnLst entries in document order: a site's place in the list is its connector index. */
+    public List<ConnectionSite> getConnectionSites() { return connectionSites; }
 
     /** avLst entries in document order (formulas are {@code val N}). */
     public List<Guide> getAdjustDefaults() { return adjustDefaults; }

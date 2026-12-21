@@ -56,6 +56,40 @@ public class ConnectorTest {
         assertEnds(cxn, 3 * 914400, 2 * 914400, 5 * 914400, 4 * 914400);
     }
 
+    /**
+     * Presets number their sites differently: a snipped rectangle's right is 0
+     * where a rectangle's is 3, and an ellipse has eight. The index comes
+     * from the preset's own definition; a hand-written list had these wrong,
+     * so PowerPoint attached the arrow to another side.
+     */
+    @Test
+    public void anArrowAttachesAtTheSiteThatShapeHasOnThatSide() {
+        int snipped = shaped("SNIP_SINGLE_CORNER_RECTANGLE", "1in", "2in");
+        int diamond = shaped("FLOWCHART_DECISION", "5in", "2in");
+        int ellipse = shaped("ELLIPSE", "9in", "2in");
+        Element first = shape(connect("{\"fromSpid\":" + snipped + ",\"toSpid\":" + diamond + "}"));
+        assertEquals("a snipped rectangle's right side", "0", attr(first, "stCxn", "idx"));
+        assertEquals("a diamond can be joined too: its left", "1", attr(first, "endCxn", "idx"));
+        Element second = shape(connect("{\"fromSpid\":" + diamond + ",\"toSpid\":" + ellipse + "}"));
+        assertEquals("3", attr(second, "stCxn", "idx"));
+        assertEquals("an ellipse's left, the third of its eight", "2", attr(second, "endCxn", "idx"));
+
+        assertEquals(Integer.valueOf(3), com.excudo.core.geometry.ConnectorRoute.siteIndex("snip1Rect", com.excudo.core.geometry.ConnectorRoute.TOP));
+        assertEquals(Integer.valueOf(0), com.excudo.core.geometry.ConnectorRoute.siteIndex("rect", com.excudo.core.geometry.ConnectorRoute.TOP));
+        assertNull("a triangle has no site in the middle of its left edge's box",
+            com.excudo.core.geometry.ConnectorRoute.siteIndex("triangle", com.excudo.core.geometry.ConnectorRoute.LEFT));
+        assertNull(com.excudo.core.geometry.ConnectorRoute.siteIndex(null, com.excudo.core.geometry.ConnectorRoute.TOP));
+    }
+
+    /** Every shape a Mermaid node becomes is one the registry has. */
+    @Test
+    public void mermaidNodesMapToRealPresets() {
+        for (var hint : com.excudo.core.mermaid.ast.NodeShapeHint.values()) {
+            String preset = com.excudo.core.mermaid.emitter.ShapeHintMapper.toOoxmlPreset(hint);
+            assertTrue(hint + " -> " + preset, com.excudo.core.geometry.PresetGeometryRegistry.contains(preset));
+        }
+    }
+
     @Test
     public void anArrowUpAndLeft() {
         int low = rect("5in", "5in"), high = rect("1in", "1in");
@@ -147,7 +181,11 @@ public class ConnectorTest {
 
     /** A 2in x 1in rectangle at (x, y). */
     private int rect(String x, String y) {
-        String out = ShapeUnitsTest.run(dispatcher, "[{\"type\":\"add-shape\",\"slideNumber\":1,\"shapeType\":\"RECTANGLE\","
+        return shaped("RECTANGLE", x, y);
+    }
+
+    private int shaped(String type, String x, String y) {
+        String out = ShapeUnitsTest.run(dispatcher, "[{\"type\":\"add-shape\",\"slideNumber\":1,\"shapeType\":\"" + type + "\","
             + "\"x\":\"" + x + "\",\"y\":\"" + y + "\",\"width\":\"2in\",\"height\":\"1in\"}]");
         assertTrue(out, out.startsWith("OK"));
         return Integer.parseInt(out.replaceAll("(?s).*spid (\\d+).*", "$1"));
