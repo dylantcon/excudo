@@ -226,11 +226,15 @@ public class LLMToolDefinitions {
             "Render a slide to PNG. Pass 'output' to control where the file is written "
             + "(useful when running over MCP where the server's temp dir is invisible to the "
             + "client). If omitted, writes to a server-local temp file. Returns the absolute "
-            + "path written.",
+            + "path written. By default every shape is drawn at once, whatever its animation; pass "
+            + "'clicks' to see the slide at one point in it.",
             "{\"type\":\"object\",\"properties\":{"
             + "\"slideNumber\":{\"type\":\"integer\"},"
             + "\"width\":{\"type\":\"integer\"},"
             + "\"height\":{\"type\":\"integer\"},"
+            + "\"clicks\":{\"type\":\"integer\",\"description\":"
+            + "\"Draw the slide as it is after this many clicks: 0 is the slide as it opens, with shapes that "
+            + "enter later not yet there; a number past the last click is the end state.\"},"
             + "\"output\":{\"type\":\"string\",\"description\":"
             + "\"Optional absolute path for the PNG. Server falls back to a temp file if omitted.\"}"
             + "},\"required\":[\"slideNumber\"]}"

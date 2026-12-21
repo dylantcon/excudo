@@ -1,0 +1,170 @@
+package com.excudo.core.introspection;
+
+import com.excudo.core.commands.CommandFactory;
+import com.excudo.core.llm.ToolDispatcher;
+import com.excudo.core.orchestration.PPTXOrchestratorImpl;
+import com.excudo.core.orchestration.PresentationScaffolder;
+import com.excudo.test.utils.CheckingInvoker;
+import com.excudo.view.rendering.HeadlessSlideRenderer;
+import com.google.gson.JsonObject;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.util.Set;
+
+import static org.junit.Assert.*;
+
+/** What a slide shows after each click, and that a render at that click draws it. */
+public class SlideTimelineTest {
+
+    private static final int W = 640, H = 360;
+    private static final int RED = 0xFF0000;
+
+    private PPTXOrchestratorImpl orchestrator;
+    private ToolDispatcher dispatcher;
+
+    @Before
+    public void setUp() throws Exception {
+        orchestrator = new PPTXOrchestratorImpl();
+        orchestrator.initialize(PresentationScaffolder.scaffoldDocument("excudo"));
+        orchestrator.createSlide(1, "One", "slideLayout7");
+        dispatcher = new ToolDispatcher(orchestrator, new CommandFactory(orchestrator), new CheckingInvoker(orchestrator));
+    }
+
+    @Test
+    public void aShapeIsHiddenUntilItEntersAndAfterItExits() {
+        int enters = box("1in"), follows = box("4in"), leaves = box("7in"), stays = box("10in");
+        animate(enters, "in", "on-click");
+        animate(follows, "in", "after-previous");
+        animate(leaves, "out", "on-click");
+
+        SlideTimeline timeline = timeline();
+        assertEquals(2, timeline.clicks());
+        assertEquals("as the slide opens", Set.of(enters, follows), timeline.hiddenAfter(0));
+        assertEquals("both effects of the first click have played", Set.of(), timeline.hiddenAfter(1));
+        assertEquals(Set.of(leaves), timeline.hiddenAfter(2));
+        assertEquals("past the end is the end", Set.of(leaves), timeline.hiddenAfter(9));
+        assertFalse(timeline.hiddenAfter(0).contains(stays));
+    }
+
+    @Test
+    public void anEffectThatStartsWithTheSlideHasPlayedBeforeAnyClick() {
+        int opens = box("1in"), clicked = box("4in");
+        animate(opens, "in", "with-previous");
+        animate(clicked, "in", "on-click");
+
+        SlideTimeline timeline = timeline();
+        assertEquals(1, timeline.clicks());
+        assertEquals(Set.of(clicked), timeline.hiddenAfter(0));
+        assertEquals(Set.of(), timeline.hiddenAfter(1));
+    }
+
+    @Test
+    public void aSlideWithNoAnimationHidesNothing() {
+        box("1in");
+        assertEquals(0, timeline().clicks());
+        assertEquals(Set.of(), timeline().hiddenAfter(0));
+    }
+
+    @Test
+    public void aRenderAtAClickDrawsOnlyWhatShowsThen() throws Exception {
+        int enters = box("1in"), leaves = box("7in");
+        animate(enters, "in", "on-click");
+        animate(leaves, "out", "on-click");
+        // Centres of the two boxes on a 13.333in-wide slide
+        int entersX = (int) (2.0 / 13.333 * W), leavesX = (int) (8.0 / 13.333 * W), y = (int) (2.0 / 7.5 * H);
+
+        BufferedImage all = render(null);
+        assertEquals("every shape at once", RED, all.getRGB(entersX, y) & 0xFFFFFF);
+        assertEquals(RED, all.getRGB(leavesX, y) & 0xFFFFFF);
+
+        BufferedImage opening = render(0);
+        assertNotEquals("not entered yet", RED, opening.getRGB(entersX, y) & 0xFFFFFF);
+        assertEquals(RED, opening.getRGB(leavesX, y) & 0xFFFFFF);
+
+        BufferedImage end = render(2);
+        assertEquals(RED, end.getRGB(entersX, y) & 0xFFFFFF);
+        assertNotEquals("gone", RED, end.getRGB(leavesX, y) & 0xFFFFFF);
+    }
+
+    @Test
+    public void aShapeInAHiddenGroupIsHiddenWithIt() throws Exception {
+        int a = box("1in"), b = box("4in");
+        String grouped = ok("{\"type\":\"group-shapes\",\"slideNumber\":1,\"spids\":\"" + a + "," + b + "\"}");
+        int group = Integer.parseInt(grouped.replaceAll("(?s).*spids? (\\d+).*", "$1"));
+        animate(group, "in", "on-click");
+        assertEquals(Set.of(group), timeline().hiddenAfter(0));
+
+        int x = (int) (2.0 / 13.333 * W), y = (int) (2.0 / 7.5 * H);
+        assertNotEquals("its shapes aren't drawn", RED, render(0).getRGB(x, y) & 0xFFFFFF);
+        assertEquals(RED, render(1).getRGB(x, y) & 0xFFFFFF);
+    }
+
+    /** The render drew every highlight-code step at once, so a walked-through code box looked fully dimmed. */
+    @Test
+    public void codeHighlightsShowOneStepAtATime() {
+        JsonObject in = new JsonObject();
+        in.addProperty("slideNumber", 1);
+        in.addProperty("code", "int a = 1;\nint b = 2;\nint c = 3;\nreturn a + b + c;");
+        in.addProperty("language", "csharp");
+        in.addProperty("x", 457200);
+        in.addProperty("y", 457200);
+        String made = dispatcher.dispatch("create_code_box", in.toString());
+        assertTrue(made, made.startsWith("Created code box"));
+        int box = Integer.parseInt(made.replaceAll("(?s).*group SPID (\\d+).*", "$1"));
+        int first = highlight(box, "1"), second = highlight(box, "2-3");
+
+        SlideTimeline timeline = timeline();
+        assertEquals(2, timeline.clicks());
+        assertTrue("no step shows as the slide opens: " + timeline.hiddenAfter(0),
+            timeline.hiddenAfter(0).containsAll(Set.of(first, second)));
+        assertFalse(timeline.hiddenAfter(1).contains(first));
+        assertTrue("the second isn't there yet", timeline.hiddenAfter(1).contains(second));
+        assertTrue("the first has gone", timeline.hiddenAfter(2).contains(first));
+        assertFalse(timeline.hiddenAfter(2).contains(second));
+    }
+
+    private int highlight(int box, String lines) {
+        String out = ok("{\"type\":\"highlight-code\",\"slideNumber\":1,\"targetSpid\":" + box + ",\"lines\":\"" + lines + "\"}");
+        return Integer.parseInt(out.replaceAll("(?s).*spid (\\d+).*", "$1"));
+    }
+
+    // ========== Helpers ==========
+
+    private SlideTimeline timeline() {
+        return SlideTimeline.of(orchestrator.getContext().get().getDocument().getSlideDocument(1));
+    }
+
+    private BufferedImage render(Integer clicks) throws Exception {
+        File out = File.createTempFile("timeline-", ".png");
+        out.deleteOnExit();
+        HeadlessSlideRenderer renderer = new HeadlessSlideRenderer(W, H);
+        renderer.setClicks(clicks);
+        renderer.renderToFile(orchestrator.getContext().get().getDocument(), 1, out,
+            com.excudo.core.themes.ThemeLoader.get("excudo"), orchestrator.getClrMap(),
+            orchestrator.getBackgroundColorHex(1), orchestrator.getMasterStyles());
+        return javax.imageio.ImageIO.read(out);
+    }
+
+    /** A red 2in square at y = 1in. */
+    private int box(String x) {
+        String out = ok("{\"type\":\"add-shape\",\"slideNumber\":1,\"shapeType\":\"RECTANGLE\",\"x\":\"" + x
+            + "\",\"y\":\"1in\",\"width\":\"2in\",\"height\":\"2in\",\"fillColor\":\"FF0000\",\"lineColor\":\"none\"}");
+        return Integer.parseInt(out.replaceAll("(?s).*spids? (\\d+).*", "$1"));
+    }
+
+    private void animate(int spid, String direction, String trigger) {
+        ok("{\"type\":\"add-animation\",\"slideNumber\":1,\"targetSpid\":" + spid
+            + ",\"animationType\":\"fade\",\"direction\":\"" + direction + "\",\"animationGroup\":\"" + trigger + "\"}");
+    }
+
+    private String ok(String command) {
+        JsonObject input = new JsonObject();
+        input.addProperty("commands", "[" + command + "]");
+        String out = dispatcher.dispatch("execute_commands", input.toString());
+        assertTrue(out, out.startsWith("OK"));
+        return out;
+    }
+}

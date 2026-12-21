@@ -100,6 +100,20 @@ public class HeadlessSlideRenderer {
     private final int width;
     private final int height;
 
+    /** How far into the slide's animation to draw it; null draws every shape. */
+    private Integer clicks;
+    /** The shapes left out at that point; null when clicks is. */
+    private java.util.Set<Integer> hidden;
+
+    /**
+     * Draw the slide as it is after this many clicks: 0 is the slide as it
+     * opens, with shapes that enter later not yet there. Null (the default)
+     * draws every shape at once, whatever its animation.
+     */
+    public void setClicks(Integer clicks) {
+        this.clicks = clicks;
+    }
+
     public HeadlessSlideRenderer(int width, int height) {
         this.width = width;
         this.height = height;
@@ -183,6 +197,8 @@ public class HeadlessSlideRenderer {
         }
 
         FontSubstitutionTracker.beginRender();
+        hidden = clicks == null ? null
+            : com.excudo.core.introspection.SlideTimeline.of(slideDom).hiddenAfter(clicks);
 
         long t1 = TIMING_ENABLED ? System.nanoTime() : 0;
         SlideRenderContext slideContext = buildSlideContext(doc, slideNumber, theme, clrMap,
@@ -296,7 +312,7 @@ public class HeadlessSlideRenderer {
         // any of those invalidates every entry (correct, since they
         // affect every slide's render).
         return doc.getDeckRevision() + "|" + doc.getSlideRevision(slideNumber)
-            + "|" + slideNumber + "|" + width + "|" + height;
+            + "|" + slideNumber + "|" + width + "|" + height + "|" + clicks;
     }
 
     private void writeBytesToFile(File outputFile, byte[] bytes) throws IOException {
@@ -335,6 +351,7 @@ public class HeadlessSlideRenderer {
             throws IOException {
         java.util.function.Consumer<SlideRenderer> paint = renderer -> {
             renderer.setStill(true);
+            renderer.setHidden(hidden);
             paintAction.accept(renderer);
         };
         return BACKEND == Backend.AWT

@@ -35,13 +35,18 @@ public class RenderSlideCommand extends AbstractCommand {
         .description("Image width in pixels").defaultValue("1280").build();
     static final Parameter<Integer> HEIGHT = Parameter.ofInt("height")
         .description("Image height in pixels").defaultValue("720").build();
+    static final Parameter<Integer> CLICKS = Parameter.ofInt("clicks")
+        .description("Draw the slide as it is after this many clicks of its animation: 0 is the slide as it "
+            + "opens, with shapes that enter later not yet there. Left out, every shape is drawn at once")
+        .required(false).build();
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Render a slide to a PNG image file")
         .llmEnabled(true)
         .llmDescription("Render a slide to PNG for visual inspection.")
-        .parameter(SLIDE).parameter(OUTPUT).parameter(WIDTH).parameter(HEIGHT)
+        .parameter(SLIDE).parameter(OUTPUT).parameter(WIDTH).parameter(HEIGHT).parameter(CLICKS)
         .example("render-slide 1 slide1.png")
+        .example("render-slide 4 opening.png --clicks 0")
         .example("render-slide 3 /tmp/slide3.png 1920 1080")
         .build();
 
@@ -54,7 +59,7 @@ public class RenderSlideCommand extends AbstractCommand {
                 "Render function not registered. Call UtilityCommandFactory.setSlideRenderFunction() first.");
         }
         return new RenderSlideCommand(ctx.orchestrator(), p.get(SLIDE), p.get(OUTPUT),
-            p.get(WIDTH), p.get(HEIGHT), fn);
+            p.get(WIDTH), p.get(HEIGHT), p.opt(CLICKS).orElse(null), fn);
     }
 
     /**
@@ -70,11 +75,13 @@ public class RenderSlideCommand extends AbstractCommand {
                     int width, int height, ThemeDefinition theme,
                     java.util.Map<String, String> clrMap,
                     String backgroundColorHex,
-                    java.util.Map<String, com.excudo.core.themes.TextLevelStyle[]> masterStyles) throws Exception;
+                    java.util.Map<String, com.excudo.core.themes.TextLevelStyle[]> masterStyles,
+                    Integer clicks) throws Exception;
     }
 
     private final PPTXOrchestrator orchestrator;
     private final int slideNumber;
+    private final Integer clicks;
     private final String outputPath;
     private final int width;
     private final int height;
@@ -87,8 +94,10 @@ public class RenderSlideCommand extends AbstractCommand {
     }
 
     public RenderSlideCommand(PPTXOrchestrator orchestrator,
-                              int slideNumber, String outputPath, int width, int height,
+                              int slideNumber, String outputPath, int width, int height, Integer clicks,
                               SlideRenderFunction renderFunction) {
+        if (clicks != null && clicks < 0) throw new IllegalArgumentException("clicks can't be negative");
+        this.clicks = clicks;
         this.orchestrator = orchestrator;
         this.slideNumber = slideNumber;
         this.outputPath = outputPath;
@@ -116,7 +125,7 @@ public class RenderSlideCommand extends AbstractCommand {
             var masterStyles = orchestrator.getMasterStyles();
             File output = new File(outputPath);
             this.lastWarnings = renderFunction.render(
-                doc, slideNumber, output, width, height, theme, clrMap, bgHex, masterStyles);
+                doc, slideNumber, output, width, height, theme, clrMap, bgHex, masterStyles, clicks);
         } catch (Exception e) {
             Throwable cause = e;
             while (cause.getCause() != null) cause = cause.getCause();

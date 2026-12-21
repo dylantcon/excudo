@@ -46,7 +46,9 @@ public class MCPProtocolHandler {
             + "another or text that's hard to read. The undo tool takes changes back (each command in "
             + "a batch is one), and redo brings them back.",
         "3. After each slide, look at it with render_slide, and run validate_layout to catch text "
-            + "that overflows, shapes that collide or run off the slide, and poor contrast.",
+            + "that overflows, shapes that collide or run off the slide, and poor contrast. "
+            + "render_slide draws every shape at once; on an animated slide, pass clicks (0 for the "
+            + "slide as it opens, N for after N clicks) to see it at one point.",
         "4. When several slides share a structure, finish one, then use synthesize_slide_script on "
             + "it and run_slide_script on a new slide with the same layout, changing only what "
             + "differs.",

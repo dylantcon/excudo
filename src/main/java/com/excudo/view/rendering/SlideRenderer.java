@@ -98,6 +98,27 @@ public class SlideRenderer {
         this.still = still;
     }
 
+    private java.util.Set<Integer> hidden;
+
+    /**
+     * Draw the slide as it is at one point in its animation: leave out these
+     * shapes, and everything in a group that's one of them. With this set the
+     * timeline decides what shows, count-up's frames included. Null draws
+     * every shape.
+     */
+    public void setHidden(java.util.Set<Integer> hidden) {
+        this.hidden = hidden;
+    }
+
+    private boolean isHidden(SlideShape shape, com.excudo.core.model.ShapeRegistry registry) {
+        int spid = shape.getSpid();
+        for (int depth = 0; spid > 0 && depth < 32; depth++) {
+            if (hidden.contains(spid)) return true;
+            spid = registry.getParentSpid(spid);
+        }
+        return false;
+    }
+
     public void setSlideContext(SlideRenderContext context) {
         this.slideContext = context;
     }
@@ -124,8 +145,12 @@ public class SlideRenderer {
                 totalShapes = shapes.size();
 
                 for (SlideShape shape : shapes) {
-                    if (still && shape.getName() != null
-                        && shape.getName().startsWith(com.excudo.core.metrics.LayoutValidator.COUNT_UP_TAG)) continue;
+                    if (hidden != null) {
+                        if (isHidden(shape, slideData.getShapeRegistry())) continue;
+                    } else if (still && shape.getName() != null
+                        && shape.getName().startsWith(com.excudo.core.metrics.LayoutValidator.COUNT_UP_TAG)) {
+                        continue;
+                    }
                     // Viewport culling (model-based)
                     if (viewportCuller.isShapeInViewport(shape)) {
                         renderModelShape(shape, slideData.getShapeRegistry());

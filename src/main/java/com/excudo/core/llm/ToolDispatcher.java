@@ -2406,6 +2406,9 @@ public class ToolDispatcher {
             int width = JsonHelper.getInt(input, "width", 1280);
             int height = JsonHelper.getInt(input, "height", 720);
             String outputArg = JsonHelper.getString(input, "output");
+            Integer clicks = input.has("clicks") && !input.get("clicks").isJsonNull()
+                ? Integer.valueOf(input.get("clicks").getAsInt()) : null;
+            if (clicks != null && clicks < 0) return "Error: clicks can't be negative.";
 
             var context = orchestrator.getContext()
                 .orElseThrow(() -> new IllegalStateException("No presentation loaded"));
@@ -2453,13 +2456,23 @@ public class ToolDispatcher {
             String bgHex = orchestrator.getBackgroundColorHex(slideNumber);
             var masterStyles = orchestrator.getMasterStyles();
             java.util.List<String> warnings = renderFn.render(
-                doc, slideNumber, outputFile, width, height, theme, clrMap, bgHex, masterStyles);
+                doc, slideNumber, outputFile, width, height, theme, clrMap, bgHex, masterStyles, clicks);
             lastRenderFile = outputFile;
 
             StringBuilder out = new StringBuilder();
             out.append("Rendered slide ").append(slideNumber).append(" to ").append(displayPath)
                .append(" (").append(width).append("x").append(height).append(", ")
                .append(outputFile.length()).append(" bytes)");
+            int total = com.excudo.core.introspection.SlideTimeline.of(doc.getSlideDocument(slideNumber)).clicks();
+            if (clicks != null) {
+                out.append(clicks == 0 ? ", as it opens" : ", after " + Math.min(clicks, total)
+                    + (Math.min(clicks, total) == 1 ? " click" : " clicks"));
+                out.append(" (the slide has ").append(total).append(total == 1 ? " click)" : " clicks)");
+            } else if (total > 0) {
+                out.append("\nNOTE: every shape is drawn at once, whatever its animation. The slide has ")
+                   .append(total).append(total == 1 ? " click" : " clicks")
+                   .append(": pass clicks (0 for the slide as it opens) to see it at one point.");
+            }
             if (warnings != null && !warnings.isEmpty()) {
                 for (String w : warnings) {
                     out.append("\nNOTE: ").append(w);

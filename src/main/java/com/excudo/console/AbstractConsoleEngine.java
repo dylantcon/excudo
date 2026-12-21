@@ -340,8 +340,9 @@ public abstract class AbstractConsoleEngine implements ConsoleEngine,
         try {
             Class<?> rendererClass = Class.forName("com.excudo.view.rendering.HeadlessSlideRenderer");
             com.excudo.core.commands.UtilityCommandFactory.setSlideRenderFunction(
-                (doc, slideNum, outFile, w, h, theme, clrMap, bgHex, masterStyles) -> {
+                (doc, slideNum, outFile, w, h, theme, clrMap, bgHex, masterStyles, clicks) -> {
                     Object renderer = rendererClass.getConstructor(int.class, int.class).newInstance(w, h);
+                    rendererClass.getMethod("setClicks", Integer.class).invoke(renderer, clicks);
                     // Use renderToFileWithReport so we can surface font
                     // substitution warnings to the caller; view-layer types
                     // are handled reflectively so this class doesn't need
