@@ -1635,15 +1635,17 @@ public class ToolDispatcher {
     }
 
     /**
-     * Text the batch left nearly invisible (under 2:1 against what's behind
-     * it), on the slides it touched. The contrast check only ran when the agent
-     * called validate_layout, which it rarely did, so dark text on a dark theme
-     * went unnoticed. Milder issues stay in validate_layout.
+     * Nearly invisible text (under 2:1 against what's behind it) on the slides
+     * a batch names, one line each. Taken before and after a batch, so the
+     * result lists only what the batch itself made hard to read: text that
+     * was already like that was reported by the batch that made it, and
+     * validate_layout lists it all. Milder issues stay in validate_layout.
      */
-    private void appendContrastWarnings(StringBuilder out, List<RequestSchema.ActionRequest> actions) {
+    private java.util.Set<String> lowContrast(List<RequestSchema.ActionRequest> actions) {
+        java.util.Set<String> lines = new java.util.LinkedHashSet<>();
         try {
             var ctx = orchestrator.getContext();
-            if (ctx.isEmpty() || ctx.get().getDocument() == null) return;
+            if (ctx.isEmpty() || ctx.get().getDocument() == null) return lines;
             com.excudo.core.model.PPTXDocument doc = ctx.get().getDocument();
             java.util.Set<Integer> slides = new java.util.TreeSet<>();
             for (RequestSchema.ActionRequest action : actions) {
@@ -1659,13 +1661,14 @@ public class ToolDispatcher {
                 for (LayoutIssue issue : com.excudo.core.introspection.ContrastChecker.check(
                         doc, slide, shapes, orchestrator.getClrMap())) {
                     if (issue.getType() != LayoutIssue.Type.LOW_CONTRAST) continue;
-                    out.append("\n  contrast, slide ").append(slide).append(": ").append(issue.getDescription());
-                    if (issue.getSuggestion() != null) out.append(" ").append(issue.getSuggestion());
+                    lines.add("contrast, slide " + slide + ": " + issue.getDescription()
+                        + (issue.getSuggestion() != null ? " " + issue.getSuggestion() : ""));
                 }
             }
         } catch (Exception e) {
-            logger.debug("Contrast check after batch skipped: {}", e.getMessage());
+            logger.debug("Contrast check around batch skipped: {}", e.getMessage());
         }
+        return lines;
     }
 
     /** "#2 add-shape: spid 4" -- which command (1-based) made which shapes. */
@@ -1726,6 +1729,7 @@ public class ToolDispatcher {
             }
 
             boolean hasContext = orchestrator.getContext().isPresent();
+            java.util.Set<String> contrastBefore = lowContrast(actions);
 
             int succeeded = 0;
             int failed = 0;
@@ -1878,7 +1882,9 @@ public class ToolDispatcher {
                         ok.append("\n  ").append(trimmed);
                     }
                 }
-                appendContrastWarnings(ok, actions);
+                for (String line : lowContrast(actions)) {
+                    if (!contrastBefore.contains(line)) ok.append("\n  ").append(line);
+                }
                 return ok.toString();
             } else {
                 return batchFailure(actions.size(), failedAt, details.toString(), applied, appliedNames);

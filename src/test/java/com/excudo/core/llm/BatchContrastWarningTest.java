@@ -49,6 +49,21 @@ public class BatchContrastWarningTest {
         assertFalse(out, out.contains("contrast"));
     }
 
+    /** On a busy slide the same lines came back after every batch, even one that changed nothing there. */
+    @Test
+    public void aLaterBatchDoesntRepeatWhatWasAlreadyReported() throws Exception {
+        ToolDispatcher dispatcher = deck("excudo");
+        String first = run(dispatcher, "[" + textBox("\"fontColor\":\"dk1\"") + "]");
+        assertTrue(first, first.contains("contrast, slide 1: SPID "));
+        String second = run(dispatcher, "[" + textBox("\"fontColor\":\"E6EDF3\"") + "]");
+        assertTrue(second, second.startsWith("OK"));
+        assertFalse("the old problem isn't this batch's: " + second, second.contains("contrast"));
+        String third = run(dispatcher, "[" + textBox("\"fontColor\":\"dk1\"") + "]");
+        assertEquals("only the new one: " + third, 1, third.split("contrast, slide", -1).length - 1);
+        String all = dispatcher.dispatch("validate_layout", "{\"slideNumber\":1}");
+        assertEquals("validate_layout still lists both: " + all, 2, all.split("LOW_CONTRAST", -1).length - 1);
+    }
+
     private static ToolDispatcher deck(String theme) throws Exception {
         PPTXOrchestratorImpl orchestrator = new PPTXOrchestratorImpl();
         orchestrator.initialize(PresentationScaffolder.scaffoldDocument(theme));
