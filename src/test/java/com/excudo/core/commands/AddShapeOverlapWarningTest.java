@@ -92,17 +92,38 @@ public class AddShapeOverlapWarningTest {
             0, display.messages.size());
     }
 
+    /** A label on a card, tape on a parcel: put there on purpose. */
     @Test
-    public void fullyContainedSmallShapeWarnsAt100Percent() throws Exception {
-        // Big rect, then a small one entirely inside it. Smaller shape's
-        // area is fully overlapped -> 100%.
+    public void aShapeWhollyOnALargerOneSaysNothing() throws Exception {
         addRect(0, 0, 10_000_000, 5_000_000);
         display.clear();
         addRect(2_000_000, 1_000_000, 1_000_000, 1_000_000);
+        assertEquals(display.messages.toString(), 0, display.messages.size());
+    }
+
+    /** The other way round hides the smaller shape, so it's still said. */
+    @Test
+    public void aShapeCoveringASmallerOneWarnsAt100Percent() throws Exception {
+        addRect(2_000_000, 1_000_000, 1_000_000, 1_000_000);
+        display.clear();
+        addRect(0, 0, 10_000_000, 5_000_000);
         assertEquals(1, display.messages.size());
-        String msg = display.messages.get(0);
-        assertTrue("Fully contained smaller shape should warn at 100%: " + msg,
-            msg.contains("100%"));
+        assertTrue(display.messages.get(0), display.messages.get(0).contains("100%"));
+    }
+
+    /** A halo or a tint shows what's under it. */
+    @Test
+    public void aSeeThroughShapeSaysNothing() throws Exception {
+        addRect(1_000_000, 1_000_000, 3_000_000, 2_000_000);
+        display.clear();
+        addStyled(2_500_000, 1_000_000, 3_000_000, 2_000_000,
+            com.excudo.core.model.ShapeStyle.withFill(com.excudo.core.model.ShapeFill.solid("58A6FF").withAlphaPercent(30)));
+        addStyled(2_500_000, 1_000_000, 3_000_000, 2_000_000,
+            com.excudo.core.model.ShapeStyle.withFill(com.excudo.core.model.ShapeFill.noFill()));
+        assertEquals(display.messages.toString(), 0, display.messages.size());
+        addStyled(2_500_000, 1_000_000, 3_000_000, 2_000_000,
+            com.excudo.core.model.ShapeStyle.withFill(com.excudo.core.model.ShapeFill.solid("58A6FF")));
+        assertFalse("an opaque one over the same spot still does", display.messages.isEmpty());
     }
 
     @Test
@@ -125,17 +146,16 @@ public class AddShapeOverlapWarningTest {
 
     @Test
     public void thresholdConfigurableViaEnvVarBoundary() throws Exception {
-        // Default threshold is 25%. A 30% overlap fires; a 20% overlap
-        // doesn't. Test the default boundary explicitly so any future
-        // tweak to the threshold surfaces.
-        addRect(0, 0, 10_000_000, 1_000_000); // baseline area = 10T EMU^2
+        // The default threshold is 25% of the smaller shape: a 30% overlap
+        // is said, a 20% one isn't.
+        addRect(0, 0, 10_000_000, 1_000_000);
         display.clear();
-        // Overlap a 1M-wide region (10% of the existing shape, but 100%
-        // of the new shape). intersectionRatio uses the SMALLER, so this
-        // is 100% -> warns.
-        addRect(0, 0, 1_000_000, 1_000_000);
-        assertTrue("100%-of-smaller overlap should warn",
-            display.messages.size() > 0);
+        addRect(9_600_000, 0, 2_000_000, 1_000_000); // 0.4M of its 2M width inside
+        assertEquals("20% says nothing: " + display.messages, 0, display.messages.size());
+        addRect(9_400_000, 3_000_000, 2_000_000, 1_000_000); // clear of both
+        addRect(0, 3_000_000, 10_000_000, 1_000_000);        // 0.6M of the last one's 2M inside
+        assertTrue("30% is said: " + display.messages,
+            display.messages.stream().anyMatch(m -> m.contains("30%")));
     }
 
     // ========== Helpers ==========
@@ -146,6 +166,11 @@ public class AddShapeOverlapWarningTest {
             new ShapeGeometry(x, y, w, h),
             "", "Rect", null, null, false, orchestrator, display);
         cmd.execute();
+    }
+
+    private void addStyled(long x, long y, long w, long h, com.excudo.core.model.ShapeStyle style) {
+        new AddShapeCommand(1, SlideShape.ShapeType.RECTANGLE, new ShapeGeometry(x, y, w, h),
+            "", "Rect", style, null, false, orchestrator, display).execute();
     }
 
     private void addEllipse(long x, long y, long w, long h) {

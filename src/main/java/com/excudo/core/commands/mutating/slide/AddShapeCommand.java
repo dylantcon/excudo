@@ -606,6 +606,10 @@ public class AddShapeCommand extends AbstractCommand implements com.excudo.core.
      * shape inside a placeholder is intentional layout-fill, not an
      * overlap bug.
      *
+     * <p>Deliberate layering says nothing: a new shape that is see-through
+     * (no fill, or a translucent one), or that sits wholly on a larger shape.
+     * A new shape that partly overlaps another, or covers a smaller one, does.
+     *
      * <p>Failures here are non-fatal: the shape exists and is usable.
      * Geometry conversion can fail for unusual custom-geometry paths;
      * we log and move on rather than failing the add-shape.
@@ -624,6 +628,9 @@ public class AddShapeCommand extends AbstractCommand implements com.excudo.core.
                 conv.convertToPolygon(created);
             if (createdPoly == null || createdPoly.getVertexCount() < 3) return;
 
+            // What's under a see-through shape still shows: a halo, a tint, a frame
+            if (isSeeThrough()) return;
+
             double threshold = overlapThreshold();
 
             for (SlideShape other : registry.getAllShapes()) {
@@ -638,6 +645,8 @@ public class AddShapeCommand extends AbstractCommand implements com.excudo.core.
                 double interArea = com.excudo.core.geometry.PolygonClipping
                     .intersectionArea(createdPoly, otherPoly);
                 if (interArea <= 0) continue;
+                // Wholly on a larger shape: a label on a card, tape on a parcel. Placed there on purpose.
+                if (interArea >= 0.99 * createdPoly.area() && createdPoly.area() < otherPoly.area()) continue;
 
                 double smallerArea = Math.min(createdPoly.area(), otherPoly.area());
                 if (smallerArea <= 0) continue;
@@ -673,6 +682,14 @@ public class AddShapeCommand extends AbstractCommand implements com.excudo.core.
      */
     @Override
     public java.util.List<String> getNotes() { return java.util.List.copyOf(notes); }
+
+    /** Whether the new shape was given no fill, or one that isn't fully opaque. */
+    private boolean isSeeThrough() {
+        com.excudo.core.model.ShapeFill fill = style == null ? null : style.getFill();
+        if (fill == null) return false;
+        return fill.getType() == com.excudo.core.model.FillType.NO_FILL
+            || (fill.getAlphaPercent() != null && fill.getAlphaPercent() < 100);
+    }
 
     private static boolean isPlaceholder(SlideShape shape) {
         return shape.getType() == SlideShape.ShapeType.PLACEHOLDER;
