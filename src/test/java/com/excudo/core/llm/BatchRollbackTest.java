@@ -176,7 +176,7 @@ public class BatchRollbackTest {
             com.excudo.core.model.SlideShape.ShapeType.RECTANGLE,
             new com.excudo.core.model.ShapeGeometry(0, 0, 900000, 500000), "other", "other", orchestrator));
         String out = resume("[]", null);
-        assertTrue(out, out.contains("the deck has changed since"));
+        assertTrue(out, out.contains("slide 1 has changed since that batch failed"));
         assertEquals(List.of("other"), texts());
     }
 
@@ -216,5 +216,47 @@ public class BatchRollbackTest {
         assertTrue(between, between.startsWith("OK"));
         String out = resume("[]", null);
         assertTrue(out, out.startsWith("OK: 1 "));
+    }
+
+    /** Batches sent side by side: one that failed was refused because another had since changed other slides. */
+    @Test
+    public void workOnOtherSlidesDoesntStopABatchBeingResumed() {
+        orchestrator.createSlide(2, "Two", "slideLayout7");
+        String failed = run("[" + shape("A") + "," + BAD_FONT + "]");
+        assertTrue(failed, failed.contains("resume: true, batch: 1 and commands"));
+        assertTrue(run("[" + shape("B").replace("\"slideNumber\":1", "\"slideNumber\":2") + "]").startsWith("OK"));
+        assertTrue(resume("[]", null).startsWith("OK: 1 "));
+        assertEquals(List.of("A"), texts());
+    }
+
+    @Test
+    public void eachFailedBatchIsResumedByItsNumber() {
+        orchestrator.createSlide(2, "Two", "slideLayout7");
+        run("[" + shape("A") + "," + BAD_FONT + "]");
+        run(("[" + shape("B") + "," + BAD_FONT + "]").replace("\"slideNumber\":1", "\"slideNumber\":2"));
+        String which = resume("[]", null);
+        assertTrue("a correction must not go into the wrong batch: " + which, which.contains("Say which with batch: 1 (failed at set-font, #2), 2"));
+        assertEquals(List.of(), texts());
+
+        assertTrue(resume(1).startsWith("OK: 1 "));
+        assertEquals(List.of("A"), texts());
+        assertTrue(resume(1), resume(1).contains("no failed batch 1"));
+        assertTrue("only one is left, so no number is needed", resume("[]", null).startsWith("OK: 1 "));
+    }
+
+    /** The slide with that number is another one now, even if it looks the same. */
+    @Test
+    public void aBatchIsNotResumedOnASlideThatTookTheNumber() {
+        run("[" + shape("A") + "," + BAD_FONT + "]");
+        orchestrator.createSlide(1, "One", "slideLayout7");
+        assertTrue(resume("[]", null).contains("slide 1 has changed"));
+    }
+
+    private String resume(int batch) {
+        JsonObject input = new JsonObject();
+        input.addProperty("commands", "[]");
+        input.addProperty("resume", true);
+        input.addProperty("batch", batch);
+        return dispatcher.dispatch("execute_commands", input.toString());
     }
 }

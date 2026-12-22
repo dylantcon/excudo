@@ -29,8 +29,10 @@ public class LLMToolDefinitions {
     private static final String EXECUTE_COMMANDS_INPUT = "{\"type\":\"object\",\"properties\":{"
         + "\"commands\":{\"type\":\"string\",\"description\":\"JSON array of command objects. With resume: only "
         + "what goes in place of the failed command (several, or [] to leave it out; omit to run it as it was).\"},"
-        + "\"resume\":{\"type\":\"boolean\",\"description\":\"Run the batch that just failed again with its failed "
-        + "command corrected. Only while the deck hasn't changed since.\"},"
+        + "\"resume\":{\"type\":\"boolean\",\"description\":\"Run a batch that failed again with its failed "
+        + "command corrected. Only while the slides it names haven't changed since; changes to others are fine.\"},"
+        + "\"batch\":{\"type\":\"integer\",\"description\":\"With resume: the failed batch's number, from its result. "
+        + "Needed when more than one has failed.\"},"
         + "\"replace\":{\"type\":\"integer\",\"description\":\"With resume: the number of the command to replace, "
         + "when the mistake is in one other than the one that failed.\"}}}";
 

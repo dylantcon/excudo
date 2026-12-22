@@ -1591,7 +1591,7 @@ public class ToolDispatcher {
      * unless one of them can't be undone (save, new-presentation, load, ...):
      * then they stay applied and are listed, so the agent knows where it is.
      */
-    private String batchFailure(List<RequestSchema.ActionRequest> actions, int alreadyDone, int failedAt, String details,
+    private String batchFailure(int batch, List<RequestSchema.ActionRequest> actions, int alreadyDone, int failedAt, String details,
             List<Command> applied, List<String> appliedNames, Map<Integer, Integer> idsBefore) {
         int total = actions.size();
         // The whole message, not its first line: a refused save lists its reasons on the lines after.
@@ -1604,19 +1604,19 @@ public class ToolDispatcher {
             .append(": ").append(failure).append("\n");
 
         if (applied.isEmpty() && appliedNames.isEmpty()) {
-            keepUnfinished(actions, alreadyDone, failedAt);
+            batch = keepUnfinished(batch, actions, alreadyDone, failedAt);
             out.append("Nothing was applied").append(after.isEmpty() ? "." : "; " + after + ".");
         } else if (commandInvoker.canRollBack(applied)) {
             try {
                 commandInvoker.rollBack(applied);
                 deck().ifPresent(d -> com.excudo.xml.writers.SPIDManager.restoreIssued(d, idsBefore));
-                keepUnfinished(actions, alreadyDone, failedAt);
+                batch = keepUnfinished(batch, actions, alreadyDone, failedAt);
                 int before = failedAt - 1 - alreadyDone;
                 out.append("Nothing was applied: the ").append(before)
                    .append(before == 1 ? " command before it was undone" : " commands before it were undone")
                    .append(after.isEmpty() ? "." : " and " + after + ".");
             } catch (Exception e) {
-                unfinished = null;
+                unfinished.clear();
                 logger.error("Rolling back a failed batch failed: {}", e.getMessage());
                 out.append("Undoing the commands before it also failed (").append(e.getMessage())
                    .append("), so some of ").append(String.join(", ", appliedNames))
@@ -1631,36 +1631,120 @@ public class ToolDispatcher {
                     out.append("  ").append(trimmed).append("\n");
                 }
             }
-            keepUnfinished(actions, failedAt - 1, failedAt);
-            return out.append(howToResume(failedAt)).toString();
+            batch = keepUnfinished(batch, actions, failedAt - 1, failedAt);
+            return out.append(howToResume(batch, failedAt)).toString();
         }
-        return out.append(' ').append(howToResume(failedAt)).toString();
+        return out.append(' ').append(howToResume(batch, failedAt)).toString();
     }
 
-    private static String howToResume(int failedAt) {
-        return "To carry on, call execute_commands with resume: true and commands holding only the corrected #"
-            + failedAt + "; the rest of the batch is kept and runs with it.";
+    private static String howToResume(int batch, int failedAt) {
+        return "To carry on, call execute_commands with resume: true, batch: " + batch
+            + " and commands holding only the corrected #" + failedAt + "; the rest of the batch is kept and runs with it.";
     }
 
     /**
      * A batch that failed, kept so the agent can correct one command and
      * carry on instead of sending all of it again.
      *
-     * @param done       how many of its first commands are applied and stay so (they couldn't be undone)
-     * @param lastChange the newest entry in the undo history when it failed: another there means the deck
-     *                   has changed since, and ids the batch counts on may not be what they were
+     * @param done   how many of its first commands are applied and stay so (they couldn't be undone)
+     * @param slides the slides it names, as they were when it failed. A change to one of them means ids the
+     *               batch counts on may not be what they were; what happens on other slides doesn't matter,
+     *               and batches sent side by side are mostly on slides of their own
      */
     private record Unfinished(List<RequestSchema.ActionRequest> actions, int done, int failedAt,
-                              Command lastChange, com.excudo.core.model.PPTXDocument deck) {}
+                              Map<Integer, SlideThen> slides, com.excudo.core.model.PPTXDocument deck) {}
 
-    private Unfinished unfinished;
+    /** A slide at one moment: which it is (its number can come to mean another), what's on it, and its highest id issued. */
+    private record SlideThen(org.w3c.dom.Document slide, String xml, Integer issued) {}
 
-    private void keepUnfinished(List<RequestSchema.ActionRequest> actions, int done, int failedAt) {
-        unfinished = new Unfinished(List.copyOf(actions), done, failedAt, commandInvoker.peekUndo(), deck().orElse(null));
+    private static final int KEPT_BATCHES = 10;
+
+    /** Failed batches that can be resumed, by the number the agent was given; the oldest go first. */
+    private final Map<Integer, Unfinished> unfinished = new java.util.LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Integer, Unfinished> eldest) {
+            return size() > KEPT_BATCHES;
+        }
+    };
+    private int batchesFailed;
+
+    /** Keep it as {@code batch}, or under a new number when that's 0; gives the number. */
+    private int keepUnfinished(int batch, List<RequestSchema.ActionRequest> actions, int done, int failedAt) {
+        int number = batch != 0 ? batch : ++batchesFailed;
+        unfinished.put(number, new Unfinished(List.copyOf(actions), done, failedAt,
+            slidesNow(slidesNamed(actions)), deck().orElse(null)));
+        return number;
     }
 
     private java.util.Optional<com.excudo.core.model.PPTXDocument> deck() {
         return orchestrator.getContext().map(c -> c.getDocument());
+    }
+
+    /** These slides as they are; one that doesn't exist (yet) counts as such. */
+    private Map<Integer, SlideThen> slidesNow(java.util.Set<Integer> numbers) {
+        Map<Integer, SlideThen> now = new java.util.TreeMap<>();
+        com.excudo.core.model.PPTXDocument deck = deck().orElse(null);
+        Map<Integer, Integer> issued = deck == null ? Map.of() : com.excudo.xml.writers.SPIDManager.issuedOn(deck);
+        for (int n : numbers) {
+            org.w3c.dom.Document slide = deck != null && deck.hasSlide(n) ? deck.getSlideDocument(n) : null;
+            now.put(n, slide == null ? new SlideThen(null, null, null)
+                : new SlideThen(slide, com.excudo.core.utils.Dom.toXml(slide.getDocumentElement()), issued.get(n)));
+        }
+        return now;
+    }
+
+    /** Every slide the commands name, whichever of their parameters names it. */
+    private static java.util.Set<Integer> slidesNamed(List<RequestSchema.ActionRequest> actions) {
+        java.util.Set<Integer> slides = new java.util.TreeSet<>();
+        for (RequestSchema.ActionRequest action : actions) {
+            com.excudo.core.parsing.CommandSchema schema = com.excudo.core.parsing.CommandRegistry.getSchema(action.getType());
+            if (schema == null) continue;
+            for (com.excudo.core.parsing.Parameter<?> p : schema.getParameters()) {
+                if (p.getType() != com.excudo.core.parsing.Parameter.ParameterType.SLIDE_NUMBER) continue;
+                Object n = action.getParameters().get(p.getEffectiveLlmName());
+                if (n == null) n = action.getParameters().get(p.getName());
+                if (n == null) continue;
+                try {
+                    slides.add((int) Double.parseDouble(String.valueOf(n).trim()));
+                } catch (NumberFormatException ignored) {
+                    // not a slide: running the command says so
+                }
+            }
+        }
+        return slides;
+    }
+
+    /** Why the batch can't be resumed as things stand, or null when it can. */
+    private String changedSince(Unfinished batch) {
+        if (deck().orElse(null) != batch.deck()) return "another deck has been opened since that batch failed";
+        Map<Integer, SlideThen> now = slidesNow(batch.slides().keySet());
+        for (Map.Entry<Integer, SlideThen> then : batch.slides().entrySet()) {
+            if (!then.getValue().equals(now.get(then.getKey()))) {
+                return "slide " + then.getKey() + " has changed since that batch failed, so shape ids it counts on may be different now";
+            }
+        }
+        return null;
+    }
+
+    /** The number of the batch meant: the one asked for, or the only one that can be resumed. */
+    private int batchToResume(int asked) {
+        if (asked != 0) {
+            if (!unfinished.containsKey(asked)) {
+                throw new IllegalArgumentException("there's no failed batch " + asked + " to resume"
+                    + (unfinished.isEmpty() ? "" : " (there's " + unfinished.keySet() + ")") + ". Send the commands without resume.");
+            }
+            return asked;
+        }
+        if (unfinished.isEmpty()) {
+            throw new IllegalArgumentException("there's no failed batch to resume. Send the commands without resume.");
+        }
+        List<Integer> can = unfinished.keySet().stream().filter(n -> changedSince(unfinished.get(n)) == null).toList();
+        if (can.size() > 1) {
+            throw new IllegalArgumentException("more than one failed batch can be resumed. Say which with batch: "
+                + can.stream().map(n -> n + " (failed at " + unfinished.get(n).actions().get(unfinished.get(n).failedAt() - 1).getType()
+                    + ", #" + unfinished.get(n).failedAt() + ")").collect(java.util.stream.Collectors.joining(", ")) + ".");
+        }
+        return can.isEmpty() ? java.util.Collections.max(unfinished.keySet()) : can.get(0);
     }
 
     /**
@@ -1668,15 +1752,9 @@ public class ToolDispatcher {
      * (0: the one that failed). Null fixes run it as it was, for a failure
      * whose cause was outside the batch (a file open elsewhere).
      */
-    private List<RequestSchema.ActionRequest> resumed(List<RequestSchema.ActionRequest> fixes, int replace) {
-        if (unfinished == null) {
-            throw new IllegalArgumentException("there's no failed batch to resume. Send the commands without resume.");
-        }
-        if (commandInvoker.peekUndo() != unfinished.lastChange() || deck().orElse(null) != unfinished.deck()) {
-            unfinished = null;
-            throw new IllegalArgumentException("the deck has changed since that batch failed, so shape ids it counts on "
-                + "may be different now. Send the whole batch again.");
-        }
+    private List<RequestSchema.ActionRequest> resumed(Unfinished unfinished, List<RequestSchema.ActionRequest> fixes, int replace) {
+        String changed = changedSince(unfinished);
+        if (changed != null) throw new IllegalArgumentException(changed + ". Send the whole batch again.");
         List<RequestSchema.ActionRequest> actions = new ArrayList<>(unfinished.actions());
         int at = replace == 0 ? unfinished.failedAt() : replace;
         if (at <= unfinished.done() || at > actions.size()) {
@@ -1703,14 +1781,7 @@ public class ToolDispatcher {
             var ctx = orchestrator.getContext();
             if (ctx.isEmpty() || ctx.get().getDocument() == null) return lines;
             com.excudo.core.model.PPTXDocument doc = ctx.get().getDocument();
-            java.util.Set<Integer> slides = new java.util.TreeSet<>();
-            for (RequestSchema.ActionRequest action : actions) {
-                Object n = action.getParameters().get("slideNumber");
-                if (n == null) n = action.getParameters().get("slide");
-                if (n == null) continue;
-                try { slides.add(Integer.parseInt(String.valueOf(n).trim())); } catch (NumberFormatException ignored) {}
-            }
-            for (int slide : slides) {
+            for (int slide : slidesNamed(actions)) {
                 if (!doc.hasSlide(slide)) continue;
                 List<SlideShape> shapes = getContextService().getSlideContext(slide)
                     .getSlideData().getShapeRegistry().getAllShapes();
@@ -1771,7 +1842,7 @@ public class ToolDispatcher {
             String commandsJson = given == null || given.isJsonNull() ? null
                 : given.isJsonArray() ? given.toString() : given.getAsString();
             boolean resume = JsonHelper.getBoolean(inputObj, "resume", false);
-            if (!resume && inputObj.has("replace")) return "Error: replace goes with resume: true.";
+            if (!resume && (inputObj.has("replace") || inputObj.has("batch"))) return "Error: replace and batch go with resume: true.";
 
             // The LLM may embed the JSON array directly as the commands value,
             // or the whole toolInput may BE the commands array if the LLM passes it raw.
@@ -1786,6 +1857,7 @@ public class ToolDispatcher {
             // Parse JSON array into ActionRequests and bridge to CommandParameters
             List<RequestSchema.ActionRequest> actions;
             int alreadyDone = 0;
+            int batch = 0; // the failed batch this resumes
             if (resume) {
                 List<RequestSchema.ActionRequest> fixes = null;
                 if (commandsJson != null && !commandsJson.isBlank()) {
@@ -1795,8 +1867,9 @@ public class ToolDispatcher {
                         return "Error: a command in commands has no type. Nothing was run.";
                     }
                 }
-                actions = resumed(fixes, JsonHelper.getInt(inputObj, "replace", 0));
-                alreadyDone = unfinished.done();
+                batch = batchToResume(JsonHelper.getInt(inputObj, "batch", 0));
+                actions = resumed(unfinished.get(batch), fixes, JsonHelper.getInt(inputObj, "replace", 0));
+                alreadyDone = unfinished.get(batch).done();
             } else {
                 actions = parseActionsFromJsonArray(commandsJson);
                 if (actions.isEmpty()) {
@@ -1951,9 +2024,8 @@ public class ToolDispatcher {
             }
 
             if (failed == 0) {
-                // Another batch, a save say, leaves a failed one to be resumed: resumed()
-                // refuses if the deck has changed
-                if (resume) unfinished = null;
+                // Another batch leaves a failed one to be resumed: resumed() refuses if its slides have changed
+                unfinished.remove(batch);
                 StringBuilder ok = new StringBuilder("OK: ")
                     .append(succeeded).append(" command(s) executed.");
                 // Preserve verification lines (saved/rendered + bytes + path)
@@ -1974,7 +2046,7 @@ public class ToolDispatcher {
                 }
                 return ok.toString();
             } else {
-                return batchFailure(actions, alreadyDone, failedAt, details.toString(), applied, appliedNames, idsBefore);
+                return batchFailure(batch, actions, alreadyDone, failedAt, details.toString(), applied, appliedNames, idsBefore);
             }
         } catch (Exception e) {
             return "Command execution error: " + e.getMessage();
