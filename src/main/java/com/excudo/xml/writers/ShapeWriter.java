@@ -1340,6 +1340,9 @@ public class ShapeWriter {
         }
         shapes.add(shape);
       }
+      // Back to front, as they're stacked: they keep that order inside the group
+      shapes.sort((a, b) -> a == b ? 0
+          : (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) != 0 ? -1 : 1);
 
       long minX = Long.MAX_VALUE, minY = Long.MAX_VALUE;
       long maxX = Long.MIN_VALUE, maxY = Long.MIN_VALUE;
@@ -1362,8 +1365,7 @@ public class ShapeWriter {
       }
       if (minX == Long.MAX_VALUE) { minX = 0; minY = 0; maxX = 0; maxY = 0; }
 
-      int groupSpid = computeNextAvailableSpidFromDocument() + shapes.size();
-      SPIDManager.recordIssuedSpid(document, groupSpid);
+      int groupSpid = computeNextAvailableSpidFromDocument();
       if (spidManager != null) {
         spidManager.registerSpid(groupSpid, -1, "group_shape");
       }
@@ -1402,12 +1404,16 @@ public class ShapeWriter {
       grpSpPr.appendChild(xfrmEl);
       grpSp.appendChild(grpSpPr);
 
-      for (Element shape : shapes) {
-        shape.getParentNode().removeChild(shape);
-        grpSp.appendChild(shape);
+      // The group stands where its front member stood, as PowerPoint puts it, so
+      // what was in front of them all still is. Members of different groups make
+      // a group on the slide itself
+      Node place = shapes.get(shapes.size() - 1);
+      Node home = place.getParentNode();
+      if (!shapes.stream().allMatch(e -> e.getParentNode() == home)) {
+        while (place.getParentNode() != shapeTree) place = place.getParentNode();
       }
-
-      shapeTree.appendChild(grpSp);
+      place.getParentNode().insertBefore(grpSp, place.getNextSibling());
+      for (Element shape : shapes) grpSp.appendChild(shape);
       logger.info("Grouped {} shapes into group SPID {}", shapes.size(), groupSpid);
       return groupSpid;
 

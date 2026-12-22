@@ -120,4 +120,19 @@ public class GroupMembershipCommandTest {
         return doc.getParsedSlideData(1,
             (dom, n) -> new com.excudo.xml.parsers.SlideXMLParser().parseSlide(dom, n));
     }
+
+    @Test
+    public void aGroupStandsWhereItsFrontMemberStood() {
+        int row1 = addRect(0, 0, 100, 100), under = addRect(0, 0, 100, 100), row2 = addRect(0, 0, 100, 100);
+        int check = addRect(0, 0, 100, 100);
+        // Named front first: stacking decides the order inside, not the list
+        var group = new com.excudo.core.commands.mutating.slide.GroupShapesCommand(1, java.util.List.of(row2, row1), orchestrator);
+        new com.excudo.test.utils.CheckingInvoker(orchestrator).executeCommand(group);
+        java.util.List<Integer> order = new java.util.ArrayList<>();
+        org.w3c.dom.NodeList ids = orchestrator.getContext().get().getDocument().getSlideDocument(1)
+            .getElementsByTagNameNS("*", "cNvPr");
+        for (int i = 0; i < ids.getLength(); i++) order.add(Integer.parseInt(((org.w3c.dom.Element) ids.item(i)).getAttribute("id")));
+        assertEquals(java.util.List.of(under, group.getGroupSpid(), row1, row2, check),
+            order.subList(order.indexOf(under), order.size()));
+    }
 }
