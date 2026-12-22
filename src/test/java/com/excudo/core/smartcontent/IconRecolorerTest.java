@@ -127,4 +127,21 @@ public class IconRecolorerTest {
         fail("no svg relationship " + rId);
         return null;
     }
+
+    @Test
+    public void anotherPartsRelationshipWithTheSameIdIsNotMistakenForTheIcons() throws Exception {
+        placeIcon(10, IconColorizer.recolor(SVG, "E6EDF3"), "icon_a");
+        String png = SvgBlip.pngRelId(SvgBlip.blip(SvgBlip.picture(doc.getSlideDocument(1), 10)));
+        // Each part numbers its own relationships: slide 2's link to slide 1 gets the
+        // id slide 1's image has
+        orchestrator.createSlide(2, "Two", "slideLayout7");
+        String link = ctx.getRelationshipManager().addMediaRelationship(2,
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide", "slide1.xml");
+        assertEquals(png, link);
+
+        new com.excudo.test.utils.CheckingInvoker(orchestrator)
+            .executeCommand(new RecolorIconCommand(1, 10, "accent2", orchestrator));
+        assertFalse(doc.hasPart("ppt/media/icon_a.png"));
+        assertEquals(List.of(), PackageIntegrityValidator.validate(doc));
+    }
 }

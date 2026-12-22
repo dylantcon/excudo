@@ -75,7 +75,13 @@ public class RecolorIconCommand extends AbstractCommand {
                 n -> n.equals("[Content_Types].xml") || n.equals("ppt/slides/_rels/slide" + slideNumber + ".xml.rels")
                     || n.startsWith("ppt/media/"));
         }
-        previousColor = apply(color);
+        try {
+            previousColor = apply(color);
+        } catch (RuntimeException e) {
+            // It may have got as far as adding the new images
+            if (picBefore != null && partsBefore != null) revert();
+            throw e;
+        }
         return previousColor != null ? this::revert : null;
     }
 

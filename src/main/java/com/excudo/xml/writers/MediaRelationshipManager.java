@@ -81,25 +81,20 @@ public class MediaRelationshipManager {
     }
 
     try {
-      // The slide's relationship part is what's true; the in-memory registry can
-      // miss a relationship put back by undo (redo then quietly removed nothing)
+      // Read from the slide's own relationships. The in-memory registry is keyed
+      // by id alone, and every part numbers its own from rId1: this slide's rId15
+      // could look like another part's rId15, a layout, and be refused
       String type = null, mediaTarget = null;
-      RelationshipManager.RelationshipInfo relationshipInfo = manager.getRelationshipInfo(relationshipId);
-      if (relationshipInfo != null) {
-        type = relationshipInfo.getType();
-        mediaTarget = relationshipInfo.getTarget();
-      } else {
-        org.w3c.dom.Document relsDoc = manager.loadOrCreateSlideRelationshipDocument(slideNumber);
-        org.w3c.dom.NodeList rs = relsDoc.getElementsByTagNameNS("*", "Relationship");
-        for (int i = 0; i < rs.getLength(); i++) {
-          org.w3c.dom.Element r = (org.w3c.dom.Element) rs.item(i);
-          if (relationshipId.equals(r.getAttribute("Id"))) {
-            type = r.getAttribute("Type");
-            mediaTarget = r.getAttribute("Target");
-          }
+      NodeList rs = manager.loadOrCreateSlideRelationshipDocument(slideNumber)
+          .getElementsByTagNameNS("*", "Relationship");
+      for (int i = 0; i < rs.getLength(); i++) {
+        Element r = (Element) rs.item(i);
+        if (relationshipId.equals(r.getAttribute("Id"))) {
+          type = r.getAttribute("Type");
+          mediaTarget = r.getAttribute("Target");
         }
-        if (type == null) return false;
       }
+      if (type == null) return false;
 
       if (!isMediaRelationship(type)) {
         throw new IllegalArgumentException("Relationship " + relationshipId +
