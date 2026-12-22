@@ -205,9 +205,13 @@ public class HeadlessSlideRenderer {
         if (clicks != null) {
             // The slide part-way through its animation: a copy changed to how it stands then, drawn as any slide
             Document then = doc.workingCopy(slideDom);
-            com.excudo.core.introspection.SlideTimeline.of(slideDom)
+            java.util.Map<Integer, double[]> scales = com.excudo.core.introspection.SlideTimeline.of(slideDom)
                 .applyTo(then, clicks, com.excudo.core.model.SlideSize.of(doc));
-            image = renderToBufferedImage(parseAs(then, slideNumber), slideContext);
+            com.excudo.core.model.ParsedSlideData parsed = parseAs(then, slideNumber);
+            image = dispatchRender(slideContext, renderer -> {
+                renderer.setScales(scales);
+                renderer.renderSlide(parsed);
+            });
         } else {
             com.excudo.core.model.ParsedSlideData parsed = doc.getParsedSlideData(slideNumber,
                 (dom, n) -> new com.excudo.xml.parsers.SlideXMLParser().parseSlide(dom, n));

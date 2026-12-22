@@ -135,10 +135,13 @@ public final class SlideTimeline {
     /**
      * Change {@code copy}, a copy of the slide this timeline was read from,
      * into the slide as it stands after {@code click} clicks: hidden shapes
-     * taken out, moved shapes where their paths end, recoloured, resized and
-     * turned shapes as their effects left them.
+     * taken out, moved shapes where their paths end, recoloured and turned
+     * shapes as their effects left them.
+     *
+     * @return how far grown or shrunk shapes are scaled, across and down, by id. That's for the drawing to do:
+     *         PowerPoint scales the shape as drawn, text and all, where a smaller box would wrap its text afresh
      */
-    public void applyTo(Document copy, int click, SlideSize slide) {
+    public Map<Integer, double[]> applyTo(Document copy, int click, SlideSize slide) {
         Map<Integer, Element> shapes = shapesById(copy);
         for (int spid : hiddenAfter(click)) {
             Element shape = shapes.remove(spid);
@@ -146,6 +149,7 @@ public final class SlideTimeline {
         }
         // A motion path starts from where the shape is laid out, so of several the last one played decides
         Map<Integer, Step> moves = new LinkedHashMap<>();
+        Map<Integer, double[]> scales = new LinkedHashMap<>();
         for (Step s : steps) {
             if (s.click() > click) continue;
             Element shape = shapes.get(s.spid());
@@ -156,7 +160,8 @@ public final class SlideTimeline {
                 case LINE -> ShapePaint.line(shape, s.colour());
                 case TEXT -> ShapePaint.text(shape, s.colour());
                 case OPACITY -> ShapePaint.opacity(shape, s.amount());
-                case SCALE -> ShapePaint.scale(shape, s.x(), s.y());
+                case SCALE -> scales.merge(s.spid(), new double[] {s.x(), s.y()},
+                    (was, by) -> new double[] {was[0] * by[0], was[1] * by[1]});
                 case TURN -> ShapePaint.turn(shape, s.amount());
                 default -> { /* showing and hiding are done above */ }
             }
@@ -164,6 +169,7 @@ public final class SlideTimeline {
         for (Step s : moves.values()) {
             ShapePaint.move(shapes.get(s.spid()), Math.round(s.x() * slide.width()), Math.round(s.y() * slide.height()));
         }
+        return scales;
     }
 
     private void read(Element effect) {

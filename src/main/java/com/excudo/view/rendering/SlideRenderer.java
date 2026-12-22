@@ -98,6 +98,13 @@ public class SlideRenderer {
         this.still = still;
     }
 
+    private java.util.Map<Integer, double[]> scales = java.util.Map.of();
+
+    /** Shapes to draw larger or smaller than they're laid out, across and down, by id: as a grow or shrink left them. */
+    public void setScales(java.util.Map<Integer, double[]> scales) {
+        this.scales = scales;
+    }
+
     public void setSlideContext(SlideRenderContext context) {
         this.slideContext = context;
     }
@@ -113,7 +120,10 @@ public class SlideRenderer {
         try {
             renderingContext.clearCanvas();
             renderBackground();
+            java.util.Map<Integer, double[]> onSlide = scales;
+            scales = java.util.Map.of(); // the layout's shapes have ids of their own
             renderInheritedDecorations();
+            scales = onSlide;
             renderingContext.drawGridIfEnabled();
             if (drawSlideBoundsOutline) {
                 renderingContext.drawSlideBounds();
@@ -164,20 +174,38 @@ public class SlideRenderer {
 
     // ========== SHAPE RENDERING ==========
 
+    /** Draw what follows scaled about the shape's centre, along its own axes, if an effect left it so. */
+    private void scaleAbout(SlideShape shape) {
+        double[] by = scales.get(shape.getSpid());
+        ShapeGeometry g = shape.getGeometry();
+        if (by == null || g == null) return;
+        Rectangle2D box = renderingContext.getZoomedCoordinateMapper()
+            .mapToCanvas(g.getX(), g.getY(), g.getWidth(), g.getHeight());
+        double cx = box.getMinX() + box.getWidth() / 2, cy = box.getMinY() + box.getHeight() / 2;
+        RenderSurface surface = renderingContext.getSurface();
+        surface.translate(cx, cy);
+        surface.rotate(g.getRotationDegrees());
+        surface.scale(by[0], by[1]);
+        surface.rotate(-g.getRotationDegrees());
+        surface.translate(-cx, -cy);
+    }
+
     /**
-     * A shape in a rotated group turns with it, about the group's centre (and
+     * A shape in a rotated or scaled group turns and scales with it, about the group's centre (and
      * with any group that one is in, outermost first). The registry gives the
      * shape's place as if its groups weren't rotated.
      */
     private void turnWithGroups(SlideShape shape, com.excudo.core.model.ShapeRegistry registry) {
         if (registry == null) return;
-        java.util.Deque<ShapeGeometry> groups = new java.util.ArrayDeque<>();
+        java.util.Deque<SlideShape> groups = new java.util.ArrayDeque<>();
         for (int p = registry.getParentSpid(shape.getSpid()); p > 0 && groups.size() < 32; p = registry.getParentSpid(p)) {
             SlideShape group = registry.getShape(p);
-            if (group != null && group.getGeometry() != null) groups.push(group.getGeometry());
+            if (group != null && group.getGeometry() != null) groups.push(group);
         }
         RenderSurface surface = renderingContext.getSurface();
-        for (ShapeGeometry g : groups) {
+        for (SlideShape group : groups) {
+            scaleAbout(group);
+            ShapeGeometry g = group.getGeometry();
             if (g.getRotationDegrees() == 0) continue;
             Rectangle2D box = renderingContext.getZoomedCoordinateMapper()
                 .mapToCanvas(g.getX(), g.getY(), g.getWidth(), g.getHeight());
@@ -192,6 +220,7 @@ public class SlideRenderer {
         renderingContext.saveState();
         try {
             turnWithGroups(shape, registry);
+            scaleAbout(shape);
             for (ModelShapeRenderer renderer : renderers) {
                 if (renderer.canRender(shape.getType())) {
                     renderer.render(shape, renderingContext, slideContext);

@@ -9,7 +9,7 @@ import java.util.Set;
 
 /**
  * Changes to one shape's XML that an animation leaves behind when it ends:
- * a new fill, line or text colour, an opacity, a move, a size, an angle.
+ * a new fill, line or text colour, an opacity, a move, an angle.
  * Used on a copy of a slide to draw it as it stands part-way through.
  */
 final class ShapePaint {
@@ -83,19 +83,6 @@ final class ShapePaint {
         double[] scale = groupScale(shape);
         off.setAttribute("x", String.valueOf(number(off, "x") + Math.round(dx * scale[0])));
         off.setAttribute("y", String.valueOf(number(off, "y") + Math.round(dy * scale[1])));
-    }
-
-    /** Scale about the shape's centre. */
-    static void scale(Element shape, double fx, double fy) {
-        Element xfrm = xfrm(shape);
-        Element off = Dom.child(xfrm, "off"), ext = Dom.child(xfrm, "ext");
-        if (off == null || ext == null) return;
-        long w = number(ext, "cx"), h = number(ext, "cy");
-        long newW = Math.round(w * fx), newH = Math.round(h * fy);
-        off.setAttribute("x", String.valueOf(number(off, "x") - (newW - w) / 2));
-        off.setAttribute("y", String.valueOf(number(off, "y") - (newH - h) / 2));
-        ext.setAttribute("cx", String.valueOf(newW));
-        ext.setAttribute("cy", String.valueOf(newH));
     }
 
     /** Turn by an angle in 60000ths of a degree. */

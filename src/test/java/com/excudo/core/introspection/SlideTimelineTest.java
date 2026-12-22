@@ -275,4 +275,49 @@ public class SlideTimelineTest {
         assertTrue(out, out.startsWith("OK"));
         return out;
     }
+
+    /** The render gave the text a smaller box, so it wrapped onto a second line; PowerPoint shrinks the shape as drawn. */
+    @Test
+    public void aShrunkShapeIsDrawnSmallerTextAndAll() throws Exception {
+        String made = ok("{\"type\":\"add-shape\",\"slideNumber\":1,\"shapeType\":\"RECTANGLE\",\"x\":\"2in\",\"y\":\"2in\","
+            + "\"width\":\"6in\",\"height\":\"2in\",\"text\":\"Goes on one line\",\"fillColor\":\"FFFFFF\",\"lineColor\":\"none\"}");
+        int spid = Integer.parseInt(made.replaceAll("(?s).*spids? (\\d+).*", "$1"));
+        ok("{\"type\":\"set-font\",\"slideNumber\":1,\"targetSpid\":" + spid + ",\"size\":44,\"color\":\"000000\"}");
+        int[] full = dark(render(null), 2, 2, 6, 2);
+        ok("{\"type\":\"add-animation\",\"slideNumber\":1,\"targetSpid\":" + spid
+            + ",\"animationType\":\"grow-shrink\",\"scalePercent\":50}");
+        int[] half = dark(render(1), 3.5, 2.5, 3, 1);
+        assertEquals("half as wide", full[0] / 2.0, half[0], 4);
+        assertEquals("and half as tall, on one line still", full[1] / 2.0, half[1], 3);
+    }
+
+    /** How wide and tall the dark pixels are within an area given in inches. */
+    private static int[] dark(BufferedImage image, double x, double y, double w, double h) {
+        double px = W / 13.333;
+        int left = W, right = -1, top = H, bottom = -1;
+        for (int i = (int) (x * px) + 1; i < (x + w) * px - 1; i++) {
+            for (int j = (int) (y * px) + 1; j < (y + h) * px - 1; j++) {
+                if ((image.getRGB(i, j) >> 8 & 0xFF) > 128) continue;
+                left = Math.min(left, i); right = Math.max(right, i);
+                top = Math.min(top, j); bottom = Math.max(bottom, j);
+            }
+        }
+        return new int[] {right - left + 1, bottom - top + 1};
+    }
+
+    @Test
+    public void aShrunkGroupTakesItsShapesWithIt() throws Exception {
+        int a = box("1in"), b = box("9in");
+        String made = ok("{\"type\":\"group-shapes\",\"slideNumber\":1,\"spids\":\"" + a + "," + b + "\"}");
+        int group = Integer.parseInt(made.replaceAll("(?s).*spids? (\\d+).*", "$1"));
+        ok("{\"type\":\"add-animation\",\"slideNumber\":1,\"targetSpid\":" + group
+            + ",\"animationType\":\"grow-shrink\",\"scalePercent\":50}");
+        BufferedImage after = render(1);
+        double px = W / 13.333;
+        // The group is 1in to 11in, 1in to 3in: halved about 6in, 2in it's 3.5in to 8.5in, 1.5in to 2.5in
+        assertEquals(RED, after.getRGB((int) (4 * px), (int) (2 * px)) & 0xFFFFFF);
+        assertEquals(RED, after.getRGB((int) (8 * px), (int) (2 * px)) & 0xFFFFFF);
+        assertNotEquals(RED, after.getRGB((int) (2 * px), (int) (2 * px)) & 0xFFFFFF);
+        assertNotEquals(RED, after.getRGB((int) (4 * px), (int) (1.2 * px)) & 0xFFFFFF);
+    }
 }
