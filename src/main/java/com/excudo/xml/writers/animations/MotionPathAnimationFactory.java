@@ -82,10 +82,8 @@ public class MotionPathAnimationFactory extends AbstractAnimationFactory {
     public List<Element> createAnimationElements(Document document, AnimationBinding binding, ShapeGeometry geometry) {
         List<Element> elements = new ArrayList<>();
 
-        if (binding.isEntranceAnimation()) {
-            elements.add(createVisibilitySet(document, binding, "visible"));
-        }
-
+        // Nothing here makes the shape visible, as nothing does in PowerPoint's own paths:
+        // a shape that's hidden moves unseen, and shows when an effect brings it in
         elements.add(createMotionPathAnimation(document, binding, geometry));
 
         if (binding.isExitAnimation()) {

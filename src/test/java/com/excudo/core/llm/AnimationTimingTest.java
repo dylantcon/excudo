@@ -180,9 +180,14 @@ public class AnimationTimingTest {
         String[] rows = listed.strip().split("\n");
         assertEquals("in, into place and out per frame, then the number: " + listed, 1 + 15 * 3 + 1, rows.length);
         assertTrue(rows[1], rows[1].contains("starts when the slide opens") && rows[1].contains("delay 600ms"));
-        assertTrue("brought onto the number as it appears: " + rows[2],
-            rows[2].contains("MOTION_CUSTOM") && rows[2].contains("| 1ms") && rows[2].contains("delay 600ms") && !rows[2].contains("(exit)"));
-        assertTrue(rows[3], rows[3].contains("(exit)") && rows[3].contains("delay 680ms"));
+        assertTrue(rows[2], rows[2].contains("(exit)") && rows[2].contains("delay 680ms"));
+        // Moved as they appeared, they could be seen on the way. Listed after the entrances, or they'd not start hidden
+        for (int i = 2 + 15 * 2; i < rows.length; i++) {
+            assertTrue("in place before the first shows: " + rows[i],
+                rows[i].contains("MOTION_CUSTOM") && rows[i].contains("| 1ms") && rows[i].contains("delay 500ms"));
+        }
+        NodeList sets = orchestrator.getContext().get().getDocument().getSlideDocument(1).getElementsByTagNameNS("*", "set");
+        assertEquals("only the entrances and exits show or hide anything", 15 * 2 + 1, sets.getLength());
 
         // A still view draws every shape, so the frames wait below the slide: only the number is on it
         var registry = orchestrator.getShapeRegistry(1).getData().get();
@@ -193,7 +198,7 @@ public class AnimationTimingTest {
             else assertEquals("below the number", registry.getShape(n).getGeometry().getX(), s.getGeometry().getX());
         }
         assertEquals("only the number itself", 1, onSlide);
-        assertTrue(rows[rows.length - 1], rows[rows.length - 1].contains("SPID " + n) && rows[rows.length - 1].contains("delay 1800ms"));
+        assertTrue(rows[31], rows[31].contains("SPID " + n) && rows[31].contains("delay 1800ms"));
 
         String report = dispatcher.dispatch("validate_layout", "{\"slideNumber\":1}");
         assertFalse(report, report.contains("SHAPE_OVERLAP"));

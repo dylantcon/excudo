@@ -89,7 +89,7 @@ public class SlideTimelineTest {
         assertNotEquals("gone", RED, end.getRGB(leavesX, y) & 0xFFFFFF);
     }
 
-    /** A motion path is written with a set of visibility too, and was taken for an entrance: the shape vanished at click 0. */
+    /** A motion path was written with a set of visibility too, and was taken for an entrance: the shape vanished at click 0. */
     @Test
     public void aShapeThatOnlyMovesIsThereFromTheStartAndEndsWhereItsPathDoes() throws Exception {
         int target = box("9in"), mover = box("1in");

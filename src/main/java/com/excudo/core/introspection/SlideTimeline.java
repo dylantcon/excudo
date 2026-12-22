@@ -23,7 +23,7 @@ import java.util.Set;
  * have played, and a shape whose first effect is an entrance is hidden, as
  * PowerPoint shows it. After click N, every effect of clicks 1 to N has
  * finished. What an effect is goes by its class (entrance, exit, path,
- * emphasis), as PowerPoint decides it: a motion path is written with a set
+ * emphasis), as PowerPoint decides it: a motion path can come with a set
  * of visibility too, and isn't an entrance for that.
  *
  * <p>Left out: effects on one paragraph of a shape (the shape shows whole),

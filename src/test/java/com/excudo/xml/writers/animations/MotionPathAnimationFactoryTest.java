@@ -28,10 +28,9 @@ public class MotionPathAnimationFactoryTest {
         MotionPathAnimationFactory factory = WriterTestFixtures.configureFactory(new MotionPathAnimationFactory());
         List<Element> elements = createEntranceElements(factory, AnimationType.MOTION_LINEAR);
 
-        // p:set (visibility) + p:animMotion = 2 elements
-        assertEquals(2, elements.size());
-        assertEquals("p:set", elements.get(0).getTagName());
-        assertEquals("p:animMotion", elements.get(1).getTagName());
+        // Only the motion: one that also made its shape visible showed a hidden shape as it moved
+        assertEquals(1, elements.size());
+        assertEquals("p:animMotion", elements.get(0).getTagName());
     }
 
     @Test
@@ -39,7 +38,7 @@ public class MotionPathAnimationFactoryTest {
         MotionPathAnimationFactory factory = WriterTestFixtures.configureFactory(new MotionPathAnimationFactory());
         List<Element> elements = createEntranceElements(factory, AnimationType.MOTION_LINEAR);
 
-        Element animMotion = elements.get(1);
+        Element animMotion = elements.get(0);
         String path = animMotion.getAttribute("path");
         assertTrue("Linear path should start with M", path.startsWith("M"));
         assertTrue("Linear path should contain L (line)", path.contains("L"));
@@ -50,7 +49,7 @@ public class MotionPathAnimationFactoryTest {
         MotionPathAnimationFactory factory = WriterTestFixtures.configureFactory(new MotionPathAnimationFactory());
         List<Element> elements = createEntranceElements(factory, AnimationType.MOTION_LINEAR);
 
-        Element animMotion = elements.get(1);
+        Element animMotion = elements.get(0);
         assertEquals("layout", animMotion.getAttribute("origin"));
         assertEquals("relative", animMotion.getAttribute("pathEditMode"));
         assertEquals("0", animMotion.getAttribute("rAng"));
@@ -61,7 +60,7 @@ public class MotionPathAnimationFactoryTest {
         MotionPathAnimationFactory factory = WriterTestFixtures.configureFactory(new MotionPathAnimationFactory());
         List<Element> elements = createEntranceElements(factory, AnimationType.MOTION_LINEAR);
 
-        Element animMotion = elements.get(1);
+        Element animMotion = elements.get(0);
         String path = animMotion.getAttribute("path");
         // Oracle slide 129: Line Down path
         assertEquals("M -1.25E-6 3.33333E-6 L -1.25E-6 0.25 ", path);
@@ -74,8 +73,8 @@ public class MotionPathAnimationFactoryTest {
         MotionPathAnimationFactory factory = WriterTestFixtures.configureFactory(new MotionPathAnimationFactory());
         List<Element> elements = createEntranceElements(factory, AnimationType.MOTION_ARC);
 
-        assertEquals(2, elements.size());
-        assertEquals("p:animMotion", elements.get(1).getTagName());
+        assertEquals(1, elements.size());
+        assertEquals("p:animMotion", elements.get(0).getTagName());
     }
 
     @Test
@@ -83,7 +82,7 @@ public class MotionPathAnimationFactoryTest {
         MotionPathAnimationFactory factory = WriterTestFixtures.configureFactory(new MotionPathAnimationFactory());
         List<Element> elements = createEntranceElements(factory, AnimationType.MOTION_ARC);
 
-        Element animMotion = elements.get(1);
+        Element animMotion = elements.get(0);
         String path = animMotion.getAttribute("path");
         assertTrue("Arc path should contain C (curve)", path.contains("C"));
     }
@@ -93,7 +92,7 @@ public class MotionPathAnimationFactoryTest {
         MotionPathAnimationFactory factory = WriterTestFixtures.configureFactory(new MotionPathAnimationFactory());
         List<Element> elements = createEntranceElements(factory, AnimationType.MOTION_ARC);
 
-        Element animMotion = elements.get(1);
+        Element animMotion = elements.get(0);
         Element rCtr = getChildByTag(animMotion, "p:rCtr");
         assertNotNull("Arc should have p:rCtr", rCtr);
         assertEquals("12500", rCtr.getAttribute("x"));
@@ -115,7 +114,7 @@ public class MotionPathAnimationFactoryTest {
             .build();
 
         List<Element> elements = factory.createAnimationElements(doc, binding, null);
-        Element animMotion = elements.get(1);
+        Element animMotion = elements.get(0);
 
         assertEquals("Custom motion should use binding's path",
                      customPath, animMotion.getAttribute("path"));
@@ -132,7 +131,7 @@ public class MotionPathAnimationFactoryTest {
             .build();
 
         List<Element> elements = factory.createAnimationElements(doc, binding, null);
-        Element animMotion = elements.get(1);
+        Element animMotion = elements.get(0);
 
         String path = animMotion.getAttribute("path");
         assertNotNull("Should have fallback path", path);
@@ -151,7 +150,7 @@ public class MotionPathAnimationFactoryTest {
             .build();
 
         List<Element> elements = factory.createAnimationElements(doc, binding, null);
-        Element animMotion = elements.get(1);
+        Element animMotion = elements.get(0);
         Element rCtr = getChildByTag(animMotion, "p:rCtr");
         assertNull("MOTION_CUSTOM should have no p:rCtr (oracle slide 154)", rCtr);
     }
@@ -168,7 +167,7 @@ public class MotionPathAnimationFactoryTest {
             .build();
 
         List<Element> elements = factory.createAnimationElements(doc, binding, null);
-        Element animMotion = elements.get(1);
+        Element animMotion = elements.get(0);
         assertEquals("MOTION_CUSTOM should have no rAng attribute (oracle slide 154)",
                      "", animMotion.getAttribute("rAng"));
     }
@@ -180,7 +179,7 @@ public class MotionPathAnimationFactoryTest {
         MotionPathAnimationFactory factory = WriterTestFixtures.configureFactory(new MotionPathAnimationFactory());
         List<Element> elements = createEntranceElements(factory, AnimationType.MOTION_LINEAR);
 
-        Element animMotion = elements.get(1);
+        Element animMotion = elements.get(0);
         Element rCtr = getChildByTag(animMotion, "p:rCtr");
         assertNotNull("MOTION_LINEAR should have p:rCtr child element", rCtr);
         assertEquals("0", rCtr.getAttribute("x"));
@@ -192,7 +191,7 @@ public class MotionPathAnimationFactoryTest {
         MotionPathAnimationFactory factory = WriterTestFixtures.configureFactory(new MotionPathAnimationFactory());
         List<Element> elements = createEntranceElements(factory, AnimationType.MOTION_LINEAR);
 
-        Element animMotion = elements.get(1);
+        Element animMotion = elements.get(0);
         String ptsTypes = animMotion.getAttribute("ptsTypes");
         assertNotNull("Should have ptsTypes attribute", ptsTypes);
         assertFalse("ptsTypes should not be empty", ptsTypes.isEmpty());
@@ -208,7 +207,7 @@ public class MotionPathAnimationFactoryTest {
         MotionPathAnimationFactory factory = WriterTestFixtures.configureFactory(new MotionPathAnimationFactory());
         List<Element> elements = createEntranceElements(factory, AnimationType.MOTION_ARC);
 
-        Element animMotion = elements.get(1);
+        Element animMotion = elements.get(0);
         String ptsTypes = animMotion.getAttribute("ptsTypes");
         // Oracle slide 133 (Arc Down): M..L..C..C..L.. = "AAAAA"
         assertEquals("AAAAA", ptsTypes);
@@ -219,7 +218,7 @@ public class MotionPathAnimationFactoryTest {
         MotionPathAnimationFactory factory = WriterTestFixtures.configureFactory(new MotionPathAnimationFactory());
         List<Element> elements = createEntranceElements(factory, AnimationType.MOTION_LINEAR);
 
-        Element animMotion = elements.get(1);
+        Element animMotion = elements.get(0);
         Element cBhvr = getChildByTag(animMotion, "p:cBhvr");
         assertNotNull("Should have cBhvr", cBhvr);
         // Oracle doesn't have additive="base" on motion paths
