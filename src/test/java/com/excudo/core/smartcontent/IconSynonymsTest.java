@@ -2,23 +2,82 @@ package com.excudo.core.smartcontent;
 
 import org.junit.Test;
 
+import java.nio.file.Files;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.Assert.*;
 
+/** Which icon a word gets, with the icon service's answers written in so it needs no network. */
 public class IconSynonymsTest {
 
-    @Test
-    public void anEverydayWordGivesTheNameTheIconSetsUse() {
-        assertEquals(List.of("lock"), IconSynonyms.of("padlock"));
-        assertEquals(List.of("lock"), IconSynonyms.of(" Padlock "));
-        assertEquals(List.of("search"), IconSynonyms.of("magnifying glass"));
-        assertEquals(List.of("package"), IconSynonyms.of("parcel"));
+    /** What the service finds, by "set/query". */
+    private static final Map<String, List<String>> FOUND = Map.of(
+        "material-symbols/server", List.of("server-person", "server-person-outline"),
+        "material-symbols/dns", List.of("dns-outline", "dns", "dns-rounded"),
+        "mdi/server", List.of("server", "server-off"),
+        "material-symbols/proxy", List.of("wifi-proxy"),
+        "mdi/proxy", List.of("proxy"),
+        "material-symbols/lock", List.of("lock-clock", "lock"),
+        "material-symbols/person", List.of("person"),
+        "material-symbols/groups", List.of("groups"),
+        "material-symbols/interface", List.of(),
+        "mdi/interface", List.of("network-interface-card"));
+
+    private static List<String> search(String word, IconRepository.IconStyle style) throws Exception {
+        IconRepository repository = new IconRepository(Files.createTempDirectory("icons").toString(), false) {
+            @Override
+            List<String> iconifyIds(String query, String set) {
+                return FOUND.getOrDefault(set + "/" + query, List.of()).stream().map(n -> set + ":" + n).toList();
+            }
+        };
+        return repository.searchIconify(word, QueryLemmatizer.lemmatize(word), 3, style).stream()
+            .map(IconRepository.IconAsset::getResourceId).toList();
+    }
+
+    private static List<String> filled(String word) throws Exception {
+        return search(word, IconRepository.IconStyle.FILLED);
     }
 
     @Test
-    public void aWordTheSetsAlreadyHaveGivesNothing() {
-        assertTrue(IconSynonyms.of("lock").isEmpty());
-        assertTrue(IconSynonyms.of(null).isEmpty());
+    public void anEverydayWordGivesTheNameTheIconSetUses() {
+        assertEquals(Optional.of("lock"), IconSynonyms.of(" Padlock "));
+        assertEquals(Optional.of("search"), IconSynonyms.of("magnifying glass"));
+        assertEquals(Optional.of("bug report"), IconSynonyms.of("bug"));
+        assertEquals(Optional.empty(), IconSynonyms.of("lock"));
+        assertEquals(Optional.empty(), IconSynonyms.of(null));
+    }
+
+    /** "server" gave server-person, an ID badge: any match in the first set beat everything else. */
+    @Test
+    public void aServerIsARackNotABadge() throws Exception {
+        assertEquals(List.of("material-symbols:dns", "material-symbols:server-person"), filled("server"));
+        assertEquals("plural too", "material-symbols:dns", filled("Servers").get(0));
+        assertEquals("material-symbols:dns-outline", search("server", IconRepository.IconStyle.OUTLINE).get(0));
+    }
+
+    /** Its singular is an icon's name, which gave one person. */
+    @Test
+    public void peopleAreAGroup() throws Exception {
+        assertEquals("material-symbols:groups", filled("people").get(0));
+        assertEquals("material-symbols:person", filled("users").get(0));
+    }
+
+    @Test
+    public void anExactNameInALaterSetBeatsALooseOneInTheFirst() throws Exception {
+        assertEquals(List.of("mdi:proxy", "material-symbols:wifi-proxy"), filled("proxy"));
+    }
+
+    @Test
+    public void theFirstSetsOwnNameStillComesFirst() throws Exception {
+        assertEquals(List.of("material-symbols:lock", "material-symbols:lock-clock"), filled("lock"));
+        assertEquals("material-symbols:lock", filled("padlock").get(0));
+    }
+
+    @Test
+    public void aLooseMatchIsBetterThanNothing() throws Exception {
+        assertEquals(List.of("mdi:network-interface-card"), filled("interface"));
+        assertEquals(List.of(), filled("zzz"));
     }
 }

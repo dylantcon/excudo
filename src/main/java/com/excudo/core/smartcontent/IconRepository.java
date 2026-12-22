@@ -115,7 +115,7 @@ public class IconRepository {
     /**
      * Icon sets searched, in order: Material Symbols (about 15,000 icons,
      * each with filled and outline forms), then Material Design Icons for
-     * what it lacks. One set at a time, so icons on a slide match.
+     * what it lacks. The first is preferred, so icons on a slide match.
      */
     private static final List<String> ICON_SETS = List.of("material-symbols", "mdi");
 
@@ -599,48 +599,75 @@ public class IconRepository {
     // ------------------------------------------------------------------
 
     /**
-     * Search Iconify for icons in one style, one icon set at a time: the
-     * first set with a match wins, so icons don't mix styles. The query is
-     * tried as written and lemmatized ("apps" and "app"), then, if no set has
-     * it, under the names in {@link IconSynonyms}. Icons whose name
-     * is the query rank first. Mixing every set Iconify has gave carbon's
-     * "app" icon, which draws the letters APP, and a mix of filled and
-     * outline icons on one slide.
+     * An icon named the query itself; a little less for one named what the query is called in the
+     * set, or found in a later set, but more than a logo that starts with it ("fire", Firefox).
      */
-    private List<IconAsset> searchIconify(String asWritten, String lemma, int maxResults, IconStyle style) {
+    private static final double EXACT = 1.0, EXACT_ELSEWHERE = 0.99;
+
+    /**
+     * Search Iconify for icons in one style. The query is tried as written
+     * and lemmatized ("apps" and "app"). An icon of exactly that name comes
+     * first, looked for in this order so a deck's icons share a set where
+     * they can: the first set, the first set under the name it uses for the
+     * thing ({@link IconSynonyms}), then the other sets. After it come icons
+     * that only have the word in their name, from the first set with any.
+     * Those used to win over an exact name in a later set: "server" gave
+     * server-person (an ID badge), "bank" food-bank, "calendar" calendar-lock.
+     */
+    List<IconAsset> searchIconify(String asWritten, String lemma, int maxResults, IconStyle style) {
         Set<String> queries = new LinkedHashSet<>();
         queries.add(asWritten.toLowerCase());
-        queries.add(lemma.toLowerCase());
-        List<IconAsset> found = searchIconSets(queries, maxResults, style);
-        if (!found.isEmpty()) return found;
-        // Nothing under that name: try the name the icon sets use for it
-        Set<String> others = new LinkedHashSet<>();
-        for (String q : queries) others.addAll(IconSynonyms.of(q));
-        others.removeAll(queries);
-        return others.isEmpty() ? found : searchIconSets(others, maxResults, style);
-    }
+        // A word with its own entry stands as it is: "people" is a group, not the "person" it's the plural of
+        if (IconSynonyms.of(asWritten).isEmpty()) queries.add(lemma.toLowerCase());
 
-    /** The first icon set with a match for any of the queries, ranked. */
-    private List<IconAsset> searchIconSets(Set<String> queries, int maxResults, IconStyle style) {
+        List<IconAsset> named = new ArrayList<>(), loose = new ArrayList<>();
         for (String set : ICON_SETS) {
-            Map<String, IconAsset> found = new LinkedHashMap<>();
-            for (String q : queries) {
-                for (String id : iconifyIds(q, set)) {
-                    IconAsset asset = iconifyAsset(id, queries, style);
-                    if (asset != null) found.putIfAbsent(asset.getResourceId(), asset);
-                }
+            List<IconAsset> found = searchIconSet(set, queries, style);
+            for (IconAsset asset : found) {
+                if (asset.getRelevanceScore() >= EXACT) named.add(set.equals(ICON_SETS.get(0)) ? asset : elsewhere(asset, queries));
             }
-            if (!found.isEmpty()) {
-                List<IconAsset> ranked = new ArrayList<>(found.values());
-                ranked.sort((a, b) -> Double.compare(b.getRelevanceScore(), a.getRelevanceScore()));
-                return ranked.subList(0, Math.min(Math.max(maxResults, 1), ranked.size()));
+            if (loose.isEmpty()) {
+                for (IconAsset asset : found) if (asset.getRelevanceScore() < EXACT) loose.add(asset);
+            }
+            if (!named.isEmpty()) break;
+            if (set.equals(ICON_SETS.get(0))) {
+                Set<String> others = new LinkedHashSet<>();
+                for (String q : queries) IconSynonyms.of(q).ifPresent(others::add);
+                if (others.isEmpty()) continue;
+                for (IconAsset asset : searchIconSet(set, others, style)) {
+                    if (asset.getRelevanceScore() >= EXACT) named.add(elsewhere(asset, queries));
+                }
+                if (!named.isEmpty()) break;
             }
         }
-        return new ArrayList<>();
+        named.addAll(loose);
+        return named.subList(0, Math.min(Math.max(maxResults, 1), named.size()));
+    }
+
+    /** One icon set's matches for any of the queries, best first. */
+    private List<IconAsset> searchIconSet(String set, Set<String> queries, IconStyle style) {
+        Map<String, IconAsset> found = new LinkedHashMap<>();
+        for (String q : queries) {
+            for (String id : iconifyIds(q, set)) {
+                IconAsset asset = iconifyAsset(id, queries, style);
+                if (asset != null) found.putIfAbsent(asset.getResourceId(), asset);
+            }
+        }
+        List<IconAsset> ranked = new ArrayList<>(found.values());
+        ranked.sort((a, b) -> Double.compare(b.getRelevanceScore(), a.getRelevanceScore()));
+        return ranked;
+    }
+
+    /** An icon found under another name or in a later set, tagged with what was searched for. */
+    private static IconAsset elsewhere(IconAsset a, Set<String> queries) {
+        Set<String> tags = new HashSet<>(a.getTags());
+        tags.addAll(queries);
+        return new IconAsset(a.getName(), a.getSource(), a.getPath(), tags, a.getAttribution(), EXACT_ELSEWHERE,
+            a.getResourceId(), a.getAuthorName(), a.getIconDescription(), a.getSourceUrl());
     }
 
     /** Icon ids ("prefix:name") Iconify finds for a query in one set, in its order. */
-    private List<String> iconifyIds(String query, String set) {
+    List<String> iconifyIds(String query, String set) {
         List<String> ids = new ArrayList<>();
         try {
             String url = ICONIFY_API_BASE + ICONIFY_SEARCH_ENDPOINT
@@ -695,7 +722,7 @@ public class IconRepository {
         double score = 0.5;
         String words = base.replace('-', ' ');
         for (String q : queries) {
-            if (words.equals(q)) score = Math.max(score, 1.0);
+            if (words.equals(q)) score = Math.max(score, EXACT);
             else if (words.startsWith(q + " ") || words.endsWith(" " + q)) score = Math.max(score, 0.8);
             else if (words.contains(q)) score = Math.max(score, 0.65);
         }
