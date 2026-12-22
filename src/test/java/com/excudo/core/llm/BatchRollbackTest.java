@@ -204,4 +204,17 @@ public class BatchRollbackTest {
         for (int i = 0; i < ts.getLength(); i++) out.add(ts.item(i).getTextContent());
         return out;
     }
+
+    @Test
+    public void aBatchThatChangesNothingLeavesTheFailedOneToResume() {
+        run("[" + shape("A") + "," + BAD_FONT + "]");
+        com.excudo.core.commands.UtilityCommandFactory.setSlideRenderFunction(
+            (doc, slide, out, w, h, theme, map, background, styles, clicks) -> List.of());
+        java.io.File png = new java.io.File(System.getProperty("java.io.tmpdir"), "excudo-resume.png");
+        png.deleteOnExit();
+        String between = run("[{\"type\":\"render-slide\",\"slideNumber\":1,\"output\":\"" + png.getPath().replace('\\', '/') + "\"}]");
+        assertTrue(between, between.startsWith("OK"));
+        String out = resume("[]", null);
+        assertTrue(out, out.startsWith("OK: 1 "));
+    }
 }

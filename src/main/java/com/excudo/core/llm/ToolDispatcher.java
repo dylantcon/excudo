@@ -1616,6 +1616,7 @@ public class ToolDispatcher {
                    .append(before == 1 ? " command before it was undone" : " commands before it were undone")
                    .append(after.isEmpty() ? "." : " and " + after + ".");
             } catch (Exception e) {
+                unfinished = null;
                 logger.error("Rolling back a failed batch failed: {}", e.getMessage());
                 out.append("Undoing the commands before it also failed (").append(e.getMessage())
                    .append("), so some of ").append(String.join(", ", appliedNames))
@@ -1802,7 +1803,6 @@ public class ToolDispatcher {
                     return "Error: No valid commands parsed from JSON";
                 }
             }
-            unfinished = null;
             Map<Integer, Integer> idsBefore = deck()
                 .map(com.excudo.xml.writers.SPIDManager::issuedOn).orElse(Map.of());
 
@@ -1951,6 +1951,9 @@ public class ToolDispatcher {
             }
 
             if (failed == 0) {
+                // Another batch, a save say, leaves a failed one to be resumed: resumed()
+                // refuses if the deck has changed
+                if (resume) unfinished = null;
                 StringBuilder ok = new StringBuilder("OK: ")
                     .append(succeeded).append(" command(s) executed.");
                 // Preserve verification lines (saved/rendered + bytes + path)
