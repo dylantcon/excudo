@@ -26,6 +26,14 @@ public class LLMToolDefinitions {
 
     // ========== CORE TOOLS (always declared) ==========
 
+    private static final String EXECUTE_COMMANDS_INPUT = "{\"type\":\"object\",\"properties\":{"
+        + "\"commands\":{\"type\":\"string\",\"description\":\"JSON array of command objects. With resume: only "
+        + "what goes in place of the failed command (several, or [] to leave it out; omit to run it as it was).\"},"
+        + "\"resume\":{\"type\":\"boolean\",\"description\":\"Run the batch that just failed again with its failed "
+        + "command corrected. Only while the deck hasn't changed since.\"},"
+        + "\"replace\":{\"type\":\"integer\",\"description\":\"With resume: the number of the command to replace, "
+        + "when the mistake is in one other than the one that failed.\"}}}";
+
     /**
      * Tools that are always present in the API request with full schemas.
      * These are the lightweight, high-frequency tools the agent calls every session.
@@ -81,8 +89,9 @@ public class LLMToolDefinitions {
             "Execute a JSON command array. The result names each shape a command created "
             + "(\"created #2 add-shape: spid 7\": the 2nd command added shape 7), ready to style or animate. "
             + "A batch applies as a whole: if a command fails, the ones before it are undone and the rest don't run. "
+            + "Then don't send it all again: call with resume: true and just the corrected command. "
             + "It also flags text left nearly invisible (\"contrast, slide N: ...\"), with a fix.",
-            "{\"type\":\"object\",\"properties\":{\"commands\":{\"type\":\"string\",\"description\":\"JSON array of command objects\"}},\"required\":[\"commands\"]}"
+            EXECUTE_COMMANDS_INPUT
         ));
 
         tools.add(new ToolDefinition(
@@ -440,8 +449,9 @@ public class LLMToolDefinitions {
             "Execute a JSON command array. The result names each shape a command created "
             + "(\"created #2 add-shape: spid 7\": the 2nd command added shape 7), ready to style or animate. "
             + "A batch applies as a whole: if a command fails, the ones before it are undone and the rest don't run. "
+            + "Then don't send it all again: call with resume: true and just the corrected command. "
             + "It also flags text left nearly invisible (\"contrast, slide N: ...\"), with a fix.",
-            "{\"type\":\"object\",\"properties\":{\"commands\":{\"type\":\"string\"}},\"required\":[\"commands\"]}"
+            EXECUTE_COMMANDS_INPUT
         ));
 
         return tools;

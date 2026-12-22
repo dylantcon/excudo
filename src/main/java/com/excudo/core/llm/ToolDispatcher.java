@@ -1591,8 +1591,9 @@ public class ToolDispatcher {
      * unless one of them can't be undone (save, new-presentation, load, ...):
      * then they stay applied and are listed, so the agent knows where it is.
      */
-    private String batchFailure(int total, int failedAt, String details,
-            List<Command> applied, List<String> appliedNames) {
+    private String batchFailure(List<RequestSchema.ActionRequest> actions, int alreadyDone, int failedAt, String details,
+            List<Command> applied, List<String> appliedNames, Map<Integer, Integer> idsBefore) {
+        int total = actions.size();
         // The whole message, not its first line: a refused save lists its reasons on the lines after.
         // (The batch stops at its first failure, so that is the last thing in the details.)
         int at = details.lastIndexOf("FAILED: ");
@@ -1603,11 +1604,14 @@ public class ToolDispatcher {
             .append(": ").append(failure).append("\n");
 
         if (applied.isEmpty() && appliedNames.isEmpty()) {
+            keepUnfinished(actions, alreadyDone, failedAt);
             out.append("Nothing was applied").append(after.isEmpty() ? "." : "; " + after + ".");
         } else if (commandInvoker.canRollBack(applied)) {
             try {
                 commandInvoker.rollBack(applied);
-                int before = failedAt - 1;
+                deck().ifPresent(d -> com.excudo.xml.writers.SPIDManager.restoreIssued(d, idsBefore));
+                keepUnfinished(actions, alreadyDone, failedAt);
+                int before = failedAt - 1 - alreadyDone;
                 out.append("Nothing was applied: the ").append(before)
                    .append(before == 1 ? " command before it was undone" : " commands before it were undone")
                    .append(after.isEmpty() ? "." : " and " + after + ".");
@@ -1626,12 +1630,63 @@ public class ToolDispatcher {
                     out.append("  ").append(trimmed).append("\n");
                 }
             }
-            out.append("Fix #").append(failedAt).append(" and send it")
-               .append(notRun == 0 ? "" : " and the " + notRun + " after it").append(" again.");
-            return out.toString();
+            keepUnfinished(actions, failedAt - 1, failedAt);
+            return out.append(howToResume(failedAt)).toString();
         }
-        out.append(" Fix #").append(failedAt).append(" and send the whole batch again.");
-        return out.toString();
+        return out.append(' ').append(howToResume(failedAt)).toString();
+    }
+
+    private static String howToResume(int failedAt) {
+        return "To carry on, call execute_commands with resume: true and commands holding only the corrected #"
+            + failedAt + "; the rest of the batch is kept and runs with it.";
+    }
+
+    /**
+     * A batch that failed, kept so the agent can correct one command and
+     * carry on instead of sending all of it again.
+     *
+     * @param done       how many of its first commands are applied and stay so (they couldn't be undone)
+     * @param lastChange the newest entry in the undo history when it failed: another there means the deck
+     *                   has changed since, and ids the batch counts on may not be what they were
+     */
+    private record Unfinished(List<RequestSchema.ActionRequest> actions, int done, int failedAt,
+                              Command lastChange, com.excudo.core.model.PPTXDocument deck) {}
+
+    private Unfinished unfinished;
+
+    private void keepUnfinished(List<RequestSchema.ActionRequest> actions, int done, int failedAt) {
+        unfinished = new Unfinished(List.copyOf(actions), done, failedAt, commandInvoker.peekUndo(), deck().orElse(null));
+    }
+
+    private java.util.Optional<com.excudo.core.model.PPTXDocument> deck() {
+        return orchestrator.getContext().map(c -> c.getDocument());
+    }
+
+    /**
+     * The kept batch with {@code fixes} in place of its command {@code replace}
+     * (0: the one that failed). Null fixes run it as it was, for a failure
+     * whose cause was outside the batch (a file open elsewhere).
+     */
+    private List<RequestSchema.ActionRequest> resumed(List<RequestSchema.ActionRequest> fixes, int replace) {
+        if (unfinished == null) {
+            throw new IllegalArgumentException("there's no failed batch to resume. Send the commands without resume.");
+        }
+        if (commandInvoker.peekUndo() != unfinished.lastChange() || deck().orElse(null) != unfinished.deck()) {
+            unfinished = null;
+            throw new IllegalArgumentException("the deck has changed since that batch failed, so shape ids it counts on "
+                + "may be different now. Send the whole batch again.");
+        }
+        List<RequestSchema.ActionRequest> actions = new ArrayList<>(unfinished.actions());
+        int at = replace == 0 ? unfinished.failedAt() : replace;
+        if (at <= unfinished.done() || at > actions.size()) {
+            throw new IllegalArgumentException("replace must be " + (unfinished.done() + 1) + " to " + actions.size()
+                + (unfinished.done() == 0 ? "." : ": the commands before that are already applied."));
+        }
+        if (fixes != null) {
+            actions.remove(at - 1);
+            actions.addAll(at - 1, fixes);
+        }
+        return actions;
     }
 
     /**
@@ -1710,11 +1765,16 @@ public class ToolDispatcher {
     private String handleExecuteCommands(String toolInput) {
         try {
             JsonObject inputObj = JsonHelper.parseObject(toolInput);
-            String commandsJson = JsonHelper.getString(inputObj, "commands");
+            JsonElement given = inputObj.get("commands");
+            // The array itself or, as declared, its JSON text
+            String commandsJson = given == null || given.isJsonNull() ? null
+                : given.isJsonArray() ? given.toString() : given.getAsString();
+            boolean resume = JsonHelper.getBoolean(inputObj, "resume", false);
+            if (!resume && inputObj.has("replace")) return "Error: replace goes with resume: true.";
 
             // The LLM may embed the JSON array directly as the commands value,
             // or the whole toolInput may BE the commands array if the LLM passes it raw.
-            if (commandsJson == null || commandsJson.isEmpty()) {
+            if (!resume && (commandsJson == null || commandsJson.isEmpty())) {
                 if (toolInput != null && toolInput.trim().startsWith("[")) {
                     commandsJson = toolInput.trim();
                 } else {
@@ -1723,10 +1783,28 @@ public class ToolDispatcher {
             }
 
             // Parse JSON array into ActionRequests and bridge to CommandParameters
-            List<RequestSchema.ActionRequest> actions = parseActionsFromJsonArray(commandsJson);
-            if (actions.isEmpty()) {
-                return "Error: No valid commands parsed from JSON";
+            List<RequestSchema.ActionRequest> actions;
+            int alreadyDone = 0;
+            if (resume) {
+                List<RequestSchema.ActionRequest> fixes = null;
+                if (commandsJson != null && !commandsJson.isBlank()) {
+                    fixes = parseActionsFromJsonArray(commandsJson);
+                    // An empty array leaves the command out; one that couldn't be read mustn't
+                    if (fixes.size() != JsonHelper.parseArray(commandsJson).size()) {
+                        return "Error: a command in commands has no type. Nothing was run.";
+                    }
+                }
+                actions = resumed(fixes, JsonHelper.getInt(inputObj, "replace", 0));
+                alreadyDone = unfinished.done();
+            } else {
+                actions = parseActionsFromJsonArray(commandsJson);
+                if (actions.isEmpty()) {
+                    return "Error: No valid commands parsed from JSON";
+                }
             }
+            unfinished = null;
+            Map<Integer, Integer> idsBefore = deck()
+                .map(com.excudo.xml.writers.SPIDManager::issuedOn).orElse(Map.of());
 
             boolean hasContext = orchestrator.getContext().isPresent();
             java.util.Set<String> contrastBefore = lowContrast(actions);
@@ -1734,14 +1812,14 @@ public class ToolDispatcher {
             int succeeded = 0;
             int failed = 0;
             StringBuilder details = new StringBuilder();
-            int position = 0;
+            int position = alreadyDone;
             // A batch applies as a whole: it stops at the first failure and
             // undoes the commands it already ran (see the result below)
             int failedAt = 0;
             List<Command> applied = new ArrayList<>();
             List<String> appliedNames = new ArrayList<>();
 
-            for (RequestSchema.ActionRequest action : actions) {
+            for (RequestSchema.ActionRequest action : actions.subList(alreadyDone, actions.size())) {
                 position++;
                 try {
                     String actionType = action.getType();
@@ -1893,7 +1971,7 @@ public class ToolDispatcher {
                 }
                 return ok.toString();
             } else {
-                return batchFailure(actions.size(), failedAt, details.toString(), applied, appliedNames);
+                return batchFailure(actions, alreadyDone, failedAt, details.toString(), applied, appliedNames, idsBefore);
             }
         } catch (Exception e) {
             return "Command execution error: " + e.getMessage();

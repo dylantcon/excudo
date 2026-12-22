@@ -131,4 +131,77 @@ public class BatchRollbackTest {
         for (int i = 0; i < ids.getLength(); i++) out.add(Integer.parseInt(((Element) ids.item(i)).getAttribute("id")));
         return out;
     }
+
+    @Test
+    public void shapesOfABatchSentAgainGetTheSameIds() {
+        String good = "[" + shape("A") + "," + shape("B") + "]";
+        run("[" + shape("A") + "," + shape("B") + "," + BAD_FONT + "]");
+        List<Integer> before = spids();
+        run(good);
+        int highest = java.util.Collections.max(before);
+        assertTrue(spids().toString(), spids().containsAll(List.of(highest + 1, highest + 2)));
+    }
+
+    @Test
+    public void aFailedBatchCarriesOnWithTheOneCommandCorrected() {
+        run("[" + shape("A") + "," + BAD_FONT + "," + shape("C") + "]");
+        String out = resume("[" + shape("B") + "]", null);
+        assertTrue(out, out.startsWith("OK: 3 command(s) executed."));
+        assertEquals(List.of("A", "B", "C"), texts());
+        assertTrue("nothing left to resume", resume("[]", null).contains("no failed batch"));
+    }
+
+    @Test
+    public void theCorrectionCanBeSeveralCommandsNoneOrAnotherCommandsPlace() {
+        String batch = "[" + shape("A") + "," + BAD_FONT + "," + shape("C") + "]";
+        run(batch);
+        resume("[" + shape("x") + "," + shape("y") + "]", null);
+        assertEquals(List.of("A", "x", "y", "C"), texts());
+
+        run(batch);
+        resume("[]", null);
+        assertEquals(List.of("A", "x", "y", "C", "A", "C"), texts());
+
+        run(batch);
+        String out = resume("[" + shape("Z") + "]", 1);
+        assertTrue("#2 is still wrong, and the batch is kept with #1 corrected: " + out, out.startsWith("FAILED at #2 of 3"));
+        resume("[]", null);
+        assertEquals(List.of("A", "x", "y", "C", "A", "C", "Z", "C"), texts());
+    }
+
+    @Test
+    public void aBatchIsNotResumedOnADeckThatHasChanged() {
+        run("[" + shape("A") + "," + BAD_FONT + "]");
+        invoker.executeCommand(new com.excudo.core.commands.mutating.slide.AddShapeCommand(1,
+            com.excudo.core.model.SlideShape.ShapeType.RECTANGLE,
+            new com.excudo.core.model.ShapeGeometry(0, 0, 900000, 500000), "other", "other", orchestrator));
+        String out = resume("[]", null);
+        assertTrue(out, out.contains("the deck has changed since"));
+        assertEquals(List.of("other"), texts());
+    }
+
+    @Test
+    public void aCorrectionThatCantBeReadRunsNothingAndKeepsTheBatch() {
+        run("[" + shape("A") + "," + BAD_FONT + "]");
+        assertTrue(resume("[{\"slideNumber\":1}]", null).startsWith("Error"));
+        assertTrue(resume("[{", null).contains("rror"));
+        assertTrue(resume("[]", 9).contains("replace must be 1 to 2"));
+        assertEquals(List.of(), texts());
+        assertTrue(resume("[]", null).startsWith("OK: 1 "));
+    }
+
+    private String resume(String commands, Integer replace) {
+        JsonObject input = new JsonObject();
+        input.addProperty("commands", commands);
+        input.addProperty("resume", true);
+        if (replace != null) input.addProperty("replace", replace);
+        return dispatcher.dispatch("execute_commands", input.toString());
+    }
+
+    private List<String> texts() {
+        List<String> out = new ArrayList<>();
+        NodeList ts = orchestrator.getContext().get().getDocument().getSlideDocument(1).getElementsByTagNameNS("*", "t");
+        for (int i = 0; i < ts.getLength(); i++) out.add(ts.item(i).getTextContent());
+        return out;
+    }
 }

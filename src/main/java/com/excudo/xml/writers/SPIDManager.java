@@ -288,6 +288,26 @@ public class SPIDManager {
         if (spid > issuedSpidHighWater(slide)) slide.setUserData(SPID_HIGH_WATER, spid, null);
     }
 
+    /** The highest id issued on each slide so far, for {@link #restoreIssued}. */
+    public static Map<Integer, Integer> issuedOn(PPTXDocument deck) {
+        Map<Integer, Integer> marks = new HashMap<>();
+        for (int slide : deck.getSlideNumbers()) marks.put(slide, issuedSpidHighWater(deck.getSlideDocument(slide)));
+        return marks;
+    }
+
+    /**
+     * Take back the ids issued since {@code marks}: the changes that used them
+     * were undone and never reported, so nothing refers to them, and the same
+     * changes made again get the same ids. Without this a batch sent again after
+     * a failure numbered its shapes higher, and commands naming them by the
+     * numbers they'd have had missed.
+     */
+    public static void restoreIssued(PPTXDocument deck, Map<Integer, Integer> marks) {
+        marks.forEach((slide, mark) -> {
+            if (deck.hasSlide(slide)) deck.getSlideDocument(slide).setUserData(SPID_HIGH_WATER, mark, null);
+        });
+    }
+
     private static int issuedSpidHighWater(Document slide) {
         Object v = slide.getUserData(SPID_HIGH_WATER);
         return v instanceof Integer i ? i : 0;

@@ -43,7 +43,8 @@ public class MCPProtocolHandler {
             + "can't be guessed.",
         "2. Send related changes as one execute_commands batch. The result gives the ids of the "
             + "shapes it made, and NOTE or WARNING lines to act on, such as a new shape covering "
-            + "another or text that's hard to read. The undo tool takes changes back (each command in "
+            + "another or text that's hard to read. If a batch fails, resume it with just the corrected "
+            + "command. The undo tool takes changes back (each command in "
             + "a batch is one), and redo brings them back.",
         "3. After each slide, look at it with render_slide, and run validate_layout to catch text "
             + "that overflows, shapes that collide or run off the slide, and poor contrast. "
