@@ -335,11 +335,9 @@ class ShapeWriterTest {
     Element spTree = (Element) xpath.evaluate("//p:spTree", docWithShape, XPathConstants.NODE);
     ShapeWriter writer = new ShapeWriter(docWithShape, xpath, spTree, null, new ShapeFactoryRegistry());
 
-    SlideXMLWriter.ShapeRemovalResult result = writer.removeShapeBySpid(77);
+    Element gone = writer.removeShapeBySpid(77);
 
-    assertTrue(result.isSuccess(), "Removal should succeed");
-    assertFalse(result.isPicture(), "Regular shape is not a picture");
-    assertEquals(77, result.getSpid());
+    assertEquals("sp", gone.getLocalName(), "the removed element, for its images to be cleared up");
 
     Node removed = (Node) xpath.evaluate("//p:sp[.//p:cNvPr[@id='77']]", docWithShape, XPathConstants.NODE);
     assertNull(removed, "Shape should no longer exist in document");

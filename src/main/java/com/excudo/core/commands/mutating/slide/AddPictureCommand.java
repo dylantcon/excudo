@@ -86,6 +86,8 @@ public class AddPictureCommand extends AbstractCommand implements com.excudo.cor
     private final String name;
     private final PPTXOrchestrator orchestrator;
     private Integer createdSpid = null;
+    /** The image was in the deck before the picture: undo takes the picture, not the image. */
+    private com.excudo.core.model.PartSnapshot partsBefore;
 
     public AddPictureCommand(int slideNumber, BlipRef blipRef,
             ShapeGeometry geometry, String name, PPTXOrchestrator orchestrator) {
@@ -102,6 +104,8 @@ public class AddPictureCommand extends AbstractCommand implements com.excudo.cor
 
     @Override
     protected Undo apply() throws Exception {
+        partsBefore = orchestrator.getContext().map(c -> c.getDocument())
+            .map(d -> com.excudo.core.model.PartSnapshot.ofPictures(d, slideNumber)).orElse(null);
         ExecutionResult<Integer> result = orchestrator.addPictureShape(
             slideNumber, blipRef, geometry, name);
         if (!result.isSuccess()) {
@@ -122,6 +126,7 @@ public class AddPictureCommand extends AbstractCommand implements com.excudo.cor
             throw new CommandExecutionException(getDescription(), "undo",
                 "Failed to remove picture SPID " + createdSpid + ": " + r.getMessage());
         }
+        if (partsBefore != null) partsBefore.restore();
         createdSpid = null;
     }
 

@@ -71,9 +71,7 @@ public class RecolorIconCommand extends AbstractCommand {
                 : orchestrator.getShapeRegistry(slideNumber).getData().map(r -> r.getShape(spid))
                     .map(com.excudo.core.model.SlideShape::getXmlElement).orElse(null);
             picBefore = com.excudo.core.commands.ElementUndo.of(pic);
-            partsBefore = com.excudo.core.model.PartSnapshot.of(ctx.getDocument(),
-                n -> n.equals("[Content_Types].xml") || n.equals("ppt/slides/_rels/slide" + slideNumber + ".xml.rels")
-                    || n.startsWith("ppt/media/"));
+            partsBefore = com.excudo.core.model.PartSnapshot.ofPictures(ctx.getDocument(), slideNumber);
         }
         try {
             previousColor = apply(color);

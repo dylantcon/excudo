@@ -484,36 +484,16 @@ public class ShapeWriter {
   /**
    * Remove a shape by SPID from the slide.
    */
-  public SlideXMLWriter.ShapeRemovalResult removeShapeBySpid(int spid) throws XMLParsingException {
+  public Element removeShapeBySpid(int spid) throws XMLParsingException {
+    Element shapeElement;
     try {
-      Element shapeElement = findShapeBySpid(spid);
-      if (shapeElement == null) {
-        throw new XMLParsingException("Shape with SPID " + spid + " not found");
-      }
-
-      boolean isPicture = "pic".equals(shapeElement.getLocalName());
-      String relationshipId = null;
-
-      if (isPicture) {
-        try {
-          relationshipId = (String) xpath.evaluate(
-              com.excudo.core.utils.XMLConstants.XPATH_PICTURE_BLIP_RELATIONSHIP_ID,
-              shapeElement, XPathConstants.STRING);
-          if (relationshipId != null && relationshipId.trim().isEmpty()) {
-            relationshipId = null;
-          }
-        } catch (XPathExpressionException e) {
-          logger.warn("Could not extract relationship ID from picture {}: {}", spid, e.getMessage());
-        }
-      }
-
-      shapeElement.getParentNode().removeChild(shapeElement);
-
-      return new SlideXMLWriter.ShapeRemovalResult(true, isPicture, relationshipId, spid);
-
+      shapeElement = findShapeBySpid(spid);
     } catch (XPathExpressionException e) {
       throw new XMLParsingException("Failed to remove shape with SPID " + spid, e);
     }
+    if (shapeElement == null) throw new XMLParsingException("Shape with SPID " + spid + " not found");
+    shapeElement.getParentNode().removeChild(shapeElement);
+    return shapeElement;
   }
 
   /** The shape's cNvPr id, or null. */

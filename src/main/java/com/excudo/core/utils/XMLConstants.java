@@ -133,7 +133,6 @@ public final class XMLConstants {
   public static final String XPATH_SHAPE_OR_PICTURE_BY_SPID_TEMPLATE = "//p:sp[p:nvSpPr/p:cNvPr/@id='%d'] | //p:pic[p:nvPicPr/p:cNvPr/@id='%d']";
   
   // XPath expressions for picture relationships
-  public static final String XPATH_PICTURE_BLIP_RELATIONSHIP_ID = ".//a:blip/@r:embed";
 
   // XPath expressions for shape geometry
   public static final String XPATH_SHAPE_X_POSITION = ".//a:xfrm/a:off/@x";

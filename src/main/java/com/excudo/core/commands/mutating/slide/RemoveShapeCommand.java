@@ -53,6 +53,8 @@ public class RemoveShapeCommand extends AbstractCommand {
     private org.w3c.dom.Node capturedNext;
     /** The slide's timeline before removal: removing a shape removes its animations too. */
     private com.excudo.core.commands.SlideTimingUndo timingBefore;
+    /** A picture's images go with it when nothing else uses them. */
+    private com.excudo.core.model.PartSnapshot partsBefore;
 
     public RemoveShapeCommand(int slideNumber, int spid, PPTXOrchestrator orchestrator) {
         if (orchestrator == null) {
@@ -85,6 +87,9 @@ public class RemoveShapeCommand extends AbstractCommand {
         capturedNext = live == null ? null : live.getNextSibling();
         timingBefore = com.excudo.core.commands.SlideTimingUndo.of(orchestrator, slideNumber);
 
+        partsBefore = orchestrator.getContext().map(c -> c.getDocument())
+            .map(d -> com.excudo.core.model.PartSnapshot.ofPictures(d, slideNumber)).orElse(null);
+
         // Now remove
         ExecutionResult<Void> removeResult = orchestrator.removeShape(slideNumber, spid);
         if (!removeResult.isSuccess()) {
@@ -107,6 +112,7 @@ public class RemoveShapeCommand extends AbstractCommand {
         // so the node that followed it is still there)
         putBackInPlace();
         timingBefore.restore();
+        if (partsBefore != null) partsBefore.restore();
     }
 
     private org.w3c.dom.Document slideDom() {

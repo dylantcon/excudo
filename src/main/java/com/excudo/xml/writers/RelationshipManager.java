@@ -295,6 +295,16 @@ public class RelationshipManager {
     return mediaRelMgr.addMediaRelationship(slideNumber, mediaType, mediaTarget);
   }
 
+  /** Whether the slide has this relationship and it's to an image, video or audio. */
+  public boolean isMediaRelationship(int slideNumber, String relationshipId) throws XMLParsingException {
+    NodeList all = loadOrCreateSlideRelationshipDocument(slideNumber).getElementsByTagNameNS("*", "Relationship");
+    for (int i = 0; i < all.getLength(); i++) {
+      Element r = (Element) all.item(i);
+      if (relationshipId.equals(r.getAttribute("Id"))) return mediaRelMgr.isMediaRelationship(r.getAttribute("Type"));
+    }
+    return false;
+  }
+
   public boolean removeMediaRelationship(int slideNumber, String relationshipId) throws XMLParsingException {
     return mediaRelMgr.removeMediaRelationship(slideNumber, relationshipId);
   }
@@ -361,6 +371,31 @@ public class RelationshipManager {
     perFileRelationshipCounters.put(relsFilePath, new AtomicInteger(1));
   }
 
+  /**
+   * The next id for a relationship being added to {@code into}, a part that has some already.
+   * Looks at the part itself: the counter goes by slide number, and copying, inserting and
+   * moving slides puts other relationships under the number than it counted.
+   */
+  public String allocateLocalRelationshipId(String relsFilePath, Document into) {
+    int next = numberAfterHighest(into);
+    AtomicInteger counter = perFileRelationshipCounters.computeIfAbsent(relsFilePath, k -> new AtomicInteger(next));
+    counter.accumulateAndGet(next, Math::max);
+    return allocateLocalRelationshipId(relsFilePath);
+  }
+
+  private static int numberAfterHighest(Document rels) {
+    int max = 0;
+    NodeList all = rels.getElementsByTagNameNS("*", "Relationship");
+    for (int i = 0; i < all.getLength(); i++) {
+      String id = ((Element) all.item(i)).getAttribute("Id");
+      if (id.matches(XMLConstants.RID_PREFIX + "\\d{1,9}")) {
+        max = Math.max(max, Integer.parseInt(id.substring(XMLConstants.RID_PREFIX.length())));
+      }
+    }
+    return max + 1;
+  }
+
+  /** The next id for a relationships part being written afresh. */
   public String allocateLocalRelationshipId(String relsFilePath) {
     AtomicInteger counter = perFileRelationshipCounters.get(relsFilePath);
     if (counter == null) {

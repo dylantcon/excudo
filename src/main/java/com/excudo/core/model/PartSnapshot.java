@@ -47,6 +47,12 @@ public final class PartSnapshot {
         return new PartSnapshot(document, covers);
     }
 
+    /** What a slide's pictures bring besides their shapes: media, the slide's relationships, content types. */
+    public static PartSnapshot ofPictures(PPTXDocument document, int slideNumber) {
+        return new PartSnapshot(document, n -> n.equals("[Content_Types].xml")
+            || n.equals("ppt/slides/_rels/slide" + slideNumber + ".xml.rels") || n.startsWith("ppt/media/"));
+    }
+
     /** Put those parts back as they were and remove the ones added since. */
     public void restore() {
         for (Map.Entry<String, MediaElement> m : media.entrySet()) {

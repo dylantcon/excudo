@@ -18,7 +18,8 @@ import java.util.Set;
  *
  * <p>Package level: every slide in presentation.xml resolves through
  * presentation.xml.rels to a part that exists, every slide part is listed
- * exactly once, and every internal relationship target exists. Slide level:
+ * exactly once, every internal relationship target exists, and no part has two
+ * relationships with one id. Slide level:
  * timing node ids are unique, animations only target shapes on the slide,
  * and the build list has at most one entry per (shape, group).
  */
@@ -79,8 +80,13 @@ public final class PackageIntegrityValidator {
             if (rels == null) continue;
             String source = PartNames.sourceOf(part);
             NodeList nodes = rels.getElementsByTagNameNS("*", "Relationship");
+            Set<String> ids = new HashSet<>();
             for (int i = 0; i < nodes.getLength(); i++) {
                 Element rel = (Element) nodes.item(i);
+                if (!ids.add(rel.getAttribute("Id"))) {
+                    problems.add(part + " has two relationships with id " + rel.getAttribute("Id")
+                        + " (PowerPoint won't open it)");
+                }
                 if ("External".equals(rel.getAttribute("TargetMode"))) continue;
                 String resolved = PartNames.resolve(source, rel.getAttribute("Target"));
                 if (!doc.hasPart(resolved)) {

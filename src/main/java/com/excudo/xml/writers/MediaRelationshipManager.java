@@ -50,7 +50,7 @@ public class MediaRelationshipManager {
       Element relationships = relsDoc.getDocumentElement();
 
       String relsFilePath = pathResolver.getRelativePathFromExtractedDir(relsFile);
-      String mediaRId = manager.allocateLocalRelationshipId(relsFilePath);
+      String mediaRId = manager.allocateLocalRelationshipId(relsFilePath, relsDoc);
 
       Element mediaRel = manager.createRelationshipElementPublic(relsDoc, mediaRId, mediaType, mediaTarget);
       relationships.appendChild(mediaRel);

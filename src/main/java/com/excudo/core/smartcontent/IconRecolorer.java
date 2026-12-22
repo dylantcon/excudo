@@ -6,12 +6,13 @@ import com.excudo.core.model.MediaElement;
 import com.excudo.core.model.PPTXDocument;
 import com.excudo.core.utils.XMLConstants;
 import com.excudo.xml.writers.RelationshipManager;
+import com.excudo.xml.writers.SlideMedia;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
-import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.NodeList;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -72,8 +73,7 @@ public final class IconRecolorer {
         SvgBlip.setSvgRelId(blip, newSvg);
         doc.putSlideDocument(slideNumber, slide);
 
-        dropIfUnused(doc, rels, slideNumber, oldPngRel);
-        dropIfUnused(doc, rels, slideNumber, oldSvgRel);
+        SlideMedia.dropUnused(doc, rels, slideNumber, List.of(oldPngRel, oldSvgRel));
         return previous;
     }
 
@@ -87,42 +87,6 @@ public final class IconRecolorer {
             doc.markContentTypesDirty();
         }
         return rels.addMediaRelationship(slideNumber, XMLConstants.RELATIONSHIP_TYPE_IMAGE, "../media/" + fileName);
-    }
-
-    /** Remove the relationship if nothing on the slide uses it, and its media part if no relationship does. */
-    private static void dropIfUnused(PPTXDocument doc, RelationshipManager rels, int slideNumber, String rId)
-            throws Exception {
-        if (rId == null || rId.isEmpty() || referenced(doc.getSlideDocument(slideNumber), rId)) return;
-        String part = PartNames.relatedById(doc, "ppt/slides/slide" + slideNumber + ".xml", rId);
-        rels.removeMediaRelationship(slideNumber, rId);
-        if (part != null && !anyRelationshipTargets(doc, part)) doc.removeMediaPart(part);
-    }
-
-    private static boolean referenced(Document slide, String rId) {
-        NodeList all = slide.getElementsByTagNameNS("*", "*");
-        for (int i = 0; i < all.getLength(); i++) {
-            NamedNodeMap attrs = all.item(i).getAttributes();
-            for (int a = 0; a < attrs.getLength(); a++) {
-                if (XMLConstants.RELATIONSHIPS_NS.equals(attrs.item(a).getNamespaceURI())
-                        && rId.equals(attrs.item(a).getNodeValue())) return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean anyRelationshipTargets(PPTXDocument doc, String part) {
-        for (String name : doc.getPartNames()) {
-            if (!name.endsWith(".rels")) continue;
-            Document relsDoc = doc.getXmlPart(name);
-            if (relsDoc == null) continue;
-            String source = PartNames.sourceOf(name);
-            NodeList list = relsDoc.getElementsByTagNameNS("*", "Relationship");
-            for (int i = 0; i < list.getLength(); i++) {
-                Element rel = (Element) list.item(i);
-                if (part.equals(PartNames.resolve(source, rel.getAttribute("Target")))) return true;
-            }
-        }
-        return false;
     }
 
     private static long[] extent(Element pic) {

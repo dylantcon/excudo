@@ -144,4 +144,68 @@ public class IconRecolorerTest {
         assertFalse(doc.hasPart("ppt/media/icon_a.png"));
         assertEquals(List.of(), PackageIntegrityValidator.validate(doc));
     }
+
+    // ========== Removing and adding ==========
+
+    private com.excudo.core.commands.CommandInvoker checking() {
+        return new com.excudo.test.utils.CheckingInvoker(orchestrator);
+    }
+
+    @Test
+    public void removingAnIconTakesBothItsImagesAndUndoBringsThemBack() throws Exception {
+        placeIcon(10, IconColorizer.recolor(SVG, "E6EDF3"), "icon_a");
+        int before = relationships(1).getLength();
+        var invoker = checking();
+        invoker.executeCommand(new com.excudo.core.commands.mutating.slide.RemoveShapeCommand(1, 10, orchestrator));
+        assertEquals(before - 2, relationships(1).getLength());
+        assertFalse(doc.hasPart("ppt/media/icon_a.png") || doc.hasPart("ppt/media/icon_a.svg"));
+
+        invoker.undo();
+        assertEquals("#E6EDF3", IconColorizer.appliedColor(svgOf(SvgBlip.blip(SvgBlip.picture(doc.getSlideDocument(1), 10)))));
+        assertEquals(List.of(), PackageIntegrityValidator.validate(doc));
+    }
+
+    @Test
+    public void removingOneOfTwoCopiesLeavesTheOtherItsImages() throws Exception {
+        placeIcon(10, IconColorizer.recolor(SVG, "E6EDF3"), "shared");
+        Element first = SvgBlip.blip(SvgBlip.picture(doc.getSlideDocument(1), 10));
+        placeIconUsing(11, SvgBlip.pngRelId(first), SvgBlip.svgRelId(first));
+        checking().executeCommand(new com.excudo.core.commands.mutating.slide.RemoveShapeCommand(1, 10, orchestrator));
+        assertEquals("#E6EDF3", IconColorizer.appliedColor(svgOf(SvgBlip.blip(SvgBlip.picture(doc.getSlideDocument(1), 11)))));
+    }
+
+    /** Ids were counted by slide number, and the slide under a number changes: two images got one id. */
+    @Test
+    public void aNewImageNeverTakesAnIdItsSlideAlreadyUses() throws Exception {
+        placeIcon(10, IconColorizer.recolor(SVG, "E6EDF3"), "icon_a");
+        placeIcon(11, IconColorizer.recolor(SVG, "E6EDF3"), "icon_b");
+        // Slide 2 has fewer; then a copy in front makes slide 2 the one with the icons
+        orchestrator.createSlide(2, "Two", "slideLayout7");
+        ctx.getRelationshipManager().addMediaRelationship(2, XMLConstants.RELATIONSHIP_TYPE_IMAGE, "../media/icon_a.png");
+        assertTrue(orchestrator.copySlide(1, 1, "Copy in front").isSuccess());
+        for (int slide = 1; slide <= 3; slide++) {
+            for (int i = 0; i < 6; i++) {
+                ctx.getRelationshipManager().addMediaRelationship(slide, XMLConstants.RELATIONSHIP_TYPE_IMAGE,
+                    "../media/icon_a.png");
+            }
+            java.util.Set<String> ids = new java.util.HashSet<>();
+            org.w3c.dom.NodeList all = relationships(slide);
+            for (int i = 0; i < all.getLength(); i++) {
+                assertTrue("slide " + slide + " has two of " + ((Element) all.item(i)).getAttribute("Id"),
+                    ids.add(((Element) all.item(i)).getAttribute("Id")));
+            }
+        }
+    }
+
+    @Test
+    public void aSaveIsRefusedWhenTwoRelationshipsHaveOneId() throws Exception {
+        placeIcon(10, IconColorizer.recolor(SVG, "E6EDF3"), "icon_a");
+        org.w3c.dom.NodeList all = relationships(1);
+        ((Element) all.item(all.getLength() - 1)).setAttribute("Id", ((Element) all.item(0)).getAttribute("Id"));
+        assertTrue(PackageIntegrityValidator.validate(doc).toString().contains("two relationships with id"));
+    }
+
+    private org.w3c.dom.NodeList relationships(int slide) {
+        return doc.getXmlPart("ppt/slides/_rels/slide" + slide + ".xml.rels").getElementsByTagNameNS("*", "Relationship");
+    }
 }

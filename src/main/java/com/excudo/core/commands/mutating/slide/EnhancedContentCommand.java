@@ -124,9 +124,7 @@ public class EnhancedContentCommand extends AbstractCommand implements com.excud
     protected Undo apply() throws Exception {
         // What the icon brings besides its shape (its image, relationship and content
         // type), as it was, so undo leaves nothing behind
-        partsBefore = orchestrator.getContext().map(c -> com.excudo.core.model.PartSnapshot.of(c.getDocument(),
-            n -> n.equals("[Content_Types].xml") || n.equals("ppt/slides/_rels/slide" + slideNumber + ".xml.rels")
-                || n.startsWith("ppt/media/"))).orElse(null);
+        partsBefore = orchestrator.getContext().map(c -> com.excudo.core.model.PartSnapshot.ofPictures(c.getDocument(), slideNumber)).orElse(null);
         try {
             logger.debug("Starting enhanced content injection for slide " + slideNumber + ", keyword: " + iconKeyword);
             // Call the orchestrator's enhanced content injection method

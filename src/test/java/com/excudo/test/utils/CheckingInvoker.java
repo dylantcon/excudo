@@ -69,7 +69,7 @@ public class CheckingInvoker extends CommandInvoker {
 
     /**
      * What the schema can't see and PowerPoint refuses to open: a tags part two
-     * shapes share, a relationship to a part that isn't there, a relationship id
+     * shapes share, two relationships with one id, a relationship to a part that isn't there, a relationship id
      * a slide uses but doesn't have, a content type for a missing part, two
      * shapes on a slide with one id. And an effect that plays as nothing: an exit
      * that never hides its shape, or an entrance that never shows it.
@@ -85,8 +85,10 @@ public class CheckingInvoker extends CommandInvoker {
             if (part.endsWith(".rels") && !part.equals("_rels/.rels")) {
                 String dir = part.substring(0, part.indexOf("_rels/"));
                 org.w3c.dom.NodeList rs = xml.getElementsByTagNameNS("*", "Relationship");
+                java.util.Set<String> relIds = new java.util.HashSet<>();
                 for (int i = 0; i < rs.getLength(); i++) {
                     org.w3c.dom.Element r = (org.w3c.dom.Element) rs.item(i);
+                    if (!relIds.add(r.getAttribute("Id"))) errors.add(part + " has two relationships with id " + r.getAttribute("Id"));
                     if ("External".equals(r.getAttribute("TargetMode"))) continue;
                     String t = r.getAttribute("Target");
                     String target = t.startsWith("/") ? t.substring(1)

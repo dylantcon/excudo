@@ -149,25 +149,11 @@ public class ShapeOrchestrationManager {
                 logger.info("Removed {} animation(s) of shape {} on slide {}", removedAnimations, spid, slideNumber);
             }
 
-            // Remove the shape and handle media cleanup
-            com.excudo.xml.writers.SlideXMLWriter.ShapeRemovalResult removalResult =
-                writer.removeShapeBySpid(spid);
-
-            // Clean up media relationships if needed
-            if (removalResult.hasMediaRelationship()) {
-                String relationshipId = removalResult.getRelationshipId();
-                logger.info("Shape {} is a picture with relationship {} - performing media cleanup", spid, relationshipId);
-                try {
-                    boolean mediaRemoved = context.getRelationshipManager()
-                        .removeMediaRelationship(slideNumber, relationshipId);
-                    if (mediaRemoved) {
-                        logger.info("Successfully removed media relationship {} for picture {}", relationshipId, spid);
-                    } else {
-                        logger.warn("Failed to remove media relationship {} for picture {}", relationshipId, spid);
-                    }
-                } catch (Exception mediaException) {
-                    logger.warn("Error removing media relationship for picture {}: {}", spid, mediaException.getMessage());
-                }
+            // Its images go with it, and those of pictures inside a group
+            org.w3c.dom.Element removed = writer.removeShapeBySpid(spid);
+            if (context.getDocument() != null && context.getRelationshipManager() != null) {
+                com.excudo.xml.writers.SlideMedia.dropUnused(context.getDocument(), context.getRelationshipManager(),
+                    slideNumber, com.excudo.xml.writers.SlideMedia.relationshipIds(removed));
             }
 
             return null;

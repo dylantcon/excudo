@@ -117,7 +117,7 @@ public class SlideXMLWriter implements com.excudo.xml.writers.animations.TimingN
     shapeWriter.reorderShape(spid, operation);
   }
 
-  public ShapeRemovalResult removeShapeBySpid(int spid) throws XMLParsingException {
+  public org.w3c.dom.Element removeShapeBySpid(int spid) throws XMLParsingException {
     return shapeWriter.removeShapeBySpid(spid);
   }
 
@@ -233,33 +233,5 @@ public class SlideXMLWriter implements com.excudo.xml.writers.animations.TimingN
   @Override
   public int getNextId() {
     return animationInjector.getNextId();
-  }
-
-  // ========== INNER CLASSES ==========
-
-  /**
-   * Result of shape removal operation containing information about what was removed.
-   */
-  public static class ShapeRemovalResult {
-    private final boolean success;
-    private final boolean isPicture;
-    private final String relationshipId;
-    private final int spid;
-
-    public ShapeRemovalResult(boolean success, boolean isPicture, String relationshipId, int spid) {
-      this.success = success;
-      this.isPicture = isPicture;
-      this.relationshipId = relationshipId;
-      this.spid = spid;
-    }
-
-    public boolean isSuccess() { return success; }
-    public boolean isPicture() { return isPicture; }
-    public String getRelationshipId() { return relationshipId; }
-    public int getSpid() { return spid; }
-
-    public boolean hasMediaRelationship() {
-      return isPicture && relationshipId != null && !relationshipId.trim().isEmpty();
-    }
   }
 }
