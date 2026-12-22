@@ -133,4 +133,53 @@ public class RoutedConnectorTest {
         if (!m.find()) throw new AssertionError("no spid in: " + result);
         return Integer.parseInt(m.group(1));
     }
+
+    // ========== A path of the caller's own ==========
+
+    private static String along(String path, String more) {
+        return "{\"type\":\"add-connector\",\"slideNumber\":1,\"path\":\"" + path + "\"" + more + "}";
+    }
+
+    private Element box(Element line, String of) {
+        return (Element) line.getElementsByTagNameNS("*", of).item(0);
+    }
+
+    @Test
+    public void aPathIsPositionsOnTheSlideAndNeedsNoBox() {
+        String out = run(along("M 1in 5in L 4in 5in V 6.5in H 288pt", ",\"tailEnd\":\"triangle\""));
+        assertTrue(out, out.startsWith("OK") && !out.contains("NOTE: the path"));
+        Element line = freeform(orchestrator.getContext().get().getDocument().getSlideDocument(1));
+        assertEquals("914400", box(line, "off").getAttribute("x"));
+        assertEquals("4572000", box(line, "off").getAttribute("y"));
+        assertEquals("2743200", box(line, "ext").getAttribute("cx"));
+        assertEquals("1371600", box(line, "ext").getAttribute("cy"));
+        assertEquals("M 0 0 L 2743200 0 L 2743200 1371600 L 2743200 1371600",
+            com.excudo.core.model.OpenPaths.pathOf(line, 2743200, 1371600));
+    }
+
+    @Test
+    public void aPathWithABoxStartsAtItsCornerAndSaysItIsntStretched() {
+        String out = run(along("M 0,0 L 1in,1in", ",\"x\":\"2in\",\"y\":\"4in\",\"width\":\"5in\",\"height\":\"1in\""));
+        assertTrue(out, out.contains("NOTE: the path is 1in by 1in"));
+        Element line = freeform(orchestrator.getContext().get().getDocument().getSlideDocument(1));
+        assertEquals("1828800", box(line, "off").getAttribute("x"));
+        assertEquals("914400", box(line, "ext").getAttribute("cx"));
+    }
+
+    @Test
+    public void aCurvesBoxIsWhereItRunsNotWhereItsHandlesAre() {
+        assertTrue(run(along("M 1in 5in C 1in 7in 3in 7in 3in 5in", "")).startsWith("OK"));
+        Element line = freeform(orchestrator.getContext().get().getDocument().getSlideDocument(1));
+        assertEquals("1371600", box(line, "ext").getAttribute("cy"));
+    }
+
+    @Test
+    public void aPathThatCantBeDrawnIsRefusedWithTheReason() {
+        assertTrue(run(along("M 0 0 L 1 0.5", "")).contains("too small to see"));
+        assertTrue(run(along("M 1in 1in l 2in 2in", "")).contains("'l' in the path isn't understood"));
+        assertTrue(run(along("M 1in 1in L 2in", "")).contains("missing a number"));
+        assertTrue(run(along("M 1in 1in L 2in 3qq", "")).contains("'3qq' in the path isn't a position"));
+        assertTrue(run(along("L 1in 1in", "")).contains("must start with M"));
+        assertTrue(run(along("M 1in 1in L 2in 2in", ",\"fromSpid\":" + left + ",\"toSpid\":" + right)).contains("isn't attached"));
+    }
 }

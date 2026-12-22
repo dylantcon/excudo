@@ -22,7 +22,8 @@ import com.excudo.core.results.ExecutionResult;
  * <p>Self-registers via {@link com.excudo.core.commands.CommandClassRegistry}:
  * the canonical name {@code add-connector} derives from the class name.
  */
-public class AddConnectorCommand extends AbstractCommand implements com.excudo.core.commands.CreatesShapes {
+public class AddConnectorCommand extends AbstractCommand 
+        implements com.excudo.core.commands.CreatesShapes, com.excudo.core.commands.ReportsNotes {
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
@@ -65,14 +66,16 @@ public class AddConnectorCommand extends AbstractCommand implements com.excudo.c
     static final Parameter<Long> CLEARANCE = Parameter.ofUnit("clearance")
         .description("routed: how far it keeps from shapes (default its corner radius)").required(false).build();
     static final Parameter<String> PATH = Parameter.ofString("path")
-        .description("Custom geometry path: M x y L x y C x1 y1 x2 y2 x y").required(false).build();
+        .description("Draw the line along this path instead: M x y, then L x y, H x, V y or C x1 y1 x2 y2 x y, "
+            + "e.g. M 1in 2in L 4in 2in L 4in 5in. Positions on the slide, with units as x has; no box needed. "
+            + "With x and y, measured from there").required(false).build();
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Add a connector shape to a slide")
         .llmEnabled(true)
         .llmDescription("Draw a line or arrow. Give fromSpid and toSpid to join two shapes: it runs between "
             + "the sides that face each other and stays attached when they move in PowerPoint. Or give "
-            + "x1, y1, x2, y2 for a free line. tailEnd \"triangle\" puts an arrowhead at the end. "
+            + "x1, y1, x2, y2 for a free line, or path for one with bends of your own. tailEnd \"triangle\" puts an arrowhead at the end. "
             + "Shapes inside groups can be joined too. connectorType routed finds a path of right angles round "
             + "every shape in the way, with rounded corners (cornerRadius): for diagrams whose arrows mustn't "
             + "cross a box. A routed connector is drawn as its own path; move-shape, resize-shape, "
@@ -99,6 +102,7 @@ public class AddConnectorCommand extends AbstractCommand implements com.excudo.c
         .parameter(CLEARANCE)
         .example("add-connector 1 line 100 100 500 0")
         .example("add-connector 1 routed --from 3 --to 5 --tail-end triangle --corner-radius 12px")
+        .example("add-connector 1 line --path \"M 1in 2in L 4in 2in L 4in 5in\" --tail-end triangle")
         .example("add-connector 1 elbow 100 100 500 300 --tail-end triangle")
         .example("add-connector 1 straight --from 3 --to 5 --tail-end triangle")
         .build();
@@ -112,17 +116,26 @@ public class AddConnectorCommand extends AbstractCommand implements com.excudo.c
                 + type + "'");
         }
         Integer from = p.opt(FROM).orElse(null), to = p.opt(TO).orElse(null);
+        String path = p.opt(PATH).orElse(null);
+        if (path != null) {
+            if (type.equals("routed") || from != null || to != null || p.opt(X1).isPresent() || p.opt(X2).isPresent()
+                    || p.opt(START).isPresent() || p.opt(END).isPresent()) {
+                throw new IllegalArgumentException("a line drawn along a path isn't attached to shapes or routed: give path "
+                    + "without fromSpid, toSpid, x1, y1, x2, y2 or connectorType routed, or leave path out");
+            }
+            com.excudo.core.geometry.DrawnPath drawn = com.excudo.core.geometry.DrawnPath.parse(path,
+                p.opt(X).orElse(0L), p.opt(Y).orElse(0L));
+            AddConnectorCommand command = lineOf(p, ctx, "line", drawn.box(), null, null, null, null, drawn.path());
+            command.noteOtherSize(p.opt(WIDTH).orElse(null), p.opt(HEIGHT).orElse(null));
+            return command;
+        }
         if (type.equals("routed")) {
             if (from == null || to == null) throw new IllegalArgumentException("a routed connector needs fromSpid and toSpid");
             long radius = p.opt(CORNER_RADIUS).orElse(12 * com.excudo.core.model.units.Emu.PER_PIXEL);
             long clearance = p.opt(CLEARANCE).orElse(Math.max(radius, 6 * com.excudo.core.model.units.Emu.PER_PIXEL));
             Object[] routed = routed(ctx.orchestrator(), p.get(SLIDE), from, to, radius, clearance, null);
-            com.excudo.core.commands.OutlineOptions outline = com.excudo.core.commands.OutlineOptions.from(p);
-            AddConnectorCommand command = new AddConnectorCommand(p.get(SLIDE), "line", (ShapeGeometry) routed[0],
-                outline.headEnd(), outline.tailEnd(), p.opt(LINE_COLOR).orElse(null), null,
-                null, null, null, null, (String) routed[1], ctx.orchestrator());
-            command.outline = new com.excudo.core.commands.OutlineOptions(
-                outline.lineWidthEmu(), outline.dash(), null, null, null);
+            AddConnectorCommand command = lineOf(p, ctx, "line", (ShapeGeometry) routed[0],
+                null, null, null, null, (String) routed[1]);
             command.route = new RoutedArrows.Route(from, to, radius, clearance);
             return command;
         }
@@ -144,19 +157,45 @@ public class AddConnectorCommand extends AbstractCommand implements com.excudo.c
         Integer endSpid = to != null ? (route.endSite() != null ? to : null) : (endBind[0] < 0 ? null : endBind[0]);
         Integer endIdx = to != null ? route.endSite() : (endBind[1] < 0 ? null : endBind[1]);
 
+        return lineOf(p, ctx, type, route.geometry(), startSpid, startIdx, endSpid, endIdx, null);
+    }
+
+    /** The command for this line, with the ends, colour, width and dash asked for. */
+    private static AddConnectorCommand lineOf(CommandParameters p, CommandContext ctx, String type, ShapeGeometry box,
+            Integer startSpid, Integer startIdx, Integer endSpid, Integer endIdx, String path) {
         com.excudo.core.commands.OutlineOptions outline = com.excudo.core.commands.OutlineOptions.from(p);
-        AddConnectorCommand command = new AddConnectorCommand(p.get(SLIDE), type, route.geometry(),
+        AddConnectorCommand command = new AddConnectorCommand(p.get(SLIDE), type, box,
             outline.headEnd(), outline.tailEnd(), p.opt(LINE_COLOR).orElse(null), null,
-            startSpid, startIdx, endSpid, endIdx, p.opt(PATH).orElse(null), ctx.orchestrator());
+            startSpid, startIdx, endSpid, endIdx, path, ctx.orchestrator());
         // Width and dash are merged in once the connector exists, as set-style would
         command.outline = new com.excudo.core.commands.OutlineOptions(
             outline.lineWidthEmu(), outline.dash(), null, null, null);
         return command;
     }
 
+    private final java.util.List<String> notes = new java.util.ArrayList<>();
+
+    @Override
+    public java.util.List<String> getNotes() {
+        return java.util.List.copyOf(notes);
+    }
+
+    /** Say so when a width or height was given with a path of another size: the path isn't stretched to it. */
+    private void noteOtherSize(Long width, Long height) {
+        if (differs(width, geometry.getWidth()) || differs(height, geometry.getHeight())) {
+            notes.add("NOTE: the path is " + new com.excudo.core.model.units.Emu(geometry.getWidth()) + " by "
+                + new com.excudo.core.model.units.Emu(geometry.getHeight())
+                + ", drawn at that size: width and height don't stretch it");
+        }
+    }
+
+    private static boolean differs(Long given, long drawn) {
+        return given != null && Math.abs(given - drawn) > Math.max(given, drawn) / 10;
+    }
+
     private static long need(CommandParameters p, Parameter<Long> param) {
         return p.opt(param).orElseThrow(() -> new IllegalArgumentException(
-            "give fromSpid and toSpid, or x1, y1, x2 and y2"));
+            "give fromSpid and toSpid, or x1, y1, x2 and y2, or path"));
     }
 
     /** The route between two top-level shapes on the slide. */
