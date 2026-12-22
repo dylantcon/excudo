@@ -87,18 +87,12 @@ public class XMLConstantsTest {
         // Test XPath expressions for timing and animations
         assertNotNull("Timing root XPath should not be null", XMLConstants.XPATH_TIMING_ROOT_ELEMENT);
         assertNotNull("Main sequence XPath should not be null", XMLConstants.XPATH_MAIN_ANIMATION_SEQUENCE);
-        assertNotNull("Timing child nodes XPath should not be null", XMLConstants.XPATH_TIMING_CHILD_NODES);
-        assertNotNull("CTN element XPath should not be null", XMLConstants.XPATH_TIMING_CTN_ELEMENT);
-        assertNotNull("Delay attribute XPath should not be null", XMLConstants.XPATH_TIMING_DELAY_ATTRIBUTE);
         
         // Verify timing XPaths use correct elements
         assertTrue("Timing root should target p:timing", 
                   XMLConstants.XPATH_TIMING_ROOT_ELEMENT.contains("p:timing"));
         assertTrue("Main sequence should target p:seq", 
                   XMLConstants.XPATH_MAIN_ANIMATION_SEQUENCE.contains("p:seq"));
-        assertTrue("Child nodes should target p:par and p:seq", 
-                  XMLConstants.XPATH_TIMING_CHILD_NODES.contains("p:par") && 
-                  XMLConstants.XPATH_TIMING_CHILD_NODES.contains("p:seq"));
     }
     
     @Test

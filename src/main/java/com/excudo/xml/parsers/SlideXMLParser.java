@@ -6,6 +6,7 @@ import javax.xml.xpath.*;
 import java.io.*;
 import java.util.*;
 import java.util.HashMap;
+import com.excudo.core.utils.Dom;
 import com.excudo.core.model.*;
 import com.excudo.exceptions.*;
 import com.excudo.core.model.ParagraphMetadataParser;
@@ -214,6 +215,17 @@ public class SlideXMLParser {
   }
 
   /**
+   * A copy of the element on its own, to run XPath on. Each evaluation walks
+   * the tree from its root until it reaches the element, so asking a dozen
+   * things of every shape and effect in place took time growing with the
+   * square of the slide: seconds per read on a slide with a few hundred
+   * effects, and commands that add many effects read it many times.
+   */
+  private static Element detached(Element e) {
+    return (Element) e.cloneNode(true);
+  }
+
+  /**
    * Parse an individual shape element
    */
   private SlideShape parseShapeElement(Element shapeElement) throws XPathExpressionException {
@@ -223,7 +235,9 @@ public class SlideXMLParser {
   /**
    * Parse an individual shape element with slide number context
    */
-  private SlideShape parseShapeElement(Element shapeElement, int slideNumber) throws XPathExpressionException {
+  private SlideShape parseShapeElement(Element original, int slideNumber) throws XPathExpressionException {
+    Element shapeElement = detached(original);
+
     // Extract spid from cNvPr element
     String spidStr = (String) xpath.evaluate(com.excudo.core.utils.XMLConstants.XPATH_SHAPE_ID_ATTRIBUTE, shapeElement, XPathConstants.STRING);
     if (spidStr.isEmpty()) return null;
@@ -236,7 +250,7 @@ public class SlideXMLParser {
     // Determine shape type
     String tagName = shapeElement.getTagName();
     if (tagName.equals("p:graphicFrame")) {
-      return parseGraphicFrameElement(shapeElement, spid, name);
+      return parseGraphicFrameElement(original, spid, name);
     }
     SlideShape.ShapeType type;
     if (tagName.equals("p:pic")) {
@@ -304,7 +318,7 @@ public class SlideXMLParser {
       // Treat absent attribute as not-a-text-box (default).
     }
 
-    return new SlideShape(spid, name, type, textContent, geometry, shapeElement, paragraphMetadata, isTextBox);
+    return new SlideShape(spid, name, type, textContent, geometry, original, paragraphMetadata, isTextBox);
   }
   
   /**
@@ -527,13 +541,11 @@ public class SlideXMLParser {
   /**
    * Recursively parse timing nodes
    */
-  private TimingNode parseTimingNode(Element element) throws XPathExpressionException {
-    // The timing attributes are on the child <p:cTn> element, not the parent
-    Element cTnElement = (Element) xpath.evaluate(com.excudo.core.utils.XMLConstants.XPATH_TIMING_CTN_ELEMENT, element, XPathConstants.NODE);
-    if (cTnElement == null) {
-      // If no cTn child, this element might BE the cTn element
-      cTnElement = element;
-    }
+  private TimingNode parseTimingNode(Element element) {
+    // The timing attributes are on the child <p:cTn> element, not the parent;
+    // without one, this element might BE the cTn element
+    Element cTnElement = Dom.child(element, "p:cTn");
+    if (cTnElement == null) cTnElement = element;
 
     String nodeId = cTnElement.getAttribute("id");
     String nodeType = cTnElement.getAttribute("nodeType");
@@ -542,23 +554,29 @@ public class SlideXMLParser {
     TimingNode node = new TimingNode(nodeId, nodeType, duration);
 
     // Extract delay information for click triggers
-    String delay = (String) xpath.evaluate(com.excudo.core.utils.XMLConstants.XPATH_TIMING_DELAY_ATTRIBUTE, 
-        cTnElement, XPathConstants.STRING);
+    String delay = startDelay(cTnElement);
     if (!delay.isEmpty()) {
       node.setDelay(delay);
     }
 
     // Parse child timing nodes - handle both par and seq elements
-    NodeList children = (NodeList) xpath.evaluate(com.excudo.core.utils.XMLConstants.XPATH_TIMING_CTN_CHILDREN, 
-        cTnElement, XPathConstants.NODESET);
-
-    for (int i = 0; i < children.getLength(); i++) {
-      Element childElement = (Element) children.item(i);
-      TimingNode childNode = parseTimingNode(childElement);
-      node.addChild(childNode);
+    for (Element child : Dom.children(Dom.child(cTnElement, "p:childTnLst"))) {
+      if ("par".equals(Dom.localName(child)) || "seq".equals(Dom.localName(child))) {
+        node.addChild(parseTimingNode(child));
+      }
     }
 
     return node;
+  }
+
+  /** The first delay among a cTn's own start conditions, or "". */
+  private static String startDelay(Element cTn) {
+    for (Element conditions : Dom.children(cTn, "p:stCondLst")) {
+      for (Element cond : Dom.children(conditions, "p:cond")) {
+        if (cond.hasAttribute("delay")) return cond.getAttribute("delay");
+      }
+    }
+    return "";
   }
 
   /**
@@ -579,11 +597,12 @@ public class SlideXMLParser {
           XPathConstants.NODESET
       );
 
+      Map<Element, Integer> clicks = new java.util.IdentityHashMap<>();
       for (int i = 0; i < parElements.getLength(); i++) {
         Element parElement = (Element) parElements.item(i);
 
         try {
-          AnimationBinding binding = parseAnimationBinding(parElement);
+          AnimationBinding binding = parseAnimationBinding(detached(parElement), clickOf(parElement, clicks));
           if (binding != null) {
             bindings.add(binding);
           }
@@ -599,8 +618,11 @@ public class SlideXMLParser {
   /**
    * Parse an AnimationBinding from a p:par element using presetID, presetClass, and presetSubtype
    * attributes from the p:cTn element -- PowerPoint's canonical animation identifiers.
+   *
+   * @param parElement   the effect, on its own ({@link #detached})
+   * @param clickTrigger the click it plays on
    */
-  private AnimationBinding parseAnimationBinding(Element parElement) throws XPathExpressionException {
+  private AnimationBinding parseAnimationBinding(Element parElement, int clickTrigger) throws XPathExpressionException {
     // First check presetID to identify animation type (PowerPoint's primary identifier)
     Element cTnElement = (Element) xpath.evaluate("./p:cTn", parElement, XPathConstants.NODE);
     String presetID = cTnElement != null ? cTnElement.getAttribute("presetID") : "";
@@ -674,9 +696,6 @@ public class SlideXMLParser {
     String delay = (String) xpath.evaluate(
         "./p:stCondLst/p:cond/@delay", cTnElement, XPathConstants.STRING);
 
-    // Extract click trigger by finding the parent click trigger node
-    int clickTrigger = extractClickTriggerFromContext(parElement);
-    
     // Extract animation group from cTn nodeType attribute (matches injection)
     String nodeType = cTnElement != null ? cTnElement.getAttribute("nodeType") : "";
     String animationGroup = convertNodeTypeToAnimationGroup(nodeType);
@@ -847,55 +866,38 @@ public class SlideXMLParser {
   }
 
   /**
-   * Extract click trigger number by walking up the XML hierarchy to find the parent click trigger node.
-   * PowerPoint stores animations within par elements that have delay="indefinite" for click triggers.
+   * The click an effect plays on: the nearest par around it that waits
+   * (delay "indefinite"), counted among those in the same sequence. 1 when
+   * none does. {@code known} keeps each click's number for its other effects.
    */
-  private int extractClickTriggerFromContext(Element effectElement) {
-    try {
-      // Walk up the DOM tree to find the par element with delay="indefinite"
-      Element current = effectElement;
-      while (current != null) {
-        if ("par".equals(current.getLocalName()) || "p:par".equals(current.getNodeName())) {
-          // Check if this par has delay="indefinite" indicating a click trigger
-          String delay = (String) xpath.evaluate(".//p:cTn/p:stCondLst/p:cond/@delay", current, XPathConstants.STRING);
-          if ("indefinite".equals(delay)) {
-            // Found a click trigger node, now determine which click number it is
-            return determineClickNumber(current);
-          }
-        }
-        current = (Element) current.getParentNode();
+  private static int clickOf(Element effect, Map<Element, Integer> known) {
+    for (Node n = effect; n instanceof Element e; n = n.getParentNode()) {
+      if ("par".equals(Dom.localName(e)) && "indefinite".equals(firstDelay(e))) {
+        return known.computeIfAbsent(e, SlideXMLParser::clickNumber);
       }
-      
-      // Default to click 1 if no click trigger found
-      return 1;
-    } catch (Exception e) {
-      logger.warn("Failed to extract click trigger: {}", e.getMessage());
-      return 1; // Safe default
     }
+    return 1;
   }
 
-  /**
-   * Determine the click number by counting preceding click trigger siblings.
-   */
-  private int determineClickNumber(Element clickTriggerPar) {
-    try {
-      // Find all par elements with delay="indefinite" in the same parent
-      Element parent = (Element) clickTriggerPar.getParentNode();
-      NodeList clickTriggers = (NodeList) xpath.evaluate(
-          ".//p:par[p:cTn/p:stCondLst/p:cond/@delay='indefinite']", 
-          parent, XPathConstants.NODESET);
-      
-      // Find the position of this trigger in the list
-      for (int i = 0; i < clickTriggers.getLength(); i++) {
-        if (clickTriggers.item(i).isSameNode(clickTriggerPar)) {
-          return i + 1; // 1-based indexing
-        }
-      }
-      
-      return 1; // Default to click 1
-    } catch (Exception e) {
-      return 1; // Safe default
+  /** The first start delay on or below the element, in document order, or "". */
+  private static String firstDelay(Element e) {
+    if ("cTn".equals(Dom.localName(e)) && !startDelay(e).isEmpty()) return startDelay(e);
+    for (Element child : Dom.children(e)) {
+      String delay = firstDelay(child);
+      if (!delay.isEmpty()) return delay;
     }
+    return "";
+  }
+
+  private static int clickNumber(Element click) {
+    NodeList pars = ((Element) click.getParentNode()).getElementsByTagNameNS("*", "par");
+    int number = 0;
+    for (int i = 0; i < pars.getLength(); i++) {
+      Element par = (Element) pars.item(i);
+      if ("indefinite".equals(startDelay(Dom.child(par, "p:cTn")))) number++;
+      if (par == click) return Math.max(number, 1);
+    }
+    return 1;
   }
 
   /**

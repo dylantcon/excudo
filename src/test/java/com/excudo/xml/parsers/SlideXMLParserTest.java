@@ -743,4 +743,40 @@ class SlideXMLParserTest {
         Files.write(slideFile, xmlContent.getBytes());
         return slideFile.toFile();
     }
+
+    /** Every command reads its slide several times, so a read has to stay quick on a slide full of effects. */
+    @org.junit.jupiter.api.Test
+    void readsASlideWithHundredsOfEffectsQuickly() throws Exception {
+        StringBuilder clicks = new StringBuilder();
+        int clickCount = 60, each = 15, id = 3;
+        for (int c = 0; c < clickCount; c++) {
+            clicks.append("<p:par><p:cTn id=\"").append(id++).append("\" fill=\"hold\"><p:stCondLst><p:cond delay=\"indefinite\"/>")
+                .append("</p:stCondLst><p:childTnLst><p:par><p:cTn id=\"").append(id++)
+                .append("\" fill=\"hold\"><p:stCondLst><p:cond delay=\"0\"/></p:stCondLst><p:childTnLst>");
+            for (int e = 0; e < each; e++) {
+                clicks.append("<p:par><p:cTn id=\"").append(id++).append("\" presetID=\"1\" presetClass=\"entr\" nodeType=\"")
+                    .append(e == 0 ? "clickEffect" : "withEffect").append("\"><p:stCondLst><p:cond delay=\"").append(e)
+                    .append("\"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id=\"").append(id++)
+                    .append("\" dur=\"1\"/><p:tgtEl><p:spTgt spid=\"").append(e + 2).append("\"/></p:tgtEl></p:cBhvr>")
+                    .append("<p:to><p:strVal val=\"visible\"/></p:to></p:set></p:childTnLst></p:cTn></p:par>");
+            }
+            clicks.append("</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>");
+        }
+        String xml = "<p:sld xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\"><p:cSld><p:spTree/></p:cSld>"
+            + "<p:timing><p:tnLst><p:par><p:cTn id=\"1\" nodeType=\"tmRoot\"><p:childTnLst><p:seq concurrent=\"1\">"
+            + "<p:cTn id=\"2\" nodeType=\"mainSeq\"><p:childTnLst>" + clicks
+            + "</p:childTnLst></p:cTn></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing></p:sld>";
+        var factory = javax.xml.parsers.DocumentBuilderFactory.newInstance();
+        factory.setNamespaceAware(true);
+        var slide = factory.newDocumentBuilder().parse(new java.io.ByteArrayInputStream(xml.getBytes("UTF-8")));
+
+        // Well under a second; run in place on the slide, the same reads took over ten
+        var bindings = org.junit.jupiter.api.Assertions.assertTimeout(java.time.Duration.ofSeconds(5),
+            () -> new SlideXMLParser().parseSlide(slide).getAnimationBindings());
+        org.junit.jupiter.api.Assertions.assertEquals(clickCount * each, bindings.size());
+        for (int i = 0; i < bindings.size(); i++) {
+            org.junit.jupiter.api.Assertions.assertEquals(i / each + 1, bindings.get(i).getClickTrigger());
+            org.junit.jupiter.api.Assertions.assertEquals(String.valueOf(i % each), bindings.get(i).getDelay());
+        }
+    }
 }
