@@ -4,6 +4,7 @@ import com.excudo.core.utils.Dom;
 import com.excudo.core.model.PartNames;
 import com.excudo.core.model.ContentTypesModel;
 import com.excudo.core.model.PPTXDocument;
+import com.excudo.core.model.TextBody;
 import com.excudo.core.utils.XMLConstants;
 import com.excudo.core.utils.XMLFactoryProvider;
 import org.w3c.dom.Document;
@@ -48,7 +49,7 @@ public final class SpeakerNotesWriter {
         return text.toString();
     }
 
-    /** Replace the slide's notes with this text (one paragraph per line), creating the notes slide if needed. */
+    /** Replace the slide's notes with this text (markdown, one paragraph per line), creating the notes slide if needed. */
     public static void setNotes(PPTXDocument doc, int slideNumber, String text) {
         if (!doc.hasSlide(slideNumber)) throw new IllegalArgumentException("Slide " + slideNumber + " not found");
         String part = notesPartOf(doc, slideNumber);
@@ -221,22 +222,14 @@ public final class SpeakerNotesWriter {
         append(geom, A, "a:avLst");
     }
 
-    /** Replace the shape's text body with one paragraph per line. */
+    /** Replace the shape's text body, reading markdown as slide text does. */
     private static void writeText(Element sp, String text) {
         Document d = sp.getOwnerDocument();
         Element old = Dom.child(sp, "txBody");
         Element txBody = d.createElementNS(P, "p:txBody");
         append(txBody, A, "a:bodyPr");
         append(txBody, A, "a:lstStyle");
-        for (String line : text.split("\\R", -1)) {
-            Element p = append(txBody, A, "a:p");
-            if (line.isEmpty()) continue;
-            Element r = append(p, A, "a:r");
-            Element rPr = append(r, A, "a:rPr");
-            rPr.setAttribute("lang", "en-US");
-            rPr.setAttribute("dirty", "0");
-            append(r, A, "a:t").setTextContent(line);
-        }
+        com.excudo.xml.builders.TextBodyXMLWriter.writeParagraphs(d, txBody, TextBody.forNotes(text));
         if (old != null) sp.replaceChild(txBody, old); else sp.appendChild(txBody);
     }
 

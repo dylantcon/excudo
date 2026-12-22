@@ -16,15 +16,36 @@ public final class TextBody {
     private static final Pattern NUMBERED_PATTERN = Pattern.compile("^(\\s*)(\\d+)\\. (.+)$");
 
     /**
-     * Inline markdown pattern: matches **bold**, *italic*, ***bold italic***, and
-     * ~~strikethrough~~. Handles nesting by matching the most specific first.
-     * Non-greedy so adjacent spans like **a** **b** don't merge.
+     * Inline markdown: ***bold italic***, **bold**, *italic*. A run of
+     * asterisks counts only at exactly that length, up against the text it
+     * marks, so asterisks that are the text stay: a masked password
+     * (********), 2 * 3 * 4, a path like src/**. Adjacent spans don't merge.
      */
-    private static final Pattern INLINE_MD_PATTERN = Pattern.compile(
-        "\\*\\*\\*(.+?)\\*\\*\\*"          // ***bold italic***
-        + "|\\*\\*(.+?)\\*\\*"             // **bold**
-        + "|\\*(.+?)\\*"                   // *italic*
-    );
+    private static final Pattern INLINE_MD_PATTERN = Pattern.compile(span(3) + "|" + span(2) + "|" + span(1));
+
+    private static String span(int asterisks) {
+        String mark = "\\*{" + asterisks + "}";
+        return "(?<!\\*)" + mark + "(?=[^\\s*])(.+?)(?<=[^\\s*])" + mark + "(?!\\*)";
+    }
+
+    /** Text and how its markdown marks it. */
+    public record Span(String text, boolean bold, boolean italic) {}
+
+    /** The text split at its inline markdown, without the marks; one plain span when it has none. */
+    public static List<Span> inlineSpans(String text) {
+        List<Span> spans = new ArrayList<>();
+        Matcher m = INLINE_MD_PATTERN.matcher(text);
+        int end = 0;
+        while (m.find()) {
+            if (m.start() > end) spans.add(new Span(text.substring(end, m.start()), false, false));
+            if (m.group(1) != null) spans.add(new Span(m.group(1), true, true));
+            else if (m.group(2) != null) spans.add(new Span(m.group(2), true, false));
+            else spans.add(new Span(m.group(3), false, true));
+            end = m.end();
+        }
+        if (end < text.length() || spans.isEmpty()) spans.add(new Span(text.substring(end), false, false));
+        return spans;
+    }
 
     private static final int BULLET_MARGIN_EMU = 342900;
     private static final int BULLET_INDENT_EMU = -342900;
@@ -114,6 +135,18 @@ public final class TextBody {
      * the bundled themes did).
      */
     public static TextBody fromPlainText(String text, boolean isPlaceholder, boolean plainLinesUnbulleted) {
+        return parse(text, isPlaceholder, plainLinesUnbulleted, isPlaceholder);
+    }
+
+    /**
+     * As {@link #fromPlainText(String, boolean)}, for speaker notes: font and size come from the
+     * notes page, as a placeholder's do from its layout, but it has no bullets to give a list.
+     */
+    public static TextBody forNotes(String text) {
+        return parse(text, true, false, false);
+    }
+
+    private static TextBody parse(String text, boolean isPlaceholder, boolean plainLinesUnbulleted, boolean inheritsBullets) {
         Builder builder = builder().placeholder(isPlaceholder);
 
         if (!isPlaceholder) {
@@ -147,7 +180,7 @@ public final class TextBody {
                 String leadingSpaces = bulletMatcher.group(1);
                 int indentLevel = leadingSpaces.length() / 2;
                 String content = bulletMatcher.group(2).trim();
-                builder.addParagraph(createBulletParagraph(content, indentLevel, isPlaceholder));
+                builder.addParagraph(createBulletParagraph(content, indentLevel, isPlaceholder, inheritsBullets));
                 continue;
             }
 
@@ -195,7 +228,8 @@ public final class TextBody {
         return paraBuilder.build();
     }
 
-    private static TextParagraph createBulletParagraph(String text, int indentLevel, boolean isPlaceholder) {
+    private static TextParagraph createBulletParagraph(String text, int indentLevel, boolean isPlaceholder,
+            boolean inheritsBullets) {
         TextParagraph.Builder paraBuilder = TextParagraph.builder()
                 .level(indentLevel)
                 .marginLeft((indentLevel + 1) * BULLET_MARGIN_EMU)
@@ -203,7 +237,7 @@ public final class TextBody {
 
         addInlineFormattedRuns(paraBuilder, text, isPlaceholder);
 
-        if (!isPlaceholder) {
+        if (!inheritsBullets) {
             paraBuilder.characterBullet("\u2022", "Arial",
                     "020B0604020202020204", "34", "0");
         } else {
@@ -225,49 +259,10 @@ public final class TextBody {
         return paraBuilder.build();
     }
 
-    /**
-     * Parse inline markdown formatting and add runs to the paragraph builder.
-     * Handles **bold**, *italic*, ***bold italic***, and plain text spans.
-     * If no markdown is detected, a single run is emitted (same as before).
-     */
+    /** Add the text's runs, one per {@link #inlineSpans span}. */
     private static void addInlineFormattedRuns(TextParagraph.Builder paraBuilder,
                                                 String text, boolean isPlaceholder) {
-        Matcher m = INLINE_MD_PATTERN.matcher(text);
-        int lastEnd = 0;
-        boolean foundMarkdown = false;
-
-        while (m.find()) {
-            foundMarkdown = true;
-
-            // Plain text before this match
-            if (m.start() > lastEnd) {
-                paraBuilder.addRun(buildRun(text.substring(lastEnd, m.start()), isPlaceholder, false, false));
-            }
-
-            // Determine which group matched
-            if (m.group(1) != null) {
-                // ***bold italic***
-                paraBuilder.addRun(buildRun(m.group(1), isPlaceholder, true, true));
-            } else if (m.group(2) != null) {
-                // **bold**
-                paraBuilder.addRun(buildRun(m.group(2), isPlaceholder, true, false));
-            } else if (m.group(3) != null) {
-                // *italic*
-                paraBuilder.addRun(buildRun(m.group(3), isPlaceholder, false, true));
-            }
-
-            lastEnd = m.end();
-        }
-
-        if (!foundMarkdown) {
-            // No inline markdown -- single plain run (preserves original behavior exactly)
-            paraBuilder.addRun(buildRun(text, isPlaceholder, false, false));
-        } else {
-            // Trailing plain text after last match
-            if (lastEnd < text.length()) {
-                paraBuilder.addRun(buildRun(text.substring(lastEnd), isPlaceholder, false, false));
-            }
-        }
+        for (Span s : inlineSpans(text)) paraBuilder.addRun(buildRun(s.text(), isPlaceholder, s.bold(), s.italic()));
     }
 
     private static TextRun buildRun(String text, boolean isPlaceholder, boolean bold, boolean italic) {

@@ -440,34 +440,11 @@ public class CreateMermaidDiagramCommand extends AbstractCommand {
     /** Parse inline markdown ({@code ***both***}, {@code **bold**},
      *  {@code *italic*}) into TextRun objects. */
     static void parseMarkdownRuns(String text, String textScheme, com.excudo.core.model.units.FontSize size, TextParagraph.Builder paraBuilder) {
-        java.util.regex.Matcher m = java.util.regex.Pattern
-            .compile("\\*\\*\\*(.+?)\\*\\*\\*|\\*\\*(.+?)\\*\\*|\\*(.+?)\\*")
-            .matcher(text);
-
-        int lastEnd = 0;
-        while (m.find()) {
-            if (m.start() > lastEnd) {
-                paraBuilder.addRun(TextRun.builder(text.substring(lastEnd, m.start()))
-                    .schemeColor(textScheme).fontSize(size).build());
-            }
-            if (m.group(1) != null) {
-                paraBuilder.addRun(TextRun.builder(m.group(1))
-                    .bold(true).italic(true).schemeColor(textScheme).fontSize(size).build());
-            } else if (m.group(2) != null) {
-                paraBuilder.addRun(TextRun.builder(m.group(2))
-                    .bold(true).schemeColor(textScheme).fontSize(size).build());
-            } else if (m.group(3) != null) {
-                paraBuilder.addRun(TextRun.builder(m.group(3))
-                    .italic(true).schemeColor(textScheme).fontSize(size).build());
-            }
-            lastEnd = m.end();
-        }
-        if (lastEnd < text.length()) {
-            paraBuilder.addRun(TextRun.builder(text.substring(lastEnd))
-                .schemeColor(textScheme).fontSize(size).build());
-        }
-        if (lastEnd == 0 && text.isEmpty()) {
-            paraBuilder.addRun(TextRun.builder("").schemeColor(textScheme).fontSize(size).build());
+        for (TextBody.Span span : TextBody.inlineSpans(text)) {
+            TextRun.Builder run = TextRun.builder(span.text()).schemeColor(textScheme).fontSize(size);
+            if (span.bold()) run.bold(true);
+            if (span.italic()) run.italic(true);
+            paraBuilder.addRun(run.build());
         }
     }
 }

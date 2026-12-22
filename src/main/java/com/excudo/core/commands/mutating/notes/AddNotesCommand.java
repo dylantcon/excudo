@@ -26,7 +26,8 @@ public class AddNotesCommand extends AbstractCommand {
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
         .slideNumber().description("Slide number").llmName("slideNumber").required().build();
     static final Parameter<String> TEXT = Parameter.ofString("text")
-        .description("Notes text; each line becomes a paragraph").required().variableLength(true).build();
+        .description("Notes text; each line becomes a paragraph. Takes markdown as slide text does: "
+            + "**bold**, *italic*, lines starting \"- \" for bullets").required().variableLength(true).build();
 
     public static final CommandSchema SCHEMA = CommandSchema.builder()
         .description("Set a slide's speaker notes, replacing any it has")

@@ -107,4 +107,16 @@ public class SpeakerNotesTest {
         assertTrue(out, out.startsWith("OK: 1 command(s) executed"));
         return out;
     }
+
+    @Test
+    public void notesReadMarkdownAsSlideTextDoes() {
+        notes(1, "Say **this** first\n- one\n- *two*\n1. step");
+        assertEquals("Say this first\none\ntwo\nstep", SpeakerNotesWriter.getNotes(doc, 1));
+        org.w3c.dom.Document part = doc.getXmlPart("ppt/notesSlides/notesSlide1.xml");
+        String xml = com.excudo.core.utils.Dom.toXml(part.getDocumentElement());
+        assertTrue(xml, xml.contains("b=\"1\"") && xml.contains("i=\"1\""));
+        assertEquals("the notes page has no bullets of its own to give", 2, part.getElementsByTagNameNS("*", "buChar").getLength());
+        assertEquals(1, part.getElementsByTagNameNS("*", "buAutoNum").getLength());
+        assertFalse("size and colour stay the notes page's: " + xml, xml.contains("sz=\"") || xml.contains("solidFill"));
+    }
 }

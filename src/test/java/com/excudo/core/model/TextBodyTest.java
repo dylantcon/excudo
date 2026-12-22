@@ -228,4 +228,16 @@ public class TextBodyTest {
         assertTrue(TextParagraph.builder().addText("").build().isEmpty());
         assertFalse(TextParagraph.builder().addText("hello").build().isEmpty());
     }
+
+    @Test
+    public void asterisksThatAreTheTextStay() {
+        for (String text : new String[] {"********", "**", "***", "****", "password: ********", "2 * 3 * 4",
+                "src/**/*.cs", "*.cs and *.vb", "a ** b ** c"}) {
+            assertEquals(text, TextBody.fromPlainText(text, false).plainText());
+        }
+        assertEquals(java.util.List.of(new TextBody.Span("a ", false, false), new TextBody.Span("b", true, false),
+                new TextBody.Span(" c ", false, false), new TextBody.Span("d e", false, true),
+                new TextBody.Span(" ", false, false), new TextBody.Span("f", true, true)),
+            TextBody.inlineSpans("a **b** c *d e* ***f***"));
+    }
 }
