@@ -123,6 +123,13 @@ public class SmartContentEnhancer {
     /**
      * Expose the icon repository for direct search/upload operations (e.g. console icon commands).
      */
+    private final List<String> warnings = new ArrayList<>();
+
+    /** What to tell whoever asked about the icon injected. */
+    public List<String> getWarnings() {
+        return List.copyOf(warnings);
+    }
+
     public IconRepository getIconRepository() {
         return iconRepository;
     }
@@ -148,11 +155,18 @@ public class SmartContentEnhancer {
 
             // Find appropriate icon using the repository
             ExecutionResult<IconRepository.IconSearchResult> searchResult = iconRepository.searchIcons(query, 1, iconStyle);
-            if (!searchResult.isSuccess() || searchResult.getData().get().getIcons().isEmpty()) {
-                return ExecutionResult.failure("icon-injection", "No suitable icon found for query: " + query);
+            if (!searchResult.isSuccess()) return ExecutionResult.failure("icon-injection", searchResult.getMessage());
+            if (searchResult.getData().get().getIcons().isEmpty()) {
+                return ExecutionResult.failure("icon-injection", "No icon found for '" + query
+                    + "'. Try a more common or more general word for it");
             }
 
             IconRepository.IconAsset iconAsset = searchResult.getData().get().getIcons().get(0);
+            if (searchResult.getData().get().isByWord()) {
+                warnings.add("no icon is called '" + query + "', so this is '"
+                    + (iconAsset.getIconDescription() != null ? iconAsset.getIconDescription() : iconAsset.getName())
+                    + "', found by one of its words: check it's what you meant");
+            }
 
             // Download the icon if needed
             ExecutionResult<IconRepository.IconAsset> downloadResult = iconRepository.downloadIcon(iconAsset);

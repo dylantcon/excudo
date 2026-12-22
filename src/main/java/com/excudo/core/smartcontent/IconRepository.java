@@ -57,6 +57,11 @@ public class IconRepository {
             this.sourceUrl = sourceUrl;
         }
         
+        /** The same icon with another score. */
+        IconAsset scored(double score) {
+            return new IconAsset(name, source, path, tags, attribution, score, resourceId, authorName, iconDescription, sourceUrl);
+        }
+
         public String getName() { return name; }
         public String getSource() { return source; }
         public String getPath() { return path; }
@@ -73,14 +78,22 @@ public class IconRepository {
         private final List<IconAsset> icons;
         private final String searchQuery;
         private final long searchTimeMs;
-        
+        private final boolean byWord;
+
         public IconSearchResult(List<IconAsset> icons, String searchQuery, long searchTimeMs) {
+            this(icons, searchQuery, searchTimeMs, false);
+        }
+
+        public IconSearchResult(List<IconAsset> icons, String searchQuery, long searchTimeMs, boolean byWord) {
+            this.byWord = byWord;
             this.icons = icons;
             this.searchQuery = searchQuery;
             this.searchTimeMs = searchTimeMs;
         }
         
         public List<IconAsset> getIcons() { return icons; }
+        /** Whether no icon had the whole name, so these are for one of its words. */
+        public boolean isByWord() { return byWord; }
         public String getSearchQuery() { return searchQuery; }
         public long getSearchTimeMs() { return searchTimeMs; }
     }
@@ -487,6 +500,7 @@ public class IconRepository {
     public ExecutionResult<IconSearchResult> searchIcons(String query, int maxResults, IconStyle style) {
         long startTime = System.currentTimeMillis();
         String asWritten = query;
+        serviceFailure = null;
         
         try {
             // Handle empty queries
@@ -515,8 +529,14 @@ public class IconRepository {
             results.addAll(searchDevicon(query, fetchLimit));
 
             // 3. Iconify (free, no key): conceptual icons, in the asked-for style
-            if (networkEnabled) {
+            if (canSearchService()) {
                 results.addAll(searchIconify(asWritten.trim(), query, fetchLimit, style));
+            }
+
+            boolean byWord = results.isEmpty();
+            if (byWord) results.addAll(searchByWord(asWritten.trim(), fetchLimit, style));
+            if (results.isEmpty() && serviceFailure != null) {
+                return ExecutionResult.failure("icon-search", "couldn't search the icon service: " + serviceFailure);
             }
 
             // Rank combined pool by relevance, then trim
@@ -526,7 +546,7 @@ public class IconRepository {
             }
             
             long searchTime = System.currentTimeMillis() - startTime;
-            IconSearchResult result = new IconSearchResult(results, query, searchTime);
+            IconSearchResult result = new IconSearchResult(results, query, searchTime, byWord);
             
             return ExecutionResult.success("icon-search", result);
             
@@ -535,6 +555,39 @@ public class IconRepository {
         }
     }
     
+    /**
+     * For a name no icon has ("razor blade"), icons for one of its words
+     * ("razor": razor-double-edge). An icon of exactly that name comes first,
+     * then ones whose name starts with the word: those are kinds of it, where
+     * ones that end with it are often something else (saw-blade). Not brand
+     * logos, which share words with anything.
+     */
+    List<IconAsset> searchByWord(String query, int maxResults, IconStyle style) {
+        String[] words = query.toLowerCase().split("[\\s_-]+");
+        if (words.length < 2) return List.of();
+        List<IconAsset> found = new ArrayList<>();
+        for (String word : words) {
+            if (word.length() < 3 || Set.of("the", "and", "with", "for", "icon").contains(word)) continue;
+            String lemma = QueryLemmatizer.lemmatize(word);
+            List<IconAsset> forWord = new ArrayList<>(searchLocalUploads(lemma, maxResults));
+            if (canSearchService()) forWord.addAll(searchIconify(word, lemma, maxResults, style));
+            for (IconAsset a : forWord) {
+                String name = (a.getIconDescription() != null ? a.getIconDescription() : a.getName()).toLowerCase();
+                boolean kindOf = a.getRelevanceScore() < EXACT_ELSEWHERE && (name.startsWith(word) || name.startsWith(lemma));
+                found.add(a.scored(a.getRelevanceScore() + (kindOf ? 0.05 : 0)));
+            }
+        }
+        return found;
+    }
+
+    /** The network, or in a test the answers written in. */
+    boolean canSearchService() {
+        return networkEnabled;
+    }
+
+    /** Why the last search couldn't ask the icon service, or null. */
+    private volatile String serviceFailure;
+
     private List<IconAsset> searchDevicon(String query, int maxResults) {
         String lowerQuery = query.toLowerCase();
         List<IconAsset> matches = new ArrayList<>();
@@ -682,6 +735,7 @@ public class IconRepository {
                 .build();
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) {
+                serviceFailure = "it answered with status " + response.statusCode();
                 logger.warn("Iconify search failed with status {} for '{}'", response.statusCode(), query);
                 return ids;
             }
@@ -690,6 +744,7 @@ public class IconRepository {
                 for (var el : root.getAsJsonArray("icons")) ids.add(el.getAsString());
             }
         } catch (Exception e) {
+            serviceFailure = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
             logger.warn("Iconify search error for '{}': {}", query, e.getMessage());
         }
         return ids;

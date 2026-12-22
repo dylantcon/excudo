@@ -327,7 +327,8 @@ public class ShapeOrchestrationManager {
                 addedSpids.add(addedShape.getSpid());
             }
 
-            return ExecutionResult.success("InjectEnhancedContent", addedSpids);
+            return ExecutionResult.success("InjectEnhancedContent", addedSpids,
+                com.excudo.core.validation.ValidationResult.successWithWarnings(enhancer.getWarnings()));
 
         } catch (Exception e) {
             logger.error("Failed to inject enhanced content on slide {}: {}", slideNumber, e.getMessage());

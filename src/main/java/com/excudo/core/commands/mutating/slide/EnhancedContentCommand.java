@@ -24,11 +24,19 @@ import java.util.ArrayList;
  * This command allows injecting smart content like icons, images, or other
  * enhancements to slides with undo capability.
  */
-public class EnhancedContentCommand extends AbstractCommand implements com.excudo.core.commands.CreatesShapes {
+public class EnhancedContentCommand extends AbstractCommand
+        implements com.excudo.core.commands.CreatesShapes, com.excudo.core.commands.ReportsNotes {
 
     @Override
     public java.util.List<Integer> getCreatedSpids() {
         return java.util.List.copyOf(addedSpids);
+    }
+
+    private List<String> notes = List.of();
+
+    @Override
+    public List<String> getNotes() {
+        return notes;
     }
 
     static final Parameter<Integer> SLIDE = Parameter.ofInt("slide")
@@ -149,6 +157,7 @@ public class EnhancedContentCommand extends AbstractCommand implements com.excud
             if (result.isSuccess()) {
                 // Store the added SPIDs for undo purposes
                 addedSpids = result.getData().orElse(new ArrayList<>());
+                notes = result.getValidation().getWarnings().stream().map(w -> "NOTE: " + w).toList();
             } else {
                 logger.error("Enhanced content injection failed: " + result.getMessage());
                 throw new CommandExecutionException(

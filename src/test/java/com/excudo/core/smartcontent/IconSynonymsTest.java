@@ -80,4 +80,34 @@ public class IconSynonymsTest {
         assertEquals(List.of("mdi:network-interface-card"), filled("interface"));
         assertEquals(List.of(), filled("zzz"));
     }
+
+    @Test
+    public void aNameNoIconHasGivesOneForItsWords() throws Exception {
+        Map<String, List<String>> service = Map.of(
+            "mdi/razor", List.of("razor-double-edge", "razor-single-edge"),
+            "mdi/blade", List.of("saw-blade", "fuse-blade"),
+            "material-symbols/coffee", List.of("coffee-maker", "coffee"),
+            "mdi/mug", List.of("glass-mug"));
+        IconRepository repository = new IconRepository(Files.createTempDirectory("icons").toString(), false) {
+            @Override
+            List<String> iconifyIds(String query, String set) {
+                return service.getOrDefault(set + "/" + query, List.of()).stream().map(n -> set + ":" + n).toList();
+            }
+
+            @Override
+            boolean canSearchService() {
+                return true;
+            }
+        };
+        assertEquals("mdi:razor-double-edge", best(repository, "razor blade"));
+        assertEquals("material-symbols:coffee", best(repository, "coffee mug"));
+        var none = repository.searchIcons("quux zzyzx", 1).getData().get();
+        assertTrue(none.getIcons().isEmpty());
+    }
+
+    private static String best(IconRepository repository, String words) {
+        var found = repository.searchIcons(words, 1).getData().get();
+        assertTrue(words, found.isByWord());
+        return found.getIcons().get(0).getResourceId();
+    }
 }

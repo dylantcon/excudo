@@ -2459,6 +2459,8 @@ public class ToolDispatcher {
             }
 
             int spid = spids.get(0);
+            String notes = result.getValidation().getWarnings().stream().map(w -> "\nNOTE: " + w)
+                .collect(java.util.stream.Collectors.joining());
 
             // Read back shape position so LLM can target it for animations
             try {
@@ -2473,14 +2475,14 @@ public class ToolDispatcher {
                                 + " with SPID " + spid
                                 + " at position x=" + g.getX() + " y=" + g.getY()
                                 + " size " + g.getWidth() + "x" + g.getHeight()
-                                + ". You can target SPID " + spid + " for animations.";
+                                + ". You can target SPID " + spid + " for animations." + notes;
                         }
                     }
                 }
             } catch (Exception ignored) {}
 
             return "Injected icon '" + query + "' on slide " + slideNumber
-                + " with SPID " + spid + ". You can target SPID " + spid + " for animations.";
+                + " with SPID " + spid + ". You can target SPID " + spid + " for animations." + notes;
         } catch (Exception e) {
             return "Error injecting icon: " + e.getMessage();
         }
